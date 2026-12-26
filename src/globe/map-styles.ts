@@ -51,13 +51,14 @@ export const MAP_STYLES: Record<MapStyleName, MapStyle> = {
     surface: { kind: 'picture', file: 'satellite.webp', tint: '#a4a8b0' },
     label: '#eef3fb',
     border: { color: '#ffffff', opacity: 0.35 },
+    // These lines are off by up to a few hundred meters, which shows next to the sharp pictures.
     detail: {
-      urban: { color: '#e6dcc8', opacity: 0.3 },
-      roads: { color: '#e6dcc8', opacity: 0.3 },
-      rivers: { color: '#8cc4ee', opacity: 0.5 },
+      urban: { color: '#e6dcc8', opacity: 0.12 },
+      roads: { color: '#e6dcc8', opacity: 0.16 },
+      rivers: { color: '#8cc4ee', opacity: 0.18 },
       provinces: { color: '#ffffff', opacity: 0.2 },
       boundaries: { color: '#ffffff', opacity: 0.6 },
-      coastline: { color: '#d5e8f7', opacity: 0.45 },
+      coastline: { color: '#d5e8f7', opacity: 0.22 },
     },
   },
   mono: {
