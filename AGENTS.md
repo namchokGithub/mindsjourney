@@ -92,7 +92,7 @@ pnpm sample-data   # Rebuild the synthetic sample in public/sample/
 ```text
 mindsjourney/
   scripts/          # Map data and synthetic sample generators
-  public/map/       # Generated map data. Do not edit by hand.
+  public/map/       # Generated map data. Edit only LICENSES.md by hand.
   public/sample/    # Generated synthetic Timeline export
   src/
     domain/         # Types, geometry, time and search helpers

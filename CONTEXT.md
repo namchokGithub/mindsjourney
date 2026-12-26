@@ -246,10 +246,11 @@ The user can rename a place from its detail popover.
 | `ne_10m_admin_1_states_provinces_lines` | Province lines at regional zoom |
 | `ne_10m_roads`, `ne_10m_urban_areas`, `ne_10m_rivers_lake_centerlines` | Context at city zoom |
 | `NE2_50M_SR_W` (picture, from `naciscdn.org`) | Ground of the Geo map style. `scripts/build-relief.sh` scales it to 4096 by 2048, about 0.7 MB. |
-| Copernicus DEM GLO-90, elevation at 90 m (from `copernicus-dem-90m.s3.amazonaws.com`) | Sharper ground of the Geo map style in Thailand. `scripts/build-relief-detail.mjs` shades the mountains, finds seas and lakes, and packs them into `relief-thailand-1.pack`, 6 MB. The license asks for the notice in `README.md`. |
+| Copernicus DEM GLO-90, elevation at 90 m (from `copernicus-dem-90m.s3.amazonaws.com`) | Sharper ground of the Geo map style in Thailand. `scripts/build-relief-detail.mjs` shades the mountains, finds seas and lakes, and packs them into `relief-thailand-1.pack`, 6 MB. The license asks for the notice in `public/map/LICENSES.md`. |
 | Blue Marble Next Generation, July 2004 (picture, from `assets.science.nasa.gov`) | Ground of the Satellite map style. `scripts/build-satellite.sh` scales it to 4096 by 2048, about 0.6 MB. NASA asks for a credit to NASA Earth Observatory. |
 | The same NASA picture at 500 m, and Copernicus Sentinel-2 scenes at 10 m from late 2025 (from `sentinel-cogs.s3.us-west-2.amazonaws.com`) | Sharper ground of the Satellite map style. `scripts/build-satellite-detail.mjs` packs them into `satellite-thailand-1.pack`, 20 MB. `scripts/build-satellite-region.mjs` builds 40 m pictures of whole regions from several clear days between November 2025 and February 2026, so far the east in `satellite-east-1.pack`, 5 MB. It finds the scenes through `earth-search.aws.element84.com`. The license asks for the notice "Contains modified Copernicus Sentinel data 2025–2026". |
 
+- `public/map/LICENSES.md` lists the source and the terms of every map file. Update it and `README.md` when a file is added or its source changes.
 - Store line layers as binary files of integer coordinates scaled by 10,000 and delta encoded. The 10m line layers above total about 7.5 MB with gzip.
 - Load the 10m layers from the same origin the first time the camera goes below 2,000 km of visible width.
 - Read country codes from `ISO_A2_EH`. `ISO_A2` is `-99` for France and Norway.

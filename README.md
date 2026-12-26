@@ -44,10 +44,22 @@ Old Google Takeout files are not supported. To look around first, choose **Try s
 - `CONTEXT.md` specifies the product and the design.
 - `AGENTS.md` lists the commands and the working rules.
 
-Map data is from [Natural Earth](https://www.naturalearthdata.com/), which is in the public domain. The Satellite style uses [Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/) by Reto Stöckli, NASA Earth Observatory. Its pictures of cities and of eastern Thailand contain modified Copernicus Sentinel data 2025–2026.
+## Map data and licenses
 
-The Geo style in Thailand is produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-90.
+The MIT License covers the code. The map data has its own terms:
+
+| Map | Source | Terms |
+| --- | --- | --- |
+| Borders, cities, roads, rivers, and world relief | [Natural Earth](https://www.naturalearthdata.com/) | Public domain |
+| Geo style in Thailand | [Copernicus DEM GLO-90](https://registry.opendata.aws/copernicus-dem/) | Free with notice |
+| Satellite style, world and Thailand | [Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/) by Reto Stöckli, NASA Earth Observatory | Free with credit |
+| Satellite style, four city areas and eastern Thailand | [Copernicus Sentinel-2](https://registry.opendata.aws/sentinel-2-l2a-cogs/) | Free with notice |
+
+- Contains modified Copernicus Sentinel data 2025–2026.
+- Produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-90.
+
+[`public/map/LICENSES.md`](public/map/LICENSES.md) lists the source and the terms of every file.
 
 ---
 
-© *2026 Namchok Singhachai.* MindsJourney is released under the [MIT License](LICENSE).
+© *2026 Namchok Singhachai.* The code of MindsJourney is released under the [MIT License](LICENSE).
