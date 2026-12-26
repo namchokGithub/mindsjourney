@@ -34,3 +34,7 @@ Old Google Takeout files are not supported. To look around first, choose **Try s
 - `AGENTS.md` lists the commands and the working rules.
 
 Map data is from [Natural Earth](https://www.naturalearthdata.com/), which is in the public domain.
+
+---
+
+© *2026 Namchok Singhachai.* MindsJourney is released under the [MIT License](LICENSE).

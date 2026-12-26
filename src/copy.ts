@@ -1,4 +1,5 @@
 import type { PlaceKind, TransportMode } from '@/domain/types';
+import type { MapStyleName } from '@/globe/map-styles';
 import type { ImportFailure } from '@/import/messages';
 
 /** Every text in the interface. Replace this file to translate the app. */
@@ -76,6 +77,15 @@ export const copy = {
     showAll: 'Show the whole journey',
     follow: 'Follow',
   },
+  mapStyle: {
+    label: 'Map style',
+    names: { dark: 'Dark', geo: 'Geo', traffic: 'Traffic' } satisfies Record<MapStyleName, string>,
+    hints: {
+      dark: 'Routes colored by transport',
+      geo: 'Mountains, forests and deserts',
+      traffic: 'Roads, and how often you use them',
+    } satisfies Record<MapStyleName, string>,
+  },
   stats: {
     title: 'Journey summary',
     open: 'Summary',
@@ -89,6 +99,7 @@ export const copy = {
     topPlaces: 'Most visited',
     recorded: 'Recorded points, joined by straight lines',
     estimated: 'Estimated, no points in the file',
+    trips: 'Trips on the same road',
   },
   place: {
     close: 'Close place',

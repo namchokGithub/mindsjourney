@@ -7,21 +7,25 @@ import {
   toUnit,
 } from '@/domain/geo';
 import { type Leg, type StretchKind, TRANSPORT_MODES } from '@/domain/types';
+import { countTrips } from './count-trips';
 import type { SegmentSet } from './types';
 
 /** A straight 25 km line stays within 13 m of the surface, so longer ones are split. */
 const MAX_STEP = 25 / EARTH_RADIUS_KM;
 const ARC_STEPS = 64;
 
-export function buildSegments(legs: Leg[], kind: StretchKind): SegmentSet {
+type LegSegments = Omit<SegmentSet, 'trips'> & { legs: Uint32Array };
+
+function buildKind(legs: Leg[], kind: StretchKind): LegSegments {
   const positions: number[] = [];
   const distances: number[] = [];
   const starts: number[] = [];
   const ends: number[] = [];
   const modes: number[] = [];
+  const legIndexes: number[] = [];
   let latest = -Infinity;
 
-  for (const leg of legs) {
+  for (const [legIndex, leg] of legs.entries()) {
     const mode = TRANSPORT_MODES.indexOf(leg.mode);
     for (const stretch of leg.stretches) {
       if (stretch.kind !== kind) continue;
@@ -53,6 +57,7 @@ export function buildSegments(legs: Leg[], kind: StretchKind): SegmentSet {
           starts.push(start);
           ends.push(latest);
           modes.push(mode);
+          legIndexes.push(legIndex);
           from = to;
         }
       }
@@ -64,5 +69,22 @@ export function buildSegments(legs: Leg[], kind: StretchKind): SegmentSet {
     starts: Float64Array.from(starts),
     ends: Float64Array.from(ends),
     modes: Uint8Array.from(modes),
+    legs: Uint32Array.from(legIndexes),
   };
+}
+
+export function buildSegments(legs: Leg[]): Record<StretchKind, SegmentSet> {
+  const sets = [buildKind(legs, 'recorded'), buildKind(legs, 'estimated')];
+  const trips = countTrips(sets);
+  const [recorded, estimated] = sets.map(
+    ({ positions, distances, starts, ends, modes }, i): SegmentSet => ({
+      positions,
+      distances,
+      starts,
+      ends,
+      modes,
+      trips: trips[i],
+    }),
+  );
+  return { recorded, estimated };
 }

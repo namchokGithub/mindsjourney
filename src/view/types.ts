@@ -13,6 +13,8 @@ export type SegmentSet = {
   ends: Float64Array;
   /** Index into TRANSPORT_MODES. */
   modes: Uint8Array;
+  /** How many trips in the range use the same road, averaged along the segment. */
+  trips: Float32Array;
 };
 
 export type JourneyItem = {
@@ -39,6 +41,8 @@ export type JourneyView = {
   range: DayRange;
   recorded: SegmentSet;
   estimated: SegmentSet;
+  /** The highest `trips` value of all segments. */
+  maxTrips: number;
   schedule: Schedule;
   items: JourneyItem[];
   /** Sorted by first visit. */

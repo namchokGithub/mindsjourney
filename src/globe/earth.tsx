@@ -8,27 +8,37 @@ import {
   LineSegments,
   MeshBasicMaterial,
   SRGBColorSpace,
+  Texture,
 } from 'three';
 import ThreeGlobe from 'three-globe';
 import { GLOBE_RADIUS, toUnit } from '@/domain/geo';
 import { fetchCountries } from '@/places/map-files';
 import type { Country } from '@/places/place-lookup';
 import { DETAIL_SPAN_KM } from './detail-layers';
+import { type FlatSurface, type MapStyle, DARK_SURFACE, useMapStyle } from './map-styles';
 import { GLOBE_COLORS } from './palette';
 import { useShotFrame } from './use-shot-frame';
 
 const TEXTURE_WIDTH = 4096;
+const RELIEF_URL = '/map/relief.webp';
 /** The sphere sits slightly below the lines, so that they never fight for the same depth. */
 const SPHERE_SCALE = 0.9998;
 
-function drawLand(countries: Country[]): CanvasTexture {
+function toMap(texture: Texture): Texture {
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function drawLand(countries: Country[], { sea, land }: FlatSurface): Texture {
   const canvas = document.createElement('canvas');
   canvas.width = TEXTURE_WIDTH;
   canvas.height = TEXTURE_WIDTH / 2;
   const context = canvas.getContext('2d')!;
-  context.fillStyle = GLOBE_COLORS.sea;
+  context.fillStyle = sea;
   context.fillRect(0, 0, canvas.width, canvas.height);
-  context.fillStyle = GLOBE_COLORS.land;
+  context.fillStyle = land;
   for (const rings of countries.flatMap((country) => country.polygons)) {
     context.beginPath();
     for (const ring of rings) {
@@ -42,10 +52,24 @@ function drawLand(countries: Country[]): CanvasTexture {
     }
     context.fill('evenodd');
   }
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 8;
-  return texture;
+  return toMap(new CanvasTexture(canvas));
+}
+
+async function loadRelief(): Promise<Texture> {
+  const image = new Image();
+  image.src = RELIEF_URL;
+  await image.decode();
+  return toMap(new Texture(image));
+}
+
+async function loadSurface(countries: Country[], surface: MapStyle['surface']) {
+  if (surface.kind === 'flat') return { map: drawLand(countries, surface), tint: '#ffffff' };
+  try {
+    return { map: await loadRelief(), tint: surface.tint };
+  } catch {
+    // Without the picture the globe stays usable with plain land.
+    return { map: drawLand(countries, DARK_SURFACE), tint: '#ffffff' };
+  }
 }
 
 /** Natural Earth cuts polygons at the antimeridian and the pole. Those cuts are not borders. */
@@ -65,7 +89,7 @@ function buildBorders(countries: Country[]): LineSegments<BufferGeometry, LineBa
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(Float32Array.from(positions), 3));
-  const material = new LineBasicMaterial({ color: GLOBE_COLORS.border, transparent: true });
+  const material = new LineBasicMaterial({ transparent: true });
   const borders = new LineSegments(geometry, material);
   borders.scale.setScalar(GLOBE_RADIUS);
   borders.renderOrder = 1;
@@ -73,8 +97,7 @@ function buildBorders(countries: Country[]): LineSegments<BufferGeometry, LineBa
 }
 
 function buildEarth(countries: Country[]) {
-  const texture = drawLand(countries);
-  const material = new MeshBasicMaterial({ map: texture });
+  const material = new MeshBasicMaterial({ color: DARK_SURFACE.sea });
   const globe = new ThreeGlobe({ animateIn: false, waitForGlobeReady: false })
     .showAtmosphere(true)
     .atmosphereColor(GLOBE_COLORS.atmosphere)
@@ -83,13 +106,13 @@ function buildEarth(countries: Country[]) {
   globe.scale.setScalar(SPHERE_SCALE);
   const borders = buildBorders(countries);
   const dispose = () => {
-    texture.dispose();
+    material.map?.dispose();
     material.dispose();
     borders.geometry.dispose();
     borders.material.dispose();
     globe._destructor?.();
   };
-  return { globe, borders, dispose };
+  return { countries, material, globe, borders, dispose };
 }
 
 export function Earth({ hasDetail, onError }: { hasDetail: () => boolean; onError: () => void }) {
@@ -110,6 +133,26 @@ export function Earth({ hasDetail, onError }: { hasDetail: () => boolean; onErro
       current?.dispose();
     };
   }, [invalidate, onError]);
+
+  const style = useMapStyle();
+  useEffect(() => {
+    if (!earth) return;
+    let isStale = false;
+    const { material, borders } = earth;
+    loadSurface(earth.countries, style.surface).then(({ map, tint }) => {
+      if (isStale) return map.dispose();
+      material.map?.dispose();
+      material.map = map;
+      material.color.set(tint);
+      material.needsUpdate = true;
+      borders.material.color.set(style.border.color);
+      borders.material.opacity = style.border.opacity;
+      invalidate();
+    });
+    return () => {
+      isStale = true;
+    };
+  }, [earth, style, invalidate]);
 
   useShotFrame(({ spanKm }) => {
     // The detailed coastline replaces this simplified one near the ground.

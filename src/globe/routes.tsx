@@ -19,10 +19,12 @@ import { TRANSPORT_MODES } from '@/domain/types';
 import { usePlaybackStore } from '@/playback/store';
 import { type Located, locate } from '@/view/locate';
 import type { JourneyView, SegmentSet } from '@/view/types';
-import { MODE_COLORS } from './palette';
+import { type MapStyle, useMapStyle } from './map-styles';
+import { MODE_COLORS, TRIP_COLORS } from './palette';
 import { useShotFrame } from './use-shot-frame';
 
 const MODE_RGB = TRANSPORT_MODES.map((mode) => new Color(MODE_COLORS[mode]));
+const TRIP_RGB = TRIP_COLORS.map((color) => new Color(color));
 /** Length of a dash plus its gap, as a share of the visible width. */
 const DASH_SHARE = 0.014;
 /** Each layer costs time per segment. Longer journeys go without the glow to stay smooth. */
@@ -34,11 +36,26 @@ function setDistances(geometry: LineSegmentsGeometry, distances: Float32Array) {
   geometry.setAttribute('instanceDistanceEnd', new InterleavedBufferAttribute(buffer, 1, 1));
 }
 
-function buildColors(set: SegmentSet): Float32Array {
+/** Logarithmic, because a daily commute would otherwise make all other roads look the same. */
+function setTripColor(target: Color, trips: number, maxTrips: number) {
+  const share = maxTrips > 1 ? Math.log(trips) / Math.log(maxTrips) : 0;
+  const at = share * (TRIP_RGB.length - 1);
+  const index = Math.min(Math.floor(at), TRIP_RGB.length - 2);
+  target.lerpColors(TRIP_RGB[index], TRIP_RGB[index + 1], at - index);
+}
+
+function buildColors(
+  set: SegmentSet,
+  colorBy: MapStyle['routeColor'],
+  maxTrips: number,
+): Float32Array {
   const colors = new Float32Array(set.modes.length * 6);
+  const color = new Color();
   set.modes.forEach((mode, i) => {
-    MODE_RGB[mode].toArray(colors, i * 6);
-    MODE_RGB[mode].toArray(colors, i * 6 + 3);
+    if (colorBy === 'mode') color.copy(MODE_RGB[mode]);
+    else setTripColor(color, set.trips[i], maxTrips);
+    color.toArray(colors, i * 6);
+    color.toArray(colors, i * 6 + 3);
   });
   return colors;
 }
@@ -84,14 +101,14 @@ function makeLines(
   return lines;
 }
 
-function buildRoute(set: SegmentSet, dashed: boolean) {
-  const colors = buildColors(set);
+function buildRoute(set: SegmentSet, colors: Float32Array, dashed: boolean) {
   const geometry = new LineSegmentsGeometry();
   geometry.setPositions(set.positions);
   geometry.setColors(colors);
   setDistances(geometry, set.distances);
   return {
     set,
+    colors,
     geometry,
     trace: buildTrace(set, colors),
     glow: makeLines(geometry, { width: 7, opacity: dashed ? 0.02 : 0.045, isGlow: true }),
@@ -108,7 +125,7 @@ function buildTip(dashed: boolean) {
   return makeLines(geometry, { width: 2.6, opacity: 1, dashed });
 }
 
-function updateTip(tip: LineSegments2, at: Located | null, set: SegmentSet) {
+function updateTip(tip: LineSegments2, at: Located | null, set: SegmentSet, colors: Float32Array) {
   const index = at?.active?.set === set ? at.active.index : -1;
   tip.visible = index >= 0;
   if (!at || index < 0) return;
@@ -119,18 +136,21 @@ function updateTip(tip: LineSegments2, at: Located | null, set: SegmentSet) {
     data.needsUpdate = true;
   };
   const from = set.positions.subarray(index * 6, index * 6 + 3);
-  const { r, g, b } = MODE_RGB[set.modes[index]];
   const length = Math.hypot(...at.position.map((value, axis) => value - from[axis]));
   write('instanceStart', [...from, ...at.position]);
-  write('instanceColorStart', [r, g, b, r, g, b]);
+  write('instanceColorStart', colors.subarray(index * 6, index * 6 + 6));
   write('instanceDistanceStart', [set.distances[index * 2], set.distances[index * 2] + length]);
 }
 
 export function Routes({ view }: { view: JourneyView }) {
   const invalidate = useThree((state) => state.invalidate);
+  const { routeColor } = useMapStyle();
   const routes = useMemo(
-    () => [buildRoute(view.recorded, false), buildRoute(view.estimated, true)],
-    [view],
+    () =>
+      [view.recorded, view.estimated].map((set) =>
+        buildRoute(set, buildColors(set, routeColor, view.maxTrips), set === view.estimated),
+      ),
+    [view, routeColor],
   );
 
   useEffect(() => {
@@ -153,13 +173,13 @@ export function Routes({ view }: { view: JourneyView }) {
     const showsAll = status === 'ended' || (status === 'paused' && seconds === 0);
     const at = showsAll ? null : locate(view, seconds);
     const dashScale = 1 / ((spanKm / 63.71) * DASH_SHARE);
-    for (const { set, geometry, trace, glow, line, tip } of routes) {
+    for (const { set, colors, geometry, trace, glow, line, tip } of routes) {
       const count = at ? upperBound(set.ends, at.time) : set.starts.length;
       geometry.instanceCount = count;
       line.visible = count > 0;
       glow.visible = hasGlow && count > 0;
       trace.visible = at !== null && set.starts.length > 0;
-      updateTip(tip, at, set);
+      updateTip(tip, at, set, colors);
       line.material.dashScale = dashScale;
       tip.material.dashScale = dashScale;
     }

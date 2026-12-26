@@ -8,7 +8,7 @@
   },
   "packageManager": "pnpm@11.24.0",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --open",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "map-data": "node scripts/build-map-data.mjs",
+    "relief": "sh scripts/build-relief.sh",
     "sample-data": "node scripts/build-sample.mjs"
   },
   "dependencies": {

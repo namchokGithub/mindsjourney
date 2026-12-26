@@ -2,7 +2,8 @@ import { cn } from '@/lib/utils';
 import { copy } from '@/copy';
 import type { TransportMode } from '@/domain/types';
 import { showPlace } from '@/globe/camera-store';
-import { MODE_COLORS } from '@/globe/palette';
+import { useMapStyle } from '@/globe/map-styles';
+import { MODE_COLORS, TRIP_COLORS } from '@/globe/palette';
 import { selectPlace, toggleMode } from '@/view/store';
 import type { JourneyView, PlaceSummary } from '@/view/types';
 import { formatCount, formatKm, formatTime } from './format';
@@ -33,6 +34,7 @@ export function Summary({
   onPlaceSelected?: () => void;
 }) {
   const { statistics, places } = view;
+  const { routeColor } = useMapStyle();
   const longest = statistics.modes[0]?.meters || 1;
   const topPlaces = [...places].sort((a, b) => b.visits - a.visits).slice(0, TOP_PLACES);
 
@@ -57,6 +59,21 @@ export function Summary({
           </p>
         )}
       </div>
+
+      {routeColor === 'trips' && statistics.modes.length > 0 && (
+        <div className="text-xs text-muted-foreground">
+          {copy.stats.trips}
+          <div className="mt-1 flex items-center gap-2 tabular-nums">
+            1
+            <span
+              aria-hidden
+              className="h-1.5 flex-1 rounded-full"
+              style={{ background: `linear-gradient(to right, ${TRIP_COLORS.join(', ')})` }}
+            />
+            {formatCount(Math.round(view.maxTrips))}
+          </div>
+        </div>
+      )}
 
       {statistics.modes.length > 0 && (
         <section>

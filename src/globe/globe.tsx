@@ -1,5 +1,5 @@
 import { Canvas } from '@react-three/fiber';
-import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 import type { PerspectiveCamera } from 'three';
 import { toUnit } from '@/domain/geo';
 import type { LatLng } from '@/domain/types';
@@ -9,6 +9,7 @@ import { FIELD_OF_VIEW, type Shot } from './camera-model';
 import { useCameraStore } from './camera-store';
 import { Detail } from './detail';
 import { Earth } from './earth';
+import { useMapStyle } from './map-styles';
 import { Markers } from './markers';
 import { type NamedPlace, Overlay } from './overlay';
 import { GLOBE_COLORS } from './palette';
@@ -27,6 +28,7 @@ type GlobeProps = {
 
 export default function Globe({ namedPlaces, selected, children, onError }: GlobeProps) {
   const view = useViewStore((state) => state.view);
+  const { label } = useMapStyle();
   const shot = useRef<Shot>(useCameraStore.getState().goal);
   const camera = useRef<PerspectiveCamera | null>(null);
   const container = useRef<HTMLDivElement>(null);
@@ -55,7 +57,11 @@ export default function Globe({ namedPlaces, selected, children, onError }: Glob
   }, []);
 
   return (
-    <div ref={container} className="absolute inset-0 overflow-hidden">
+    <div
+      ref={container}
+      className="absolute inset-0 overflow-hidden"
+      style={{ '--map-label': label } as CSSProperties}
+    >
       <ShotContext value={shot}>
         <Canvas
           frameloop="demand"
@@ -85,7 +91,7 @@ export default function Globe({ namedPlaces, selected, children, onError }: Glob
       <div
         aria-hidden
         hidden={!view}
-        className="pointer-events-none absolute bottom-48 left-4 text-xs text-muted-foreground sm:bottom-36"
+        className="pointer-events-none absolute bottom-48 left-4 text-xs text-(--map-label) sm:bottom-36"
       >
         <span ref={scaleText} className="tabular-nums" />
         <div ref={scaleBar} className="mt-1 h-1 border border-t-0 border-current opacity-70" />

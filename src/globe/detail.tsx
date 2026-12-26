@@ -8,6 +8,7 @@ import {
   DETAIL_LAYERS,
   DETAIL_SPAN_KM,
 } from './detail-layers';
+import { useMapStyle } from './map-styles';
 import { useShotFrame } from './use-shot-frame';
 
 const LOAD_RADIUS = 1800 / EARTH_RADIUS_KM;
@@ -23,7 +24,6 @@ export function Detail({ onReady }: { onReady: () => void }) {
     () =>
       DETAIL_LAYERS.map((layer) => {
         const material = new LineBasicMaterial({
-          color: layer.color,
           transparent: true,
           depthWrite: false,
         });
@@ -44,6 +44,12 @@ export function Detail({ onReady }: { onReady: () => void }) {
     },
     [],
   );
+
+  const { detail } = useMapStyle();
+  useEffect(() => {
+    for (const { name, material } of layers) material.color.set(detail[name].color);
+    invalidate();
+  }, [layers, detail, invalidate]);
 
   const load = (center: Vec3) => {
     if (!worker.current) {
@@ -70,10 +76,10 @@ export function Detail({ onReady }: { onReady: () => void }) {
   };
 
   useShotFrame(({ center, spanKm }) => {
-    for (const { lines, material, maxSpanKm, opacity } of layers) {
+    for (const { name, lines, material, maxSpanKm } of layers) {
       const fade = Math.min(1, Math.max(0, (maxSpanKm - spanKm) / (maxSpanKm * 0.35)));
       lines.visible = fade > 0 && lines.geometry.hasAttribute('position');
-      material.opacity = opacity * fade;
+      material.opacity = detail[name].opacity * fade;
     }
     if (spanKm > DETAIL_SPAN_KM) return;
     const last = requested.current.center;

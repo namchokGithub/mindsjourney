@@ -245,6 +245,7 @@ The user can rename a place from its detail popover.
 | `ne_10m_coastline`, `ne_10m_admin_0_boundary_lines_land` | Outlines at regional zoom |
 | `ne_10m_admin_1_states_provinces_lines` | Province lines at regional zoom |
 | `ne_10m_roads`, `ne_10m_urban_areas`, `ne_10m_rivers_lake_centerlines` | Context at city zoom |
+| `NE2_50M_SR_W` (picture, from `naciscdn.org`) | Ground of the Geo map style. `scripts/build-relief.sh` scales it to 4096 by 2048, about 0.7 MB. |
 
 - Store line layers as binary files of integer coordinates scaled by 10,000 and delta encoded. The 10m line layers above total about 7.5 MB with gzip.
 - Load the 10m layers from the same origin the first time the camera goes below 2,000 km of visible width.
@@ -268,6 +269,20 @@ A prototype on the versions in this file settled these choices. It drew 100,000 
 - Show labels only for cities in view, ranked by population, and hide labels that collide.
 - Show a scale bar. At city zoom the map has main roads and no streets. Do not hide this limit.
 - Use `frameloop="demand"` while nothing moves.
+
+### Map styles
+
+A button next to the zoom controls switches the map style. `localStorage` keeps the choice. `src/globe/map-styles.ts` holds every color, so that a new style needs one more entry there.
+
+| Style | Ground | Route color |
+| --- | --- | --- |
+| Dark (default) | Muted land | Transport mode |
+| Geo | Natural Earth relief, darkened so that routes stay visible. It has about 10 km per pixel, so it turns into one flat color at city zoom. | Transport mode |
+| Traffic | Gray land with brighter main roads | Number of trips on the same road |
+
+- Traffic shows the user's own trips, not live traffic. Live traffic needs an external service, which the privacy rules forbid.
+- The view worker counts trips in cells of about 500 m. A trip counts once per cell, in either direction. A segment gets the average of its cells.
+- The color scale is logarithmic, from 1 to the highest count in the date range. The summary shows it as a legend.
 
 ## Playback
 

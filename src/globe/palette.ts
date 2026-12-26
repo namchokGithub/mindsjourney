@@ -18,10 +18,10 @@ export const MODE_COLORS: Record<TransportMode, string> = {
 
 export const PLACE_COLORS = { home: '#ffd9a0', work: '#a8c7ff', other: '#e8f0ff' };
 
+/** From one trip to the most trips on one road. */
+export const TRIP_COLORS = ['#3ddc97', '#ffe14d', '#ff9a3d', '#ff4a3d'];
+
 export const GLOBE_COLORS = {
   background: '#04070f',
-  sea: '#050a15',
-  land: '#111c31',
-  border: '#33507c',
   atmosphere: '#3f7fd0',
 };

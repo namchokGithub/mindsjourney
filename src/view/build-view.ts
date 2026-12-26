@@ -98,11 +98,16 @@ export function buildView(
     })),
   ].sort((a, b) => a.start - b.start || a.end - b.end);
   const items = entries.map((entry) => entry.item);
+  const { recorded, estimated } = buildSegments(legs);
 
   return {
     range,
-    recorded: buildSegments(legs, 'recorded'),
-    estimated: buildSegments(legs, 'estimated'),
+    recorded,
+    estimated,
+    maxTrips: [recorded, estimated].reduce(
+      (max, { trips }) => trips.reduce((a, b) => Math.max(a, b), max),
+      1,
+    ),
     schedule: buildSchedule(entries),
     items,
     places: summarizePlaces(visits),

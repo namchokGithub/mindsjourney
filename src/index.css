@@ -80,7 +80,7 @@
     @apply -mx-2 w-[calc(100%+1rem)] cursor-pointer rounded-md px-2 py-1.5 outline-none hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-ring;
   }
   .globe-label {
-    @apply absolute top-0 left-0 -mt-2 whitespace-nowrap pl-2.5 text-xs leading-4 text-[#9db1d3] will-change-transform;
+    @apply absolute top-0 left-0 -mt-2 whitespace-nowrap pl-2.5 text-xs leading-4 text-(--map-label) will-change-transform;
     text-shadow:
       0 0 4px #04070f,
       0 0 2px #04070f;

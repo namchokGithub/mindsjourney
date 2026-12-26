@@ -99,3 +99,41 @@ it('merges circles so that both fit', () => {
   for (const point of [a, b, c])
     expect(angleBetween(cap.center, point)).toBeLessThanOrEqual(cap.radius + 1e-9);
 });
+
+it('counts how many trips use the same road', () => {
+  const [home, work] = [
+    { lat: 13.7, lng: 100.5 },
+    { lat: 13.75, lng: 100.55 },
+  ];
+  const activities = [
+    makeActivity({ from: home, to: work, mode: 'car' }),
+    makeActivity({ start: T0 + HOUR, from: work, to: home, mode: 'bus' }),
+    makeActivity({
+      start: T0 + 2 * HOUR,
+      from: { lat: 14.5, lng: 101 },
+      to: { lat: 14.6, lng: 101 },
+      mode: 'car',
+    }),
+  ];
+  const timeline = makeTimeline({ activities });
+  const view = buildView(timeline, buildTrack([]), range, []);
+  expect(Math.max(...view.estimated.trips)).toBe(2);
+  expect(view.maxTrips).toBe(2);
+  expect(view.estimated.trips.at(-1)).toBe(1);
+  expect(buildView(timeline, buildTrack([]), range, ['bus']).maxTrips).toBe(1);
+});
+
+it('counts one trip once when it returns on the same road', () => {
+  const there = makeActivity({ mode: 'walking' });
+  const track = buildTrack([
+    makeBlock([
+      [10, 13.75, 100.5],
+      [20, 13.76, 100.5],
+      [30, 13.75, 100.5],
+      [40, 13.76, 100.5],
+    ]),
+  ]);
+  const view = buildView(makeTimeline({ activities: [there] }), track, range, []);
+  expect(view.recorded.trips.length).toBeGreaterThan(0);
+  expect(view.maxTrips).toBe(1);
+});
