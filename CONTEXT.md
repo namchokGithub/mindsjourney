@@ -247,7 +247,7 @@ The user can rename a place from its detail popover.
 | `ne_10m_roads`, `ne_10m_urban_areas`, `ne_10m_rivers_lake_centerlines` | Context at city zoom |
 | `NE2_50M_SR_W` (picture, from `naciscdn.org`) | Ground of the Geo map style. `scripts/build-relief.sh` scales it to 4096 by 2048, about 0.7 MB. |
 | Blue Marble Next Generation, July 2004 (picture, from `assets.science.nasa.gov`) | Ground of the Satellite map style. `scripts/build-satellite.sh` scales it to 4096 by 2048, about 0.6 MB. NASA asks for a credit to NASA Earth Observatory. |
-| The same NASA picture at 500 m, and Copernicus Sentinel-2 scenes at 10 m from late 2025 (from `sentinel-cogs.s3.us-west-2.amazonaws.com`) | Sharper ground of the Satellite map style. `scripts/build-satellite-detail.mjs` packs them into `satellite-thailand-1.pack`, 20 MB. The license asks for the notice "Contains modified Copernicus Sentinel data 2025". |
+| The same NASA picture at 500 m, and Copernicus Sentinel-2 scenes at 10 m from late 2025 (from `sentinel-cogs.s3.us-west-2.amazonaws.com`) | Sharper ground of the Satellite map style. `scripts/build-satellite-detail.mjs` packs them into `satellite-thailand-1.pack`, 20 MB. `scripts/build-satellite-region.mjs` builds 40 m pictures of whole regions from several clear days between November 2025 and February 2026, so far the east in `satellite-east-1.pack`, 5 MB. It finds the scenes through `earth-search.aws.element84.com`. The license asks for the notice "Contains modified Copernicus Sentinel data 2025–2026". |
 
 - Store line layers as binary files of integer coordinates scaled by 10,000 and delta encoded. The 10m line layers above total about 7.5 MB with gzip.
 - Load the 10m layers from the same origin the first time the camera goes below 2,000 km of visible width.
@@ -282,7 +282,7 @@ A button next to the zoom controls opens two choices. The style is the ground. T
 | --- | --- |
 | Dark (default) | Muted blue land |
 | Geo | Natural Earth relief, darkened so that routes stay visible. It has about 10 km per pixel, so it turns into one flat color at city zoom. |
-| Satellite | NASA Blue Marble, slightly darkened, at 10 km per pixel. Thailand has 500 m. Bangkok with its neighbor provinces, Chachoengsao, Rayong, and Chiang Mai have 10 m, which shows blocks and main roads but no houses. |
+| Satellite | NASA Blue Marble, slightly darkened, at 10 km per pixel. Thailand has 500 m, and its east has 40 m. Bangkok with its neighbor provinces, Chachoengsao, Rayong, and Chiang Mai have 10 m, which shows blocks and main roads but no houses. |
 | Mono | Black and gray, so that only the routes have color |
 
 | Layer | Route color |
@@ -292,7 +292,7 @@ A button next to the zoom controls opens two choices. The style is the ground. T
 | Heatmap | None. Faint gray routes under the time spent at places |
 | Exploration | Transport mode, only for the played part. Fog covers the ground that the user has not been to |
 
-- The sharp satellite pictures come in one file that loads when the user first chooses Satellite. Do not load single tiles, because the requests would tell the web host which places the user looks at. The Cache API keeps the file for offline use. It is not in the precache, so other users do not download it.
+- The sharp satellite pictures come in packs that all load when the user first chooses Satellite. Do not load single tiles or only the pack in view, because the requests would tell the web host which places the user looks at. The Cache API keeps the packs for offline use. They are not in the precache, so other users do not download them.
 - Pick areas by population, never from a Timeline file, because the repository is public.
 - Route frequency shows the user's own trips, not live traffic. Live traffic needs an external service, which the privacy rules forbid.
 - The view worker counts trips in cells of about 500 m. A trip counts once per cell, in either direction. A segment gets the average of its cells.

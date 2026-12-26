@@ -86,7 +86,10 @@ export const copy = {
     styles: {
       dark: { name: 'Dark', hint: 'Muted land and roads' },
       geo: { name: 'Geo', hint: 'Mountains, forests and deserts' },
-      satellite: { name: 'Satellite', hint: 'NASA and Copernicus Sentinel 2025, loads 20 MB once' },
+      satellite: {
+        name: 'Satellite',
+        hint: 'NASA and Copernicus Sentinel 2025–2026, loads 25 MB once',
+      },
       mono: { name: 'Mono', hint: 'Black and white, so routes stand out' },
     } satisfies Record<MapStyleName, { name: string; hint: string }>,
     layer: 'Show',

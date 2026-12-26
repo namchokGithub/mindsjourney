@@ -77,7 +77,7 @@ pnpm typecheck     # Type check only
 pnpm format        # Format with Prettier
 pnpm map-data      # Download Natural Earth and rebuild public/map/
 pnpm relief        # Download the relief picture for the Geo style (macOS, needs cwebp)
-pnpm satellite     # Download the pictures for the Satellite style, about 0.5 GB (macOS, needs cwebp)
+pnpm satellite     # Download the pictures for the Satellite style, about 2 GB (macOS, needs cwebp)
 pnpm sample-data   # Rebuild the synthetic sample in public/sample/
 ```
 

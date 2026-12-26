@@ -12,17 +12,24 @@ import {
   Texture,
 } from 'three';
 import { type Vec3, GLOBE_RADIUS, angleBetween, toUnit } from '@/domain/geo';
-import { type PackImage, loadPack } from './satellite-pack';
+import { type PackImage, loadPacks } from './satellite-pack';
 import { useShotFrame } from './use-shot-frame';
 
 /** Share of a picture over which its border fades into the ground around it. */
 const FADE_SHARE = 0.06;
 /** A picture is drawn when a screen pixel covers fewer meters than this. */
-const MAX_METERS_PER_PIXEL = { country: 8000, area: 350, tile: 20 };
-/** The city pictures are brighter than the picture of the whole world. */
-const TINT = { country: '#a4a8b0', area: '#9a9ea8', tile: '#9a9ea8' };
+const MAX_METERS_PER_PIXEL = {
+  country: 8000,
+  region: 1200,
+  'region-tile': 80,
+  area: 350,
+  tile: 20,
+};
+/** The Sentinel pictures are brighter than the picture of the whole world. */
+const WORLD_TINT = '#a4a8b0';
+const SENTINEL_TINT = '#9a9ea8';
 /** Above the globe and below the borders. Sharper pictures cover the others. */
-const RENDER_ORDER = { country: 0.5, area: 0.6, tile: 0.7 };
+const RENDER_ORDER = { country: 0.5, region: 0.55, 'region-tile': 0.6, area: 0.65, tile: 0.7 };
 /** One tile needs about 6 MB of graphics memory. */
 const MAX_TILES = 40;
 
@@ -59,6 +66,8 @@ function buildPatch({ level, bounds, area }: PackImage): BufferGeometry {
   return geometry;
 }
 
+const isTile = ({ level }: Patch) => level === 'tile' || level === 'region-tile';
+
 type Patch = {
   level: PackImage['level'];
   center: Vec3;
@@ -72,7 +81,7 @@ type Patch = {
 function makePatch(image: PackImage): Patch {
   const { level, bounds, picture } = image;
   const material = new MeshBasicMaterial({
-    color: TINT[level],
+    color: level === 'country' ? WORLD_TINT : SENTINEL_TINT,
     vertexColors: true,
     transparent: true,
     depthWrite: false,
@@ -102,16 +111,14 @@ export function Satellite() {
 
   useEffect(() => {
     scene.isGone = false;
-    loadPack().then(
-      (images) => {
-        if (scene.isGone) return;
-        scene.patches = images.map(makePatch);
-        scene.group.add(...scene.patches.map(({ mesh }) => mesh));
-        invalidate();
-      },
-      // The picture of the world stays, for example when the first use is offline.
-      () => undefined,
-    );
+    // Without any pack the picture of the world stays, for example when the first use is offline.
+    void loadPacks((images) => {
+      if (scene.isGone) return;
+      const patches = images.map(makePatch);
+      scene.patches.push(...patches);
+      scene.group.add(...patches.map(({ mesh }) => mesh));
+      invalidate();
+    });
     return () => {
       scene.isGone = true;
       for (const patch of scene.patches) {
@@ -127,7 +134,7 @@ export function Satellite() {
   const load = async (patch: Patch) => {
     patch.state = 'loading';
     const id = patch.loads;
-    const bitmap = await createImageBitmap(patch.picture);
+    const bitmap = await createImageBitmap(patch.picture, { premultiplyAlpha: 'none' });
     // The camera can leave, or the style can change, while the picture is decoded.
     if (patch.loads !== id) return bitmap.close();
     const texture = new Texture(bitmap);
@@ -155,10 +162,10 @@ export function Satellite() {
             metersPerPixel < MAX_METERS_PER_PIXEL[level] &&
             frustum.intersectsSphere(mesh.geometry.boundingSphere!),
         )
-        // The pack lists sharp pictures last, so distance alone must not drop the large ones.
+        // The limit must not drop the large pictures, so they come before the tiles.
         .sort(
           (a, b) =>
-            Number(a.level === 'tile') - Number(b.level === 'tile') ||
+            Number(isTile(a)) - Number(isTile(b)) ||
             angleBetween(a.center, center) - angleBetween(b.center, center),
         )
         .slice(0, MAX_TILES),
@@ -171,9 +178,10 @@ export function Satellite() {
       if (patch.state === 'empty') void load(patch).catch(() => undefined);
       patch.mesh.visible = patch.state === 'ready';
       const limit = MAX_METERS_PER_PIXEL[patch.level];
-      // Tiles show the same picture as their area, so only the larger pictures need to fade in.
-      patch.mesh.material.opacity =
-        patch.level === 'tile' ? 1 : Math.min(1, (limit - metersPerPixel) / (limit * 0.5));
+      // Tiles show the same picture as the larger one below them, so they need no fade.
+      patch.mesh.material.opacity = isTile(patch)
+        ? 1
+        : Math.min(1, (limit - metersPerPixel) / (limit * 0.5));
     }
   });
 

@@ -1,21 +1,25 @@
 // Packs sharper pictures of Thailand into public/map/. Run it with `pnpm satellite`.
 // The whole country comes from NASA Blue Marble (500 m), the areas below from Copernicus Sentinel-2
 // (10 m). It needs macOS for sips, cwebp from `brew install webp`, and downloads about 0.5 GB once.
-//
-// Pack file: a 32-bit little-endian length, that many bytes of JSON, then the WebP pictures.
-import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { availableParallelism, tmpdir } from 'node:os';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
-import { inflateSync } from 'node:zlib';
-
-const run = promisify(execFile);
-const outputFile = fileURLToPath(
-  new URL('../public/map/satellite-thailand-1.pack', import.meta.url),
-);
-const cacheDir = fileURLToPath(new URL('../node_modules/.cache/satellite/', import.meta.url));
+import {
+  TILE,
+  boundsOf,
+  cacheDir,
+  cached,
+  download,
+  encodeAll,
+  gridOf,
+  inParallel,
+  makeLocator,
+  openScene,
+  readSceneTile,
+  run,
+  shrink,
+  withWorkFolder,
+  writePack,
+} from './satellite-tools.mjs';
 
 const BLUE_MARBLE =
   'https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography-bathymetry/july/world.topo.bathy.200407.3x21600x21600.D1.jpg';
@@ -39,145 +43,12 @@ const AREAS = [
 const COUNTRY = { south: 5, west: 96, north: 21, east: 107 };
 
 const METERS_PER_PIXEL = 10;
-const TILE = 1024;
-const OVERVIEW_FACTOR = 4;
-const QUALITY = 68;
-const RAD = Math.PI / 180;
-const METERS_PER_DEGREE = 111_195;
-
-async function inParallel(items, limit, work) {
-  const queue = [...items.entries()];
-  const results = [];
-  await Promise.all(
-    Array.from({ length: limit }, async () => {
-      for (let next = queue.shift(); next; next = queue.shift())
-        results[next[0]] = await work(next[1]);
-    }),
-  );
-  return results;
-}
-
-async function cached(name, load) {
-  const path = join(cacheDir, name);
-  try {
-    return await readFile(path);
-  } catch {
-    const data = await load();
-    // Rename last, so that a stopped run leaves no half file behind.
-    await writeFile(`${path}.part`, data);
-    await rename(`${path}.part`, path);
-    return data;
-  }
-}
-
-async function download(url, from, length) {
-  const headers = length ? { range: `bytes=${from}-${from + length - 1}` } : {};
-  const response = await fetch(url, { headers });
-  if (response.status !== (length ? 206 : 200)) throw new Error(`${url}: HTTP ${response.status}`);
-  return Buffer.from(await response.arrayBuffer());
-}
-
-/** Transverse Mercator on WGS 84 for zone 47 north, in meters. Good to a few centimeters. */
-function toUtm(lat, lng) {
-  const a = 6_378_137;
-  const e2 = 0.00669437999014;
-  const ep2 = e2 / (1 - e2);
-  const phi = lat * RAD;
-  const sin = Math.sin(phi);
-  const cos = Math.cos(phi);
-  const n = a / Math.sqrt(1 - e2 * sin * sin);
-  const t = Math.tan(phi) ** 2;
-  const c = ep2 * cos * cos;
-  const A = cos * (lng - 99) * RAD;
-  const m =
-    a *
-    ((1 - e2 / 4 - (3 * e2 ** 2) / 64 - (5 * e2 ** 3) / 256) * phi -
-      ((3 * e2) / 8 + (3 * e2 ** 2) / 32 + (45 * e2 ** 3) / 1024) * Math.sin(2 * phi) +
-      ((15 * e2 ** 2) / 256 + (45 * e2 ** 3) / 1024) * Math.sin(4 * phi) -
-      ((35 * e2 ** 3) / 3072) * Math.sin(6 * phi));
-  const x =
-    A + ((1 - t + c) * A ** 3) / 6 + ((5 - 18 * t + t * t + 72 * c - 58 * ep2) * A ** 5) / 120;
-  const y =
-    (A * A) / 2 +
-    ((5 - t + 9 * c + 4 * c * c) * A ** 4) / 24 +
-    ((61 - 58 * t + t * t + 600 * c - 330 * ep2) * A ** 6) / 720;
-  return { x: 500_000 + 0.9996 * n * x, y: 0.9996 * (m + n * Math.tan(phi) * y) };
-}
-
-/** Reads the tile index of a cloud optimized GeoTIFF: 8-bit RGB, deflate, horizontal predictor. */
-async function openScene(url) {
-  const id = url.split('/').at(-2);
-  const head = await cached(`${id}.head`, () => download(url, 0, 65_536));
-  const start = head.readUInt32LE(4);
-  const tags = new Map();
-  for (let i = 0; i < head.readUInt16LE(start); i++) {
-    const at = start + 2 + i * 12;
-    tags.set(head.readUInt16LE(at), { count: head.readUInt32LE(at + 4), at: at + 8 });
-  }
-  const list = (tag) => {
-    const { count, at } = tags.get(tag);
-    const from = head.readUInt32LE(at);
-    return Array.from({ length: count }, (_, i) => head.readUInt32LE(from + i * 4));
-  };
-  const short = (tag) => head.readUInt16LE(tags.get(tag).at);
-  if (short(259) !== 8 || short(317) !== 2 || short(277) !== 3 || short(322) !== 1024)
-    throw new Error(`${id}: unexpected TIFF layout`);
-  const origin = head.readUInt32LE(tags.get(33922).at);
-  return {
-    id,
-    url,
-    size: short(256),
-    offsets: list(324),
-    lengths: list(325),
-    west: head.readDoubleLE(origin + 24),
-    north: head.readDoubleLE(origin + 32),
-  };
-}
-
-async function readSceneTile(scene, index) {
-  const packed = await cached(`${scene.id}-${index}`, () =>
-    download(scene.url, scene.offsets[index], scene.lengths[index]),
-  );
-  const pixels = inflateSync(packed);
-  const stride = 1024 * 3;
-  for (let row = 0; row < 1024; row++)
-    for (let i = row * stride + 3; i < (row + 1) * stride; i++)
-      pixels[i] = (pixels[i] + pixels[i - 3]) & 255;
-  return pixels;
-}
-
-/** Pixel size of the area, rounded up to whole tiles. The south and east edges move with it. */
-function gridOf({ south, west, north, east }) {
-  const latStep = METERS_PER_PIXEL / METERS_PER_DEGREE;
-  const lngStep = latStep / Math.cos(((south + north) / 2) * RAD);
-  const columns = Math.ceil((east - west) / lngStep / TILE);
-  const rows = Math.ceil((north - south) / latStep / TILE);
-  return { latStep, lngStep, columns, rows, width: columns * TILE, height: rows * TILE };
-}
-
 async function buildArea(area) {
-  const { latStep, lngStep, columns, rows, width, height } = gridOf(area);
-  const scenes = await Promise.all(area.scenes.map(openScene));
-  const across = Math.ceil(scenes[0].size / 1024);
-
-  // UTM is smooth, so exact positions every 64 pixels and straight lines between them are enough.
-  const STEP = 64;
-  const nodeColumns = width / STEP + 1;
-  const nodes = Array.from({ length: nodeColumns * (height / STEP + 1) }, (_, i) =>
-    toUtm(
-      area.north - (Math.floor(i / nodeColumns) * STEP + 0.5) * latStep,
-      area.west + ((i % nodeColumns) * STEP + 0.5) * lngStep,
-    ),
-  );
-  const locate = (x, y) => {
-    const node = Math.floor(y / STEP) * nodeColumns + Math.floor(x / STEP);
-    const fx = (x % STEP) / STEP;
-    const fy = (y % STEP) / STEP;
-    const mix = (key) =>
-      (nodes[node][key] * (1 - fx) + nodes[node + 1][key] * fx) * (1 - fy) +
-      (nodes[node + nodeColumns][key] * (1 - fx) + nodes[node + nodeColumns + 1][key] * fx) * fy;
-    return [mix('x'), mix('y')];
-  };
+  const grid = gridOf(area, METERS_PER_PIXEL);
+  const { columns, rows, width, height } = grid;
+  const scenes = await Promise.all(area.scenes.map((url) => openScene(url)));
+  const { across } = scenes[0];
+  const locate = makeLocator(area, grid, 47);
   /** Position in the scene in pixels, and the distance to its edge. Negative means outside. */
   const place = ({ west, north, size }, x, y) => {
     const column = (x - west) / 10 - 0.5;
@@ -282,13 +153,7 @@ async function buildArea(area) {
       for (let k = 0; k < 3; k++) pixels[at + k] = Math.min(255, Math.round(mixed[k] / total));
     }
 
-  const boundsOf = (x, y, w, h) => ({
-    south: area.north - (y + h) * latStep,
-    west: area.west + x * lngStep,
-    north: area.north - y * latStep,
-    east: area.west + (x + w) * lngStep,
-  });
-  const bounds = boundsOf(0, 0, width, height);
+  const bounds = boundsOf(area, grid, 0, 0, width, height);
   const tiles = Array.from({ length: columns * rows }, (_, i) => {
     const x = (i % columns) * TILE;
     const y = Math.floor(i / columns) * TILE;
@@ -299,7 +164,7 @@ async function buildArea(area) {
     }
     return {
       level: 'tile',
-      bounds: boundsOf(x, y, TILE, TILE),
+      bounds: boundsOf(area, grid, x, y, TILE, TILE),
       area: bounds,
       pixels: tile,
       size: [TILE, TILE],
@@ -311,27 +176,10 @@ async function buildArea(area) {
       bounds,
       area: bounds,
       pixels: shrink(pixels, width, height),
-      size: [width / OVERVIEW_FACTOR, height / OVERVIEW_FACTOR],
+      size: [width / 4, height / 4],
     },
     ...tiles,
   ];
-}
-
-function shrink(pixels, width, height) {
-  const w = width / OVERVIEW_FACTOR;
-  const h = height / OVERVIEW_FACTOR;
-  const small = Buffer.alloc(w * h * 3);
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++)
-      for (let channel = 0; channel < 3; channel++) {
-        let sum = 0;
-        for (let dy = 0; dy < OVERVIEW_FACTOR; dy++)
-          for (let dx = 0; dx < OVERVIEW_FACTOR; dx++)
-            sum +=
-              pixels[((y * OVERVIEW_FACTOR + dy) * width + x * OVERVIEW_FACTOR + dx) * 3 + channel];
-        small[(y * w + x) * 3 + channel] = Math.round(sum / OVERVIEW_FACTOR ** 2);
-      }
-  return small;
 }
 
 async function buildCountry(work) {
@@ -357,50 +205,8 @@ async function buildCountry(work) {
   return { level: 'country', bounds: COUNTRY, area: COUNTRY, data: await readFile(webp) };
 }
 
-await mkdir(cacheDir, { recursive: true });
-const work = await mkdtemp(join(tmpdir(), 'satellite-'));
-try {
+await withWorkFolder(async (work) => {
   const images = [await buildCountry(work)];
-  for (const area of AREAS) {
-    const pictures = await buildArea(area);
-    const encoded = await inParallel(
-      [...pictures.entries()],
-      availableParallelism(),
-      async ([i, picture]) => {
-        const { pixels, size, ...rest } = picture;
-        const path = join(work, `${area.name}-${i}`);
-        await writeFile(
-          `${path}.ppm`,
-          Buffer.concat([Buffer.from(`P6\n${size.join(' ')}\n255\n`), pixels]),
-        );
-        await run('cwebp', [
-          '-quiet',
-          '-q',
-          String(QUALITY),
-          '-m',
-          '6',
-          `${path}.ppm`,
-          '-o',
-          `${path}.webp`,
-        ]);
-        await rm(`${path}.ppm`);
-        return { ...rest, data: await readFile(`${path}.webp`) };
-      },
-    );
-    images.push(...encoded);
-  }
-  let offset = 0;
-  const index = images.map(({ data, ...image }) => {
-    const entry = { ...image, offset, length: data.length };
-    offset += data.length;
-    return entry;
-  });
-  const json = Buffer.from(JSON.stringify(index));
-  const length = Buffer.alloc(4);
-  length.writeUInt32LE(json.length);
-  const pack = Buffer.concat([length, json, ...images.map(({ data }) => data)]);
-  await writeFile(outputFile, pack);
-  console.log(`${images.length} pictures, ${(pack.length / 1e6).toFixed(1)} MB`);
-} finally {
-  await rm(work, { recursive: true, force: true });
-}
+  for (const area of AREAS) images.push(...(await encodeAll(work, await buildArea(area))));
+  await writePack('satellite-thailand-1.pack', images);
+});
