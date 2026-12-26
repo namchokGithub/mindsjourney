@@ -1,4 +1,5 @@
 import type { PlaceKind, TransportMode } from '@/domain/types';
+import type { MapLayerName } from '@/globe/map-layers';
 import type { MapStyleName } from '@/globe/map-styles';
 import type { ImportFailure } from '@/import/messages';
 
@@ -79,14 +80,19 @@ export const copy = {
     showAll: 'Show the whole journey',
     follow: 'Follow',
   },
-  mapStyle: {
-    label: 'Map style',
-    names: { dark: 'Dark', geo: 'Geo', traffic: 'Traffic' } satisfies Record<MapStyleName, string>,
-    hints: {
-      dark: 'Routes colored by transport',
-      geo: 'Mountains, forests and deserts',
-      traffic: 'Roads, and how often you use them',
-    } satisfies Record<MapStyleName, string>,
+  map: {
+    label: 'Map style and layer',
+    style: 'Map',
+    styles: {
+      dark: { name: 'Dark', hint: 'Muted land and roads' },
+      geo: { name: 'Geo', hint: 'Mountains, forests and deserts' },
+      mono: { name: 'Mono', hint: 'Black and white, so routes stand out' },
+    } satisfies Record<MapStyleName, { name: string; hint: string }>,
+    layer: 'Show',
+    layers: {
+      routes: { name: 'Routes', hint: 'Colored by transport' },
+      frequency: { name: 'Route frequency', hint: 'Colored by number of trips' },
+    } satisfies Record<MapLayerName, { name: string; hint: string }>,
   },
   stats: {
     title: 'Journey summary',

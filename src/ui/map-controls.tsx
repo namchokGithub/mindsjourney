@@ -3,32 +3,72 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { copy } from '@/copy';
 import { setFollowing, showCap, useCameraStore, zoomBy } from '@/globe/camera-store';
+import { MAP_LAYER_NAMES, setMapLayer, useMapLayerStore } from '@/globe/map-layers';
 import { MAP_STYLE_NAMES, setMapStyle, useMapStyleStore } from '@/globe/map-styles';
 import { cn } from '@/lib/utils';
 import type { JourneyView } from '@/view/types';
 
-function MapStylePicker() {
-  const current = useMapStyleStore((state) => state.name);
+function Choices<Name extends string>({
+  title,
+  names,
+  texts,
+  current,
+  onChoose,
+}: {
+  title: string;
+  names: readonly Name[];
+  texts: Record<Name, { name: string; hint: string }>;
+  current: Name;
+  onChoose: (name: Name) => void;
+}) {
+  return (
+    <div role="group" aria-label={title} className="flex flex-col gap-1">
+      <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
+      {names.map((name) => (
+        <button
+          key={name}
+          type="button"
+          aria-pressed={name === current}
+          onClick={() => onChoose(name)}
+          className={cn('row-button mx-0 w-full text-left', name === current && 'bg-white/8')}
+        >
+          <span className="block font-medium">{texts[name].name}</span>
+          <span className="block text-xs text-muted-foreground">{texts[name].hint}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function MapPicker() {
+  const style = useMapStyleStore((state) => state.name);
+  const layer = useMapLayerStore((state) => state.name);
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button size="icon-sm" variant="ghost" aria-label={copy.mapStyle.label}>
+        <Button size="icon-sm" variant="ghost" aria-label={copy.map.label}>
           <Layers />
         </Button>
       </PopoverTrigger>
-      <PopoverContent side="top" align="start" className="w-64 gap-1 p-3 text-sm">
-        {MAP_STYLE_NAMES.map((name) => (
-          <button
-            key={name}
-            type="button"
-            aria-pressed={name === current}
-            onClick={() => setMapStyle(name)}
-            className={cn('row-button mx-0 w-full text-left', name === current && 'bg-white/8')}
-          >
-            <span className="block font-medium">{copy.mapStyle.names[name]}</span>
-            <span className="block text-xs text-muted-foreground">{copy.mapStyle.hints[name]}</span>
-          </button>
-        ))}
+      <PopoverContent
+        side="top"
+        align="start"
+        className="max-h-(--radix-popover-content-available-height) w-64 gap-4 overflow-y-auto p-3 text-sm"
+      >
+        <Choices
+          title={copy.map.style}
+          names={MAP_STYLE_NAMES}
+          texts={copy.map.styles}
+          current={style}
+          onChoose={setMapStyle}
+        />
+        <Choices
+          title={copy.map.layer}
+          names={MAP_LAYER_NAMES}
+          texts={copy.map.layers}
+          current={layer}
+          onChoose={setMapLayer}
+        />
       </PopoverContent>
     </Popover>
   );
@@ -69,7 +109,7 @@ export function MapControls({ view }: { view: JourneyView }) {
             <Globe2 />
           </Button>
         )}
-        <MapStylePicker />
+        <MapPicker />
       </div>
       {!isFollowing && (
         <Button size="sm" variant="secondary" onClick={() => setFollowing(true)}>

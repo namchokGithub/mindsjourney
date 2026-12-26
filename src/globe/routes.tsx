@@ -19,7 +19,7 @@ import { TRANSPORT_MODES } from '@/domain/types';
 import { usePlaybackStore } from '@/playback/store';
 import { type Located, locate } from '@/view/locate';
 import type { JourneyView, SegmentSet } from '@/view/types';
-import { type MapStyle, useMapStyle } from './map-styles';
+import { type MapLayerName, useMapLayerStore } from './map-layers';
 import { MODE_COLORS, TRIP_COLORS } from './palette';
 import { useShotFrame } from './use-shot-frame';
 
@@ -44,16 +44,12 @@ function setTripColor(target: Color, trips: number, maxTrips: number) {
   target.lerpColors(TRIP_RGB[index], TRIP_RGB[index + 1], at - index);
 }
 
-function buildColors(
-  set: SegmentSet,
-  colorBy: MapStyle['routeColor'],
-  maxTrips: number,
-): Float32Array {
+function buildColors(set: SegmentSet, layer: MapLayerName, maxTrips: number): Float32Array {
   const colors = new Float32Array(set.modes.length * 6);
   const color = new Color();
   set.modes.forEach((mode, i) => {
-    if (colorBy === 'mode') color.copy(MODE_RGB[mode]);
-    else setTripColor(color, set.trips[i], maxTrips);
+    if (layer === 'frequency') setTripColor(color, set.trips[i], maxTrips);
+    else color.copy(MODE_RGB[mode]);
     color.toArray(colors, i * 6);
     color.toArray(colors, i * 6 + 3);
   });
@@ -144,13 +140,13 @@ function updateTip(tip: LineSegments2, at: Located | null, set: SegmentSet, colo
 
 export function Routes({ view }: { view: JourneyView }) {
   const invalidate = useThree((state) => state.invalidate);
-  const { routeColor } = useMapStyle();
+  const layer = useMapLayerStore((state) => state.name);
   const routes = useMemo(
     () =>
       [view.recorded, view.estimated].map((set) =>
-        buildRoute(set, buildColors(set, routeColor, view.maxTrips), set === view.estimated),
+        buildRoute(set, buildColors(set, layer, view.maxTrips), set === view.estimated),
       ),
-    [view, routeColor],
+    [view, layer],
   );
 
   useEffect(() => {

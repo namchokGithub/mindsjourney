@@ -2,7 +2,7 @@ import { cn } from '@/lib/utils';
 import { copy } from '@/copy';
 import type { TransportMode } from '@/domain/types';
 import { showPlace } from '@/globe/camera-store';
-import { useMapStyle } from '@/globe/map-styles';
+import { useMapLayerStore } from '@/globe/map-layers';
 import { MODE_COLORS, TRIP_COLORS } from '@/globe/palette';
 import { selectPlace, toggleMode } from '@/view/store';
 import type { JourneyView, PlaceSummary } from '@/view/types';
@@ -34,7 +34,7 @@ export function Summary({
   onPlaceSelected?: () => void;
 }) {
   const { statistics, places } = view;
-  const { routeColor } = useMapStyle();
+  const layer = useMapLayerStore((state) => state.name);
   const longest = statistics.modes[0]?.meters || 1;
   const topPlaces = [...places].sort((a, b) => b.visits - a.visits).slice(0, TOP_PLACES);
 
@@ -60,7 +60,7 @@ export function Summary({
         )}
       </div>
 
-      {routeColor === 'trips' && statistics.modes.length > 0 && (
+      {layer === 'frequency' && statistics.modes.length > 0 && (
         <div className="text-xs text-muted-foreground">
           {copy.stats.trips}
           <div className="mt-1 flex items-center gap-2 tabular-nums">

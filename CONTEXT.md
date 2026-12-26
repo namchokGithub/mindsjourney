@@ -270,17 +270,24 @@ A prototype on the versions in this file settled these choices. It drew 100,000 
 - Show a scale bar. At city zoom the map has main roads and no streets. Do not hide this limit.
 - Use `frameloop="demand"` while nothing moves.
 
-### Map styles
+### Map styles and layers
 
-A button next to the zoom controls switches the map style. `localStorage` keeps the choice. `src/globe/map-styles.ts` holds every color, so that a new style needs one more entry there.
+A button next to the zoom controls opens two choices. The style is the ground. The layer is what the app draws from the user's data. Every layer works with every style, and one layer shows at a time. `localStorage` keeps both choices.
 
-| Style | Ground | Route color |
-| --- | --- | --- |
-| Dark (default) | Muted land | Transport mode |
-| Geo | Natural Earth relief, darkened so that routes stay visible. It has about 10 km per pixel, so it turns into one flat color at city zoom. | Transport mode |
-| Traffic | Gray land with brighter main roads | Number of trips on the same road |
+`src/globe/map-styles.ts` holds the colors of the ground, so that a new style needs one more entry there. `src/globe/map-layers.ts` lists the layers.
 
-- Traffic shows the user's own trips, not live traffic. Live traffic needs an external service, which the privacy rules forbid.
+| Style | Ground |
+| --- | --- |
+| Dark (default) | Muted blue land |
+| Geo | Natural Earth relief, darkened so that routes stay visible. It has about 10 km per pixel, so it turns into one flat color at city zoom. |
+| Mono | Black and gray, so that only the routes have color |
+
+| Layer | Route color |
+| --- | --- |
+| Routes (default) | Transport mode |
+| Route frequency | Number of trips on the same road |
+
+- Route frequency shows the user's own trips, not live traffic. Live traffic needs an external service, which the privacy rules forbid.
 - The view worker counts trips in cells of about 500 m. A trip counts once per cell, in either direction. A segment gets the average of its cells.
 - The color scale is logarithmic, from 1 to the highest count in the date range. The summary shows it as a legend.
 

@@ -1,7 +1,7 @@
-import { create } from 'zustand';
 import type { DetailLayerName } from './detail-layers';
+import { createSavedChoice } from './saved-choice';
 
-export const MAP_STYLE_NAMES = ['dark', 'geo', 'traffic'] as const;
+export const MAP_STYLE_NAMES = ['dark', 'geo', 'mono'] as const;
 export type MapStyleName = (typeof MAP_STYLE_NAMES)[number];
 
 type LineLook = { color: string; opacity: number };
@@ -13,7 +13,6 @@ export type MapStyle = {
   label: string;
   border: LineLook;
   detail: Record<DetailLayerName, LineLook>;
-  routeColor: 'mode' | 'trips';
 };
 
 export const DARK_SURFACE: FlatSurface = { kind: 'flat', sea: '#050a15', land: '#111c31' };
@@ -31,7 +30,6 @@ export const MAP_STYLES: Record<MapStyleName, MapStyle> = {
       boundaries: { color: '#5876ab', opacity: 0.9 },
       coastline: { color: '#5b83bd', opacity: 0.9 },
     },
-    routeColor: 'mode',
   },
   geo: {
     surface: { kind: 'relief', tint: '#646c7c' },
@@ -45,36 +43,25 @@ export const MAP_STYLES: Record<MapStyleName, MapStyle> = {
       boundaries: { color: '#f4efe0', opacity: 0.7 },
       coastline: { color: '#cfe6f7', opacity: 0.6 },
     },
-    routeColor: 'mode',
   },
-  traffic: {
-    surface: { kind: 'flat', sea: '#0c1a26', land: '#20252d' },
-    label: '#a9b7c9',
-    border: { color: '#59636f', opacity: 1 },
+  mono: {
+    surface: { kind: 'flat', sea: '#080808', land: '#1b1b1b' },
+    label: '#b4b4b4',
+    border: { color: '#565656', opacity: 1 },
     detail: {
-      urban: { color: '#3b434e', opacity: 0.7 },
-      roads: { color: '#8b97a6', opacity: 0.75 },
-      rivers: { color: '#28506b', opacity: 0.8 },
-      provinces: { color: '#4a525d', opacity: 0.6 },
-      boundaries: { color: '#77828f', opacity: 0.9 },
-      coastline: { color: '#4d7690', opacity: 0.9 },
+      urban: { color: '#3a3a3a', opacity: 0.6 },
+      roads: { color: '#4c4c4c', opacity: 0.75 },
+      rivers: { color: '#3d3d3d', opacity: 0.8 },
+      provinces: { color: '#444444', opacity: 0.6 },
+      boundaries: { color: '#767676', opacity: 0.9 },
+      coastline: { color: '#7c7c7c', opacity: 0.9 },
     },
-    routeColor: 'trips',
   },
 };
 
-const STORAGE_KEY = 'mindsjourney.map-style';
-
-function savedStyle(): MapStyleName {
-  const saved = localStorage.getItem(STORAGE_KEY);
-  return MAP_STYLE_NAMES.find((name) => name === saved) ?? 'dark';
-}
-
-export const useMapStyleStore = create<{ name: MapStyleName }>(() => ({ name: savedStyle() }));
+export const { useChoice: useMapStyleStore, choose: setMapStyle } = createSavedChoice(
+  'mindsjourney.map-style',
+  MAP_STYLE_NAMES,
+);
 
 export const useMapStyle = (): MapStyle => MAP_STYLES[useMapStyleStore((state) => state.name)];
-
-export function setMapStyle(name: MapStyleName) {
-  localStorage.setItem(STORAGE_KEY, name);
-  useMapStyleStore.setState({ name });
-}
