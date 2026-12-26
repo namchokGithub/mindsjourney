@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { readPack } from './satellite-pack';
+import { readPack } from './picture-pack';
 
 it('cuts every picture out of the pack', async () => {
   const bounds = { south: 1, west: 2, north: 3, east: 4 };

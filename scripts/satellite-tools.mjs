@@ -1,4 +1,4 @@
-// Shared by the scripts that build the satellite packs: downloads, Sentinel-2 files, and WebP.
+// Shared by the scripts that build the picture packs: downloads, Sentinel-2 files, and WebP.
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { availableParallelism, tmpdir } from 'node:os';
@@ -15,6 +15,10 @@ export const cacheDir = fileURLToPath(
 export const TILE = 1024;
 const OVERVIEW_FACTOR = 4;
 const QUALITY = 68;
+const OUTLINE =
+  'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_admin_0_countries.geojson';
+/** The pictures are solid up to the first distance from Thailand and gone at the second. */
+const BORDER_FADE_KM = [4, 14];
 const RAD = Math.PI / 180;
 const METERS_PER_DEGREE = 111_195;
 
@@ -43,11 +47,27 @@ export async function cached(name, load) {
   }
 }
 
-export async function download(url, from, length) {
+/** Returns null for a missing file. Servers close some of many connections, so it tries again. */
+export async function downloadIfExists(url, from, length) {
   const headers = length ? { range: `bytes=${from}-${from + length - 1}` } : {};
-  const response = await fetch(url, { headers });
-  if (response.status !== (length ? 206 : 200)) throw new Error(`${url}: HTTP ${response.status}`);
-  return Buffer.from(await response.arrayBuffer());
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await fetch(url, { headers });
+      const data = Buffer.from(await response.arrayBuffer());
+      if (response.status === 404) return null;
+      if (response.status !== (length ? 206 : 200)) throw new Error(`HTTP ${response.status}`);
+      return data;
+    } catch (error) {
+      if (attempt === 4) throw new Error(`${url}: ${error.message}`, { cause: error });
+      await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
+    }
+  }
+}
+
+export async function download(url, from, length) {
+  const data = await downloadIfExists(url, from, length);
+  if (!data) throw new Error(`${url}: missing`);
+  return data;
 }
 
 /** Transverse Mercator on WGS 84 for the northern half of a zone, in meters. Good to centimeters. */
@@ -209,6 +229,81 @@ export function shrink(pixels, width, height) {
   return small;
 }
 
+/** Opacity from 0 to 255 for blocks of 4 by 4 pixels, by the distance to the land of Thailand. */
+export async function maskOf(region, grid, metersPerPixel) {
+  const width = grid.width / 4;
+  const height = grid.height / 4;
+  const latStep = grid.latStep * 4;
+  const lngStep = grid.lngStep * 4;
+  const world = JSON.parse(await cached('countries.geojson', () => download(OUTLINE)));
+  const { geometry } = world.features.find(({ properties }) => properties.ADM0_A3 === 'THA');
+  const rings = (
+    geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates
+  ).flat();
+
+  const FAR = 1e6;
+  const distance = new Float32Array(width * height).fill(FAR);
+  for (let y = 0; y < height; y++) {
+    const lat = region.north - (y + 0.5) * latStep;
+    const crossings = [];
+    for (const ring of rings)
+      for (let i = 1; i < ring.length; i++) {
+        const [lng1, lat1] = ring[i - 1];
+        const [lng2, lat2] = ring[i];
+        if (lat1 > lat !== lat2 > lat)
+          crossings.push(lng1 + ((lat - lat1) / (lat2 - lat1)) * (lng2 - lng1));
+      }
+    crossings.sort((a, b) => a - b);
+    for (let i = 0; i + 1 < crossings.length; i += 2) {
+      const from = Math.max(0, Math.ceil((crossings[i] - region.west) / lngStep - 0.5));
+      const to = Math.min(width - 1, (crossings[i + 1] - region.west) / lngStep - 0.5);
+      for (let x = from; x <= to; x++) distance[y * width + x] = 0;
+    }
+  }
+  // Two passes over the grid spread the distance in pixels, close enough to a straight line.
+  const relax = (at, x, y, dx, dy) => {
+    if (x + dx < 0 || x + dx >= width || y + dy < 0 || y + dy >= height) return;
+    const next = distance[at + dy * width + dx] + (dx && dy ? Math.SQRT2 : 1);
+    if (next < distance[at]) distance[at] = next;
+  };
+  for (let i = 0; i < width * height; i++)
+    for (const [dx, dy] of [
+      [-1, 0],
+      [0, -1],
+      [-1, -1],
+      [1, -1],
+    ])
+      relax(i, i % width, Math.floor(i / width), dx, dy);
+  for (let i = width * height - 1; i >= 0; i--)
+    for (const [dx, dy] of [
+      [1, 0],
+      [0, 1],
+      [1, 1],
+      [-1, 1],
+    ])
+      relax(i, i % width, Math.floor(i / width), dx, dy);
+
+  const [solid, gone] = BORDER_FADE_KM.map((km) => (km * 1000) / (metersPerPixel * 4));
+  const mask = Uint8Array.from(distance, (value) => {
+    const t = Math.min(1, Math.max(0, (gone - value) / (gone - solid)));
+    return Math.round(255 * t * t * (3 - 2 * t));
+  });
+  return { mask, width };
+}
+
+/** Adds the opacity to a rectangle of colors. `scale` is the number of its pixels per mask block. */
+export function withOpacity(colors, columns, { mask, width }, left, top, scale) {
+  const count = colors.length / 3;
+  const out = Buffer.alloc(count * 4);
+  for (let i = 0; i < count; i++) {
+    colors.copy(out, i * 4, i * 3, i * 3 + 3);
+    const x = left + Math.floor((i % columns) / scale);
+    const y = top + Math.floor(i / columns / scale);
+    out[i * 4 + 3] = mask[y * width + x];
+  }
+  return out;
+}
+
 /** Runs `build` with a temporary folder and removes the folder at the end. */
 export async function withWorkFolder(build) {
   await mkdir(cacheDir, { recursive: true });
@@ -221,7 +316,7 @@ export async function withWorkFolder(build) {
 }
 
 /** Turns the RGB or RGBA `pixels` of each picture into WebP `data`. */
-export async function encodeAll(work, pictures) {
+export async function encodeAll(work, pictures, quality = QUALITY) {
   return inParallel([...pictures.entries()], availableParallelism(), async ([i, picture]) => {
     const { pixels, size, ...rest } = picture;
     const path = join(work, String(i));
@@ -235,7 +330,7 @@ export async function encodeAll(work, pictures) {
     await run('cwebp', [
       '-quiet',
       '-q',
-      String(QUALITY),
+      String(quality),
       '-m',
       '6',
       `${path}.ppm`,

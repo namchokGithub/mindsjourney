@@ -85,7 +85,7 @@ export const copy = {
     style: 'Map',
     styles: {
       dark: { name: 'Dark', hint: 'Muted land and roads' },
-      geo: { name: 'Geo', hint: 'Mountains, forests and deserts' },
+      geo: { name: 'Geo', hint: 'Mountains and lakes, loads 6 MB once' },
       satellite: {
         name: 'Satellite',
         hint: 'NASA and Copernicus Sentinel 2025–2026, loads 25 MB once',

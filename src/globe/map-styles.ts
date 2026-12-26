@@ -6,12 +6,13 @@ export type MapStyleName = (typeof MAP_STYLE_NAMES)[number];
 
 type LineLook = { color: string; opacity: number };
 export type FlatSurface = { kind: 'flat'; sea: string; land: string };
+type PictureSurface = { kind: 'picture'; file: string; tint: string };
 export type MapStyle = {
   /**
    * `file` is a picture in public/map/. `tint` darkens it so that the routes stay brighter than the
    * ground.
    */
-  surface: FlatSurface | { kind: 'picture'; file: string; tint: string };
+  surface: FlatSurface | PictureSurface;
   /** City names and the scale bar. */
   label: string;
   border: LineLook;
@@ -20,7 +21,7 @@ export type MapStyle = {
 
 export const DARK_SURFACE: FlatSurface = { kind: 'flat', sea: '#050a15', land: '#111c31' };
 
-export const MAP_STYLES: Record<MapStyleName, MapStyle> = {
+export const MAP_STYLES = {
   dark: {
     surface: DARK_SURFACE,
     label: '#9db1d3',
@@ -38,13 +39,14 @@ export const MAP_STYLES: Record<MapStyleName, MapStyle> = {
     surface: { kind: 'picture', file: 'relief.webp', tint: '#646c7c' },
     label: '#e3eaf6',
     border: { color: '#e9e4d4', opacity: 0.45 },
+    // Rivers and shores are off by up to a few hundred meters, which shows on the sharp relief.
     detail: {
       urban: { color: '#d8cbb0', opacity: 0.35 },
       roads: { color: '#d8cbb0', opacity: 0.3 },
-      rivers: { color: '#7fc0ee', opacity: 0.6 },
+      rivers: { color: '#7fc0ee', opacity: 0.4 },
       provinces: { color: '#e9e4d4', opacity: 0.25 },
       boundaries: { color: '#f4efe0', opacity: 0.7 },
-      coastline: { color: '#cfe6f7', opacity: 0.6 },
+      coastline: { color: '#cfe6f7', opacity: 0.28 },
     },
   },
   satellite: {
@@ -74,7 +76,7 @@ export const MAP_STYLES: Record<MapStyleName, MapStyle> = {
       coastline: { color: '#7c7c7c', opacity: 0.9 },
     },
   },
-};
+} satisfies Record<MapStyleName, MapStyle>;
 
 export const { useChoice: useMapStyleStore, choose: setMapStyle } = createSavedChoice(
   'mindsjourney.map-style',

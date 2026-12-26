@@ -16,7 +16,7 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "map-data": "node scripts/build-map-data.mjs",
-    "relief": "sh scripts/build-relief.sh",
+    "relief": "sh scripts/build-relief.sh && node scripts/build-relief-detail.mjs",
     "satellite": "sh scripts/build-satellite.sh && node scripts/build-satellite-detail.mjs && node scripts/build-satellite-region.mjs",
     "sample-data": "node scripts/build-sample.mjs"
   },

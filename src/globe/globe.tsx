@@ -18,7 +18,7 @@ import { Markers } from './markers';
 import { type NamedPlace, Overlay } from './overlay';
 import { GLOBE_COLORS } from './palette';
 import { Routes } from './routes';
-import { Satellite } from './satellite';
+import { SharpGround } from './sharp-ground';
 import { ShotContext } from './use-shot-frame';
 
 const PICK_PIXELS = 18;
@@ -34,7 +34,7 @@ type GlobeProps = {
 export default function Globe({ namedPlaces, selected, children, onError }: GlobeProps) {
   const view = useViewStore((state) => state.view);
   const { label } = useMapStyle();
-  const isSatellite = useMapStyleStore((state) => state.name === 'satellite');
+  const style = useMapStyleStore((state) => state.name);
   const layer = useMapLayerStore((state) => state.name);
   const shot = useRef<Shot>(useCameraStore.getState().goal);
   const camera = useRef<PerspectiveCamera | null>(null);
@@ -85,7 +85,7 @@ export default function Globe({ namedPlaces, selected, children, onError }: Glob
         >
           <CameraRig onClick={handleClick} />
           <Earth hasDetail={() => hasDetail.current} onError={onError} />
-          {isSatellite && <Satellite />}
+          {(style === 'geo' || style === 'satellite') && <SharpGround key={style} style={style} />}
           <Detail onReady={() => (hasDetail.current = true)} />
           {view && layer === 'heatmap' && <Heatmap view={view} />}
           {view && layer === 'exploration' && <Fog view={view} />}

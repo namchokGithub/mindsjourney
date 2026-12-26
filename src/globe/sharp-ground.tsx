@@ -12,7 +12,8 @@ import {
   Texture,
 } from 'three';
 import { type Vec3, GLOBE_RADIUS, angleBetween, toUnit } from '@/domain/geo';
-import { type PackImage, loadPacks } from './satellite-pack';
+import { MAP_STYLES } from './map-styles';
+import { type PackImage, type SharpStyleName, loadPacks } from './picture-pack';
 import { useShotFrame } from './use-shot-frame';
 
 /** Share of a picture over which its border fades into the ground around it. */
@@ -24,19 +25,34 @@ const MAX_METERS_PER_PIXEL = {
   'region-tile': 80,
   area: 350,
   tile: 20,
+  relief: 8000,
+  'relief-tile': 200,
 };
 /** The Sentinel pictures are brighter than the picture of the whole world. */
-const WORLD_TINT = '#a4a8b0';
 const SENTINEL_TINT = '#9a9ea8';
+/** Pictures that match the picture of the whole world, so they get the same tint. */
+const WORLD_TINTS: Partial<Record<PackImage['level'], string>> = {
+  country: MAP_STYLES.satellite.surface.tint,
+  relief: MAP_STYLES.geo.surface.tint,
+  'relief-tile': MAP_STYLES.geo.surface.tint,
+};
 /** Above the globe and below the borders. Sharper pictures cover the others. */
-const RENDER_ORDER = { country: 0.5, region: 0.55, 'region-tile': 0.6, area: 0.65, tile: 0.7 };
+const RENDER_ORDER = {
+  country: 0.5,
+  region: 0.55,
+  'region-tile': 0.6,
+  area: 0.65,
+  tile: 0.7,
+  relief: 0.5,
+  'relief-tile': 0.6,
+};
 /** One tile needs about 6 MB of graphics memory. */
 const MAX_TILES = 40;
 
 /** A curved patch of ground. Its border is transparent where the whole picture ends. */
 function buildPatch({ level, bounds, area }: PackImage): BufferGeometry {
   const { south, west, north, east } = bounds;
-  const steps = level === 'country' ? 48 : 16;
+  const steps = level === 'country' || level === 'relief' ? 48 : 16;
   const positions: number[] = [];
   const uvs: number[] = [];
   const colors: number[] = [];
@@ -66,7 +82,7 @@ function buildPatch({ level, bounds, area }: PackImage): BufferGeometry {
   return geometry;
 }
 
-const isTile = ({ level }: Patch) => level === 'tile' || level === 'region-tile';
+const isTile = ({ level }: Patch) => level.endsWith('tile');
 
 type Patch = {
   level: PackImage['level'];
@@ -81,7 +97,7 @@ type Patch = {
 function makePatch(image: PackImage): Patch {
   const { level, bounds, picture } = image;
   const material = new MeshBasicMaterial({
-    color: level === 'country' ? WORLD_TINT : SENTINEL_TINT,
+    color: WORLD_TINTS[level] ?? SENTINEL_TINT,
     vertexColors: true,
     transparent: true,
     depthWrite: false,
@@ -103,8 +119,8 @@ function release(patch: Patch) {
   patch.loads++;
 }
 
-/** Sharper satellite pictures of Thailand over the picture of the world. */
-export function Satellite() {
+/** Sharper pictures of Thailand over the picture of the world. */
+export function SharpGround({ style }: { style: SharpStyleName }) {
   const { camera, gl, invalidate } = useThree();
   const size = useThree((state) => state.size);
   const scene = useMemo(() => ({ group: new Group(), patches: [] as Patch[], isGone: false }), []);
@@ -112,7 +128,7 @@ export function Satellite() {
   useEffect(() => {
     scene.isGone = false;
     // Without any pack the picture of the world stays, for example when the first use is offline.
-    void loadPacks((images) => {
+    void loadPacks(style, (images) => {
       if (scene.isGone) return;
       const patches = images.map(makePatch);
       scene.patches.push(...patches);
@@ -129,7 +145,7 @@ export function Satellite() {
       scene.group.clear();
       scene.patches = [];
     };
-  }, [scene, invalidate]);
+  }, [scene, style, invalidate]);
 
   const load = async (patch: Patch) => {
     patch.state = 'loading';

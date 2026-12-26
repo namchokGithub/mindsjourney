@@ -7,14 +7,15 @@ import {
   TILE,
   boundsOf,
   cached,
-  download,
   encodeAll,
   gridOf,
   inParallel,
   makeLocator,
+  maskOf,
   openScene,
   readScene,
   shrink,
+  withOpacity,
   withWorkFolder,
   writePack,
 } from './satellite-tools.mjs';
@@ -23,10 +24,6 @@ import {
 const PERIOD = '2025-11-15T00:00:00Z/2026-02-15T00:00:00Z';
 const REGIONS = [{ name: 'east', south: 11.55, west: 100.6, north: 14.45, east: 102.95 }];
 
-const OUTLINE =
-  'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_admin_0_countries.geojson';
-/** The pictures are solid up to the first distance from Thailand and gone at the second. */
-const BORDER_FADE_KM = [4, 14];
 const SEARCH = 'https://earth-search.aws.element84.com/v1/search';
 const MAX_CLOUD_PERCENT = 25;
 /** Days that each pixel should have. Clouds on two of them then do no harm. */
@@ -201,81 +198,6 @@ function matchColors(scenes, grid, locators) {
   return gains;
 }
 
-/** Opacity from 0 to 255 for blocks of 4 by 4 pixels, by the distance to the land of Thailand. */
-async function maskOf(region, grid) {
-  const width = grid.width / 4;
-  const height = grid.height / 4;
-  const latStep = grid.latStep * 4;
-  const lngStep = grid.lngStep * 4;
-  const world = JSON.parse(await cached('countries.geojson', () => download(OUTLINE)));
-  const { geometry } = world.features.find(({ properties }) => properties.ADM0_A3 === 'THA');
-  const rings = (
-    geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates
-  ).flat();
-
-  const FAR = 1e6;
-  const distance = new Float32Array(width * height).fill(FAR);
-  for (let y = 0; y < height; y++) {
-    const lat = region.north - (y + 0.5) * latStep;
-    const crossings = [];
-    for (const ring of rings)
-      for (let i = 1; i < ring.length; i++) {
-        const [lng1, lat1] = ring[i - 1];
-        const [lng2, lat2] = ring[i];
-        if (lat1 > lat !== lat2 > lat)
-          crossings.push(lng1 + ((lat - lat1) / (lat2 - lat1)) * (lng2 - lng1));
-      }
-    crossings.sort((a, b) => a - b);
-    for (let i = 0; i + 1 < crossings.length; i += 2) {
-      const from = Math.max(0, Math.ceil((crossings[i] - region.west) / lngStep - 0.5));
-      const to = Math.min(width - 1, (crossings[i + 1] - region.west) / lngStep - 0.5);
-      for (let x = from; x <= to; x++) distance[y * width + x] = 0;
-    }
-  }
-  // Two passes over the grid spread the distance in pixels, close enough to a straight line.
-  const relax = (at, x, y, dx, dy) => {
-    if (x + dx < 0 || x + dx >= width || y + dy < 0 || y + dy >= height) return;
-    const next = distance[at + dy * width + dx] + (dx && dy ? Math.SQRT2 : 1);
-    if (next < distance[at]) distance[at] = next;
-  };
-  for (let i = 0; i < width * height; i++)
-    for (const [dx, dy] of [
-      [-1, 0],
-      [0, -1],
-      [-1, -1],
-      [1, -1],
-    ])
-      relax(i, i % width, Math.floor(i / width), dx, dy);
-  for (let i = width * height - 1; i >= 0; i--)
-    for (const [dx, dy] of [
-      [1, 0],
-      [0, 1],
-      [1, 1],
-      [-1, 1],
-    ])
-      relax(i, i % width, Math.floor(i / width), dx, dy);
-
-  const [solid, gone] = BORDER_FADE_KM.map((km) => (km * 1000) / (METERS_PER_PIXEL * 4));
-  const mask = Uint8Array.from(distance, (value) => {
-    const t = Math.min(1, Math.max(0, (gone - value) / (gone - solid)));
-    return Math.round(255 * t * t * (3 - 2 * t));
-  });
-  return { mask, width };
-}
-
-/** Adds the opacity to a rectangle of colors. `scale` is the number of its pixels per mask block. */
-function withOpacity(colors, columns, { mask, width }, left, top, scale) {
-  const count = colors.length / 3;
-  const out = Buffer.alloc(count * 4);
-  for (let i = 0; i < count; i++) {
-    colors.copy(out, i * 4, i * 3, i * 3 + 3);
-    const x = left + Math.floor((i % columns) / scale);
-    const y = top + Math.floor(i / columns / scale);
-    out[i * 4 + 3] = mask[y * width + x];
-  }
-  return out;
-}
-
 async function buildRegion(region) {
   const grid = gridOf(region, METERS_PER_PIXEL);
   const { columns, rows, width, height } = grid;
@@ -338,7 +260,7 @@ async function buildRegion(region) {
   }
   if (missing) console.log(`${region.name}: ${missing} pixels without a picture`);
 
-  const mask = await maskOf(region, grid);
+  const mask = await maskOf(region, grid, METERS_PER_PIXEL);
   const tiles = Array.from({ length: columns * rows }, (_, i) => {
     const x = (i % columns) * TILE;
     const y = Math.floor(i / columns) * TILE;
