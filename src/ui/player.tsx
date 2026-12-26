@@ -1,5 +1,5 @@
 import { Pause, Play, RotateCcw } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -11,12 +11,19 @@ import {
 import { copy } from '@/copy';
 import { MODE_COLORS } from '@/globe/palette';
 import { SPEEDS, type Speed } from '@/playback/machine';
+import { setPreview } from '@/playback/preview-store';
 import { sendPlayback, usePlaybackStore } from '@/playback/store';
 import { itemAt, toTimelineTime } from '@/timeline/build-schedule';
-import type { JourneyView } from '@/view/types';
+import { pickItem } from '@/view/pick-item';
+import type { JourneyView, NameablePlace } from '@/view/types';
 import { formatMoment } from './format';
+import { PreviewCard } from './preview-card';
 
 const TEXT_INTERVAL_MS = 100;
+/** Half the width of the thumb. Its center stops this far from both ends of the input. */
+const THUMB_RADIUS = 8;
+const VISIT_REACH_PIXELS = 4;
+const KEYBOARD_PREVIEW_MS = 2500;
 
 /** Paints each trip in the color of its transport mode, so the track shows what comes next. */
 function paintTrack(canvas: HTMLCanvasElement, view: JourneyView) {
@@ -27,7 +34,7 @@ function paintTrack(canvas: HTMLCanvasElement, view: JourneyView) {
   const { seconds } = view.schedule;
   const total = seconds[seconds.length - 1];
   view.items.forEach((item, i) => {
-    if (!item.mode) return;
+    if (item.kind !== 'leg') return;
     context.fillStyle = MODE_COLORS[item.mode];
     context.fillRect(
       (seconds[i] / total) * width,
@@ -38,11 +45,57 @@ function paintTrack(canvas: HTMLCanvasElement, view: JourneyView) {
   });
 }
 
-function Scrubber({ view }: { view: JourneyView }) {
+type PlayerProps = { view: JourneyView; nameOf: (place: NameablePlace) => string };
+type Preview = { view: JourneyView; index: number; seconds: number };
+
+function Scrubber({ view, nameOf }: PlayerProps) {
   const input = useRef<HTMLInputElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const text = useRef<HTMLTimeElement>(null);
   const duration = usePlaybackStore((state) => state.duration);
+
+  const [preview, setPreviewItem] = useState<Preview | null>(null);
+  const pointer = useRef<'mouse' | 'touch' | null>(null);
+  const hideTimer = useRef(0);
+
+  const hidePreview = () => {
+    window.clearTimeout(hideTimer.current);
+    setPreviewItem(null);
+    setPreview(null);
+  };
+  const showPreview = (seconds: number, reach: number) => {
+    window.clearTimeout(hideTimer.current);
+    const picked = pickItem(view, seconds, reach);
+    setPreviewItem(picked && { view, ...picked });
+    setPreview(picked && picked.seconds);
+  };
+  const handlePointerMove = (event: PointerEvent<HTMLInputElement>) => {
+    // A finger moves the playhead, so the input event shows the preview.
+    if (event.pointerType === 'touch') return;
+    pointer.current = 'mouse';
+    const box = event.currentTarget.getBoundingClientRect();
+    const secondsPerPixel = duration / (box.width - 2 * THUMB_RADIUS);
+    const seconds = (event.clientX - box.left - THUMB_RADIUS) * secondsPerPixel;
+    showPreview(Math.min(duration, Math.max(0, seconds)), VISIT_REACH_PIXELS * secondsPerPixel);
+  };
+  const handleInput = (seconds: number) => {
+    sendPlayback({ type: 'seek', seconds });
+    if (pointer.current === 'mouse') return;
+    showPreview(seconds, 0);
+    if (!pointer.current) hideTimer.current = window.setTimeout(hidePreview, KEYBOARD_PREVIEW_MS);
+  };
+  const handlePointerEnd = () => {
+    pointer.current = null;
+    hidePreview();
+  };
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(hideTimer.current);
+      setPreview(null);
+    },
+    [view],
+  );
 
   useEffect(() => {
     const element = canvas.current;
@@ -94,7 +147,7 @@ function Scrubber({ view }: { view: JourneyView }) {
         <canvas
           ref={canvas}
           aria-hidden
-          className="absolute inset-x-0 top-1.5 h-2 w-full rounded-full bg-white/10"
+          className="absolute top-1.5 left-2 h-2 w-[calc(100%-1rem)] rounded-full bg-white/10"
         />
         <input
           ref={input}
@@ -105,16 +158,32 @@ function Scrubber({ view }: { view: JourneyView }) {
           defaultValue={0}
           aria-label={copy.player.position}
           className="scrubber absolute inset-0 w-full"
-          onInput={(event) =>
-            sendPlayback({ type: 'seek', seconds: Number(event.currentTarget.value) })
-          }
+          onInput={(event) => handleInput(Number(event.currentTarget.value))}
+          onPointerDown={(event) => {
+            if (event.pointerType === 'touch') pointer.current = 'touch';
+          }}
+          onPointerMove={handlePointerMove}
+          onPointerLeave={handlePointerEnd}
+          onPointerCancel={handlePointerEnd}
+          onBlur={hidePreview}
         />
+        {preview?.view === view && (
+          <div
+            aria-hidden
+            className="panel pointer-events-none absolute bottom-full mb-24 flex w-64 -translate-x-1/2 flex-col gap-0.5 bg-card px-3 py-2 text-xs text-balance sm:mb-11"
+            style={{
+              left: `clamp(8rem, ${THUMB_RADIUS}px + (100% - ${2 * THUMB_RADIUS}px) * ${preview.seconds / duration}, 100% - 8rem)`,
+            }}
+          >
+            <PreviewCard {...preview} nameOf={nameOf} />
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-export function Player({ view }: { view: JourneyView }) {
+export function Player({ view, nameOf }: PlayerProps) {
   const status = usePlaybackStore((state) => state.status);
   const speed = usePlaybackStore((state) => state.speed);
   const isPlaying = status === 'playing';
@@ -140,7 +209,7 @@ export function Player({ view }: { view: JourneyView }) {
       >
         <RotateCcw />
       </Button>
-      <Scrubber view={view} />
+      <Scrubber view={view} nameOf={nameOf} />
       <Select
         value={String(speed)}
         onValueChange={(value) => sendPlayback({ type: 'speed', speed: Number(value) as Speed })}

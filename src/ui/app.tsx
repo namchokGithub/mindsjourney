@@ -15,7 +15,7 @@ import { setFollowing, showCap } from '@/globe/camera-store';
 import { type CountryEntry } from '@/places/map-files';
 import { database } from '@/storage/database';
 import { reloadView, useViewStore } from '@/view/store';
-import type { PlaceSummary } from '@/view/types';
+import type { NameablePlace } from '@/view/types';
 import { DatasetMenu } from './dataset-menu';
 import { ErrorBoundary } from './error-boundary';
 import { formatRange, placeName } from './format';
@@ -70,7 +70,7 @@ export function App() {
   }, [rangeKey]);
 
   const nameOf = useCallback(
-    (place: PlaceSummary) => placeName(place, labels, countryNames),
+    (place: NameablePlace) => placeName(place, labels, countryNames),
     [labels, countryNames],
   );
   const namedPlaces = useMemo(
@@ -187,7 +187,7 @@ export function App() {
                 </SheetContent>
               </Sheet>
             </div>
-            <Player key={view.items.length === 0 ? 'empty' : 'ready'} view={view} />
+            <Player key={view.items.length === 0 ? 'empty' : 'ready'} view={view} nameOf={nameOf} />
           </div>
         </>
       )}

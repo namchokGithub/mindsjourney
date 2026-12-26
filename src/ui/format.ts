@@ -2,7 +2,7 @@ import { formatDuration, intervalToDuration } from 'date-fns';
 import { copy } from '@/copy';
 import { DAY_MS, MINUTE_MS } from '@/domain/time';
 import type { DayRange } from '@/domain/types';
-import type { PlaceSummary } from '@/view/types';
+import type { NameablePlace } from '@/view/types';
 
 const LOCALE = 'en-GB';
 // Times are shifted by the offset of the record and then read as UTC. The browser time zone plays no part.
@@ -30,6 +30,12 @@ export function formatMoment(time: number, utcOffsetMinutes: number): string {
   return momentFormat.format(time + utcOffsetMinutes * MINUTE_MS);
 }
 
+/** Start and end of a visit. The date appears once when both are on the same day. */
+export function formatMoments(start: number, end: number, utcOffsetMinutes: number): string {
+  const offset = utcOffsetMinutes * MINUTE_MS;
+  return momentFormat.formatRange(start + offset, end + offset);
+}
+
 export function formatRange({ fromDay, toDay }: DayRange): string {
   return dateFormat.formatRange(fromDay * DAY_MS, toDay * DAY_MS);
 }
@@ -44,7 +50,7 @@ export function formatTime(milliseconds: number): string {
 }
 
 export function placeName(
-  place: PlaceSummary,
+  place: NameablePlace,
   labels: ReadonlyMap<string, string>,
   countryNames: ReadonlyMap<string, string>,
 ): string {

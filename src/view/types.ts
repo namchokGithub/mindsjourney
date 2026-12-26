@@ -1,5 +1,5 @@
 import type { Cap } from '@/domain/geo';
-import type { DayRange, LatLng, PlaceKind, TransportMode } from '@/domain/types';
+import type { DayRange, EpochMs, LatLng, PlaceKind, TransportMode } from '@/domain/types';
 import type { Statistics } from '@/statistics/compute-statistics';
 import type { Schedule } from '@/timeline/build-schedule';
 
@@ -17,13 +17,26 @@ export type SegmentSet = {
   trips: Float32Array;
 };
 
-export type JourneyItem = {
-  kind: 'leg' | 'visit';
-  mode: TransportMode | null;
+type ItemBase = {
+  start: EpochMs;
+  end: EpochMs;
   utcOffsetMinutes: number;
   /** The area that the camera must show. */
   cap: Cap;
 };
+
+/** `placeKey` is null when the timeline has no visit at this end of the trip. */
+export type LegEnd = { at: LatLng; placeKey: string | null };
+
+export type JourneyItem =
+  | (ItemBase & { kind: 'visit'; placeKey: string })
+  | (ItemBase & {
+      kind: 'leg';
+      mode: TransportMode;
+      distanceMeters: number;
+      from: LegEnd;
+      to: LegEnd;
+    });
 
 export type PlaceSummary = {
   placeKey: string;
@@ -35,6 +48,12 @@ export type PlaceSummary = {
   milliseconds: number;
   firstVisit: number;
 };
+
+/** The part of a place that decides its name. */
+export type NameablePlace = Pick<
+  PlaceSummary,
+  'placeKey' | 'at' | 'kind' | 'countryCode' | 'nearestCity'
+>;
 
 /** Everything that the UI needs for one date range. */
 export type JourneyView = {

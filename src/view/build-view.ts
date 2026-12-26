@@ -1,13 +1,15 @@
-import { type Cap, capOf, mergeCaps, toUnit } from '@/domain/geo';
+import { type Cap, capOf, haversineKm, mergeCaps, toUnit } from '@/domain/geo';
 import { inRange, localDay } from '@/domain/time';
 import type { DayRange, Leg, Timeline, TransportMode, Visit } from '@/domain/types';
 import { computeStatistics } from '@/statistics/compute-statistics';
 import { type PointTrack, buildLegs } from '@/timeline/build-legs';
 import { buildSchedule } from '@/timeline/build-schedule';
 import { buildSegments } from './build-segments';
-import type { JourneyItem, JourneyView, PlaceSummary } from './types';
+import type { JourneyItem, JourneyView, LegEnd, PlaceSummary } from './types';
 
 export const DEFAULT_RANGE_DAYS = 30;
+/** Large places such as airports have their center far from where a trip starts. */
+const MAX_LEG_END_KM = 2;
 
 export function findExtent({ visits, activities }: Timeline): DayRange | null {
   let fromDay = Infinity;
@@ -55,6 +57,21 @@ function summarizePlaces(visits: Visit[]): PlaceSummary[] {
   return [...places.values()];
 }
 
+/** Names both ends of each leg after the visit next to it, unless that visit is somewhere else. */
+function linkLegEnds(items: JourneyItem[], places: PlaceSummary[]) {
+  const placeAt = new Map(places.map(({ placeKey, at }) => [placeKey, at]));
+  const link = (end: LegEnd, neighbor: JourneyItem | undefined) => {
+    if (neighbor?.kind !== 'visit') return;
+    if (haversineKm(end.at, placeAt.get(neighbor.placeKey)!) <= MAX_LEG_END_KM)
+      end.placeKey = neighbor.placeKey;
+  };
+  items.forEach((item, i) => {
+    if (item.kind !== 'leg') return;
+    link(item.from, items[i - 1]);
+    link(item.to, items[i + 1]);
+  });
+}
+
 /** Expects a resolved timeline and the track of its path blocks. */
 export function buildView(
   timeline: Timeline,
@@ -71,33 +88,29 @@ export function buildView(
       inRange(range, activity.start, activity.utcOffsetMinutes),
   );
   const legs = buildLegs(activities, track);
-  const entries = [
-    ...legs.map((leg) => ({
-      kind: 'leg' as const,
+  const items = [
+    ...legs.map((leg, i): JourneyItem => ({
+      kind: 'leg',
+      mode: leg.mode,
       start: leg.start,
       end: leg.end,
+      utcOffsetMinutes: leg.utcOffsetMinutes,
       distanceMeters: leg.distanceMeters,
-      item: {
-        kind: 'leg',
-        mode: leg.mode,
-        utcOffsetMinutes: leg.utcOffsetMinutes,
-        cap: legCap(leg),
-      } satisfies JourneyItem,
+      cap: legCap(leg),
+      from: { at: activities[i].from, placeKey: null },
+      to: { at: activities[i].to, placeKey: null },
     })),
-    ...visits.map((visit) => ({
-      kind: 'visit' as const,
+    ...visits.map((visit): JourneyItem => ({
+      kind: 'visit',
+      placeKey: visit.placeKey,
       start: visit.start,
       end: visit.end,
-      distanceMeters: 0,
-      item: {
-        kind: 'visit',
-        mode: null,
-        utcOffsetMinutes: visit.utcOffsetMinutes,
-        cap: { center: toUnit(visit.at.lat, visit.at.lng), radius: 0 },
-      } satisfies JourneyItem,
+      utcOffsetMinutes: visit.utcOffsetMinutes,
+      cap: { center: toUnit(visit.at.lat, visit.at.lng), radius: 0 },
     })),
   ].sort((a, b) => a.start - b.start || a.end - b.end);
-  const items = entries.map((entry) => entry.item);
+  const places = summarizePlaces(visits);
+  linkLegEnds(items, places);
   const { recorded, estimated } = buildSegments(legs);
 
   return {
@@ -108,9 +121,9 @@ export function buildView(
       (max, { trips }) => trips.reduce((a, b) => Math.max(a, b), max),
       1,
     ),
-    schedule: buildSchedule(entries),
+    schedule: buildSchedule(items.map((item) => ({ distanceMeters: 0, ...item }))),
     items,
-    places: summarizePlaces(visits),
+    places,
     statistics: computeStatistics(timeline, range),
     bounds: items.reduce<Cap | null>(
       (cap, item) => (cap ? mergeCaps(cap, item.cap) : item.cap),

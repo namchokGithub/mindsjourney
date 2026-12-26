@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { PlaceSummary } from '@/view/types';
-import { formatKm, formatMoment, formatTime, placeName } from './format';
+import { formatKm, formatMoment, formatMoments, formatTime, placeName } from './format';
 
 const place: PlaceSummary = {
   placeKey: 'p',
@@ -36,4 +36,10 @@ it('formats distances and durations', () => {
   expect(formatKm(1_234_567)).toBe('1,235 km');
   expect(formatTime(3 * 3_600_000 + 5 * 60_000)).toBe('3 hours 5 minutes');
   expect(formatTime(0)).toBe('1 minute');
+});
+
+it('shows the date of a visit once unless it ends on another day', () => {
+  const start = Date.parse('2024-04-03T10:00:00Z');
+  expect(formatMoments(start, start + 3_600_000, 0).match(/2024/g)).toHaveLength(1);
+  expect(formatMoments(start, start + 20 * 3_600_000, 0)).toMatch(/3 Apr.*4 Apr/);
 });

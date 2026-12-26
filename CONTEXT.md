@@ -306,6 +306,7 @@ After an import, select the last 30 days that have data and fit the camera to th
 - **Top right:** the date range.
 - **Right side on desktop, bottom sheet on tablet and mobile:** statistics and the legend. The legend toggles transport modes.
 - **Bottom:** play or pause, restart, speed, the scrubber, and the current local date and time.
+- **Scrubber preview:** pointing at the scrubber shows the date, the transport mode, and the place names of that part, and a ring marks it on the globe. The playhead and the camera do not move. A touch drag and the arrow keys show the same preview. A pointer within 4 pixels of a visit picks the visit, because visits are only a few pixels wide. Trip ends take the name of the visit next to them when it is within 2 km, otherwise the nearest city.
 - **Empty state:** the globe turns slowly behind a drop zone. The text explains how to export from Android and from iOS, and says that the file stays on the device. A **Try sample data** button loads synthetic data.
 - Use a near-black blue background, muted land, and bright color only for routes. Do not rely on color alone to separate recorded from estimated.
 - Support the keyboard: Space toggles playback, the arrow keys scrub, and every control has a visible focus state and a label.

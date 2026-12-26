@@ -14,6 +14,7 @@ import { buildTrack } from '@/timeline/build-legs';
 import { durationOf } from '@/timeline/build-schedule';
 import { buildView } from './build-view';
 import { locate } from './locate';
+import { pickItem } from './pick-item';
 
 const day = localDay(T0, 0);
 const range = { fromDay: day, toDay: day };
@@ -61,7 +62,7 @@ it('hides a mode from the routes but not from the statistics', () => {
     makeActivity({ start: T0 + HOUR, mode: 'bus' }),
   ];
   const view = buildView(makeTimeline({ activities }), buildTrack([]), range, ['car']);
-  expect(view.items.map((item) => item.mode)).toEqual(['bus']);
+  expect(view.items.map((item) => item.kind === 'leg' && item.mode)).toEqual(['bus']);
   expect(view.statistics.modes).toHaveLength(2);
 });
 
@@ -136,4 +137,29 @@ it('counts one trip once when it returns on the same road', () => {
   const view = buildView(makeTimeline({ activities: [there] }), track, range, []);
   expect(view.recorded.trips.length).toBeGreaterThan(0);
   expect(view.maxTrips).toBe(1);
+});
+
+it('names the ends of a trip after nearby visits only', () => {
+  const trip = makeActivity({ start: T0 + HOUR });
+  const visits = [
+    makeVisit({ placeKey: 'home', at: { lat: 13.751, lng: 100.501 } }),
+    makeVisit({ start: T0 + 2 * HOUR, placeKey: 'far', at: { lat: 14.5, lng: 101 } }),
+  ];
+  const view = buildView(makeTimeline({ activities: [trip], visits }), buildTrack([]), range, []);
+  expect(view.items[1]).toMatchObject({
+    kind: 'leg',
+    from: { placeKey: 'home', at: trip.from },
+    to: { placeKey: null, at: trip.to },
+  });
+});
+
+it('picks a narrow visit from nearby, but keeps the middle of a trip', () => {
+  const visits = [0, 2].map((hour) => makeVisit({ start: T0 + hour * HOUR }));
+  const trip = makeActivity({ start: T0 + HOUR });
+  const view = buildView(makeTimeline({ activities: [trip], visits }), buildTrack([]), range, []);
+  const [, start, end] = view.schedule.seconds;
+  expect(pickItem(view, start + 0.05, 0.1)?.index).toBe(0);
+  expect(pickItem(view, end - 0.05, 0.1)?.index).toBe(2);
+  expect(pickItem(view, start + 0.05, 0)?.index).toBe(1);
+  expect(pickItem(view, (start + end) / 2, 100)?.index).toBe(1);
 });

@@ -8,8 +8,10 @@ import {
   NormalBlending,
   Points,
   ShaderMaterial,
+  type Vector3,
 } from 'three';
-import { GLOBE_RADIUS, toUnit } from '@/domain/geo';
+import { type Vec3, GLOBE_RADIUS, toUnit } from '@/domain/geo';
+import { usePreviewStore } from '@/playback/preview-store';
 import { usePlaybackStore } from '@/playback/store';
 import { locate } from '@/view/locate';
 import type { JourneyView } from '@/view/types';
@@ -41,14 +43,24 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-function makePoints(count: number, core: number, isGlowing: boolean) {
+const RING_FRAGMENT = `
+varying vec3 vTint;
+void main() {
+  float d = length(gl_PointCoord - 0.5) * 2.0;
+  float alpha = smoothstep(0.62, 0.7, d) * (1.0 - smoothstep(0.88, 0.96, d));
+  if (alpha < 0.01) discard;
+  gl_FragColor = vec4(vTint, alpha);
+  #include <colorspace_fragment>
+}`;
+
+function makePoints(count: number, core: number, isGlowing: boolean, fragmentShader = FRAGMENT) {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(count * 3), 3));
   geometry.setAttribute('tint', new BufferAttribute(new Float32Array(count * 3), 3));
   geometry.setAttribute('size', new BufferAttribute(new Float32Array(count), 1));
   const material = new ShaderMaterial({
     vertexShader: VERTEX,
-    fragmentShader: FRAGMENT,
+    fragmentShader,
     uniforms: { pixelRatio: { value: 1 }, core: { value: core } },
     transparent: true,
     depthWrite: false,
@@ -59,7 +71,13 @@ function makePoints(count: number, core: number, isGlowing: boolean) {
   return points;
 }
 
+/** False for points behind the horizon. */
+const isInFront = ([x, y, z]: Vec3, camera: Vector3) =>
+  x * camera.x + y * camera.y + z * camera.z > GLOBE_RADIUS * GLOBE_RADIUS;
+
 export function Markers({ view }: { view: JourneyView }) {
+  const camera = useThree((state) => state.camera);
+  const invalidate = useThree((state) => state.invalidate);
   const pixelRatio = useThree((state) => state.viewport.dpr);
 
   const places = useMemo(() => {
@@ -85,6 +103,19 @@ export function Markers({ view }: { view: JourneyView }) {
     return points;
   }, []);
 
+  /** Shows where the pointed part of the scrubber is, without moving the camera. */
+  const ring = useMemo(() => {
+    const points = makePoints(1, 0, false, RING_FRAGMENT);
+    points.geometry.attributes.tint.array.fill(1);
+    points.geometry.attributes.size.array.fill(26);
+    points.renderOrder = 6;
+    // The curved ground would cut through the flat ring.
+    points.material.depthTest = false;
+    return points;
+  }, []);
+
+  useEffect(() => usePreviewStore.subscribe(() => invalidate()), [invalidate]);
+
   useEffect(
     () => () => {
       places.geometry.dispose();
@@ -102,6 +133,14 @@ export function Markers({ view }: { view: JourneyView }) {
     places.material.uniforms.pixelRatio.value = pixelRatio;
     head.material.uniforms.pixelRatio.value = pixelRatio;
     head.visible = at !== null;
+    const preview = usePreviewStore.getState().seconds;
+    const pointed = preview === null ? null : locate(view, preview);
+    ring.visible = pointed !== null && isInFront(pointed.position, camera.position);
+    ring.material.uniforms.pixelRatio.value = pixelRatio;
+    if (pointed) {
+      ring.geometry.attributes.position.array.set(pointed.position);
+      ring.geometry.attributes.position.needsUpdate = true;
+    }
     if (at) {
       head.geometry.attributes.position.array.set(at.position);
       head.geometry.attributes.position.needsUpdate = true;
@@ -112,6 +151,7 @@ export function Markers({ view }: { view: JourneyView }) {
     <>
       <primitive object={places} />
       <primitive object={head} />
+      <primitive object={ring} />
     </>
   );
 }
