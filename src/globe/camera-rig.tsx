@@ -1,12 +1,20 @@
 import { useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { type PerspectiveCamera, Vector3 } from 'three';
-import { type Vec3, GLOBE_RADIUS, mergeCaps, normalize, slerp } from '@/domain/geo';
+import { type Vec3, GLOBE_RADIUS, mergeCaps } from '@/domain/geo';
 import { usePlaybackStore } from '@/playback/store';
 import { locate } from '@/view/locate';
 import { useViewStore } from '@/view/store';
 import type { JourneyView } from '@/view/types';
-import { type Shot, approach, distanceFor, isSettled, pan, pitchFor, shotOf } from './camera-model';
+import {
+  type Shot,
+  approach,
+  distanceFor,
+  isSettled,
+  pan,
+  pitchFor,
+  shotToward,
+} from './camera-model';
 import { panBy, steerTo, useCameraStore, zoomBy } from './camera-store';
 import { useShot, useShotFrame } from './use-shot-frame';
 
@@ -23,8 +31,7 @@ function followShot(view: JourneyView, seconds: number, speed: number): Shot | n
     if (i > at.itemIndex + 1 && view.schedule.seconds[i] > until) break;
     cap = mergeCaps(cap, view.items[i].cap);
   }
-  const shot = shotOf(cap);
-  return { ...shot, center: slerp(shot.center, normalize(at.position), 0.35) };
+  return shotToward(cap, at.position);
 }
 
 function placeCamera(camera: PerspectiveCamera, { center, spanKm }: Shot) {

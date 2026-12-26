@@ -18,6 +18,7 @@ import { pickItem } from '@/view/pick-item';
 import type { JourneyView, NameablePlace } from '@/view/types';
 import { formatMoment } from './format';
 import { PreviewCard } from './preview-card';
+import { seekTo } from './seek';
 
 const TEXT_INTERVAL_MS = 100;
 /** Half the width of the thumb. Its center stops this far from both ends of the input. */
@@ -79,8 +80,14 @@ function Scrubber({ view, nameOf }: PlayerProps) {
     showPreview(Math.min(duration, Math.max(0, seconds)), VISIT_REACH_PIXELS * secondsPerPixel);
   };
   const handleInput = (seconds: number) => {
-    sendPlayback({ type: 'seek', seconds });
-    if (pointer.current === 'mouse') return;
+    if (pointer.current === 'mouse') {
+      // Go to the visit that the preview shows, not to the edge of the trip beside it.
+      const width = input.current!.clientWidth - 2 * THUMB_RADIUS;
+      const picked = pickItem(view, seconds, (VISIT_REACH_PIXELS * duration) / width);
+      seekTo(picked?.seconds ?? seconds);
+      return;
+    }
+    seekTo(seconds);
     showPreview(seconds, 0);
     if (!pointer.current) hideTimer.current = window.setTimeout(hidePreview, KEYBOARD_PREVIEW_MS);
   };

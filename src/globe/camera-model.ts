@@ -25,6 +25,12 @@ const MAX_LATITUDE = 86;
 export const clampSpan = (spanKm: number) => Math.min(WORLD_SPAN_KM, Math.max(MIN_SPAN_KM, spanKm));
 
 /** Leaves a margin so that routes do not touch the edge of the view. */
+/** Fits the circle, with the center pulled toward a point on the route. */
+export function shotToward(cap: Cap, position: Vec3): Shot {
+  const shot = shotOf(cap);
+  return { ...shot, center: slerp(shot.center, normalize(position), 0.35) };
+}
+
 export function shotOf(cap: Cap): Shot {
   // The visible width saturates as the globe curves away, so large areas need extra distance.
   const widthKm = 2 * EARTH_RADIUS_KM * Math.min(cap.radius, Math.PI / 2) * (1 + cap.radius * 0.5);

@@ -15,9 +15,10 @@ export function pickItem(
   if (items[index].kind === 'visit') return { index, seconds };
   const [start, end] = [schedule.seconds[index], schedule.seconds[index + 1]];
   const limit = Math.min(reach, (end - start) / 4);
+  const middleOf = (i: number) => (schedule.seconds[i] + schedule.seconds[i + 1]) / 2;
   if (seconds - start < limit && items[index - 1]?.kind === 'visit')
-    return { index: index - 1, seconds: start };
+    return { index: index - 1, seconds: middleOf(index - 1) };
   if (end - seconds < limit && items[index + 1]?.kind === 'visit')
-    return { index: index + 1, seconds: end };
+    return { index: index + 1, seconds: middleOf(index + 1) };
   return { index, seconds };
 }

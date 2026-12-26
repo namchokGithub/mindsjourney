@@ -291,7 +291,7 @@ Playback is a state machine with the states `empty`, `paused`, `playing`, and `e
 - Travel time is mostly idle time, so do not map the playhead to the clock linearly. `buildSchedule` is a pure function that gives each leg `clamp(0.6 + 0.5 * ln(1 + km), 0.6, 4)` seconds and each visit 0.3 seconds. It returns arrays that convert between playhead seconds and timeline time by binary search.
 - A GSAP tween with `ease: 'none'` moves the playhead across the schedule. Use `timeScale` for speed, `pause` for pause, and `seek` for scrubbing.
 - The speeds are 1x, 2x, 4x, 8x, and 16x.
-- Scrubbing works while playing and while paused. Restart returns to 0 and plays.
+- Scrubbing works while playing and while paused. It moves the camera to that trip or visit and turns the follow back on. Restart returns to 0 and plays.
 - Changing the date range rebuilds the schedule, pauses, and returns to 0.
 - Keep the playhead outside React state. Components that need it every frame subscribe to the Zustand store and write to refs. The date text updates at most 10 times per second.
 - The camera follows the playhead with exponential damping. Its width fits the current leg and the next one, between 20 km and the full globe. A drag or a wheel event stops the follow, and a **Follow** button resumes it. Manual zoom goes down to 4 km.

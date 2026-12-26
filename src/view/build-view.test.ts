@@ -160,6 +160,8 @@ it('picks a narrow visit from nearby, but keeps the middle of a trip', () => {
   const [, start, end] = view.schedule.seconds;
   expect(pickItem(view, start + 0.05, 0.1)?.index).toBe(0);
   expect(pickItem(view, end - 0.05, 0.1)?.index).toBe(2);
+  const picked = pickItem(view, end - 0.05, 0.1)!;
+  expect(locate(view, picked.seconds)?.itemIndex).toBe(2);
   expect(pickItem(view, start + 0.05, 0)?.index).toBe(1);
   expect(pickItem(view, (start + end) / 2, 100)?.index).toBe(1);
 });
