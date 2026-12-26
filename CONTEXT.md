@@ -246,6 +246,7 @@ The user can rename a place from its detail popover.
 | `ne_10m_admin_1_states_provinces_lines` | Province lines at regional zoom |
 | `ne_10m_roads`, `ne_10m_urban_areas`, `ne_10m_rivers_lake_centerlines` | Context at city zoom |
 | `NE2_50M_SR_W` (picture, from `naciscdn.org`) | Ground of the Geo map style. `scripts/build-relief.sh` scales it to 4096 by 2048, about 0.7 MB. |
+| Blue Marble Next Generation, July 2004 (picture, from `assets.science.nasa.gov`) | Ground of the Satellite map style. `scripts/build-satellite.sh` scales it to 4096 by 2048, about 0.6 MB. NASA asks for a credit to NASA Earth Observatory. |
 
 - Store line layers as binary files of integer coordinates scaled by 10,000 and delta encoded. The 10m line layers above total about 7.5 MB with gzip.
 - Load the 10m layers from the same origin the first time the camera goes below 2,000 km of visible width.
@@ -280,6 +281,7 @@ A button next to the zoom controls opens two choices. The style is the ground. T
 | --- | --- |
 | Dark (default) | Muted blue land |
 | Geo | Natural Earth relief, darkened so that routes stay visible. It has about 10 km per pixel, so it turns into one flat color at city zoom. |
+| Satellite | NASA Blue Marble, slightly darkened. It has about 10 km per pixel, so it shows no cities or streets. |
 | Mono | Black and gray, so that only the routes have color |
 
 | Layer | Route color |

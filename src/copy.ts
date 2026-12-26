@@ -86,6 +86,7 @@ export const copy = {
     styles: {
       dark: { name: 'Dark', hint: 'Muted land and roads' },
       geo: { name: 'Geo', hint: 'Mountains, forests and deserts' },
+      satellite: { name: 'Satellite', hint: 'Seen from space. Picture: NASA' },
       mono: { name: 'Mono', hint: 'Black and white, so routes stand out' },
     } satisfies Record<MapStyleName, { name: string; hint: string }>,
     layer: 'Show',

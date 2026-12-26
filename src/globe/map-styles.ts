@@ -1,14 +1,17 @@
 import type { DetailLayerName } from './detail-layers';
 import { createSavedChoice } from './saved-choice';
 
-export const MAP_STYLE_NAMES = ['dark', 'geo', 'mono'] as const;
+export const MAP_STYLE_NAMES = ['dark', 'geo', 'satellite', 'mono'] as const;
 export type MapStyleName = (typeof MAP_STYLE_NAMES)[number];
 
 type LineLook = { color: string; opacity: number };
 export type FlatSurface = { kind: 'flat'; sea: string; land: string };
 export type MapStyle = {
-  /** `tint` darkens the relief so that the routes stay brighter than the ground. */
-  surface: FlatSurface | { kind: 'relief'; tint: string };
+  /**
+   * `file` is a picture in public/map/. `tint` darkens it so that the routes stay brighter than the
+   * ground.
+   */
+  surface: FlatSurface | { kind: 'picture'; file: string; tint: string };
   /** City names and the scale bar. */
   label: string;
   border: LineLook;
@@ -32,7 +35,7 @@ export const MAP_STYLES: Record<MapStyleName, MapStyle> = {
     },
   },
   geo: {
-    surface: { kind: 'relief', tint: '#646c7c' },
+    surface: { kind: 'picture', file: 'relief.webp', tint: '#646c7c' },
     label: '#e3eaf6',
     border: { color: '#e9e4d4', opacity: 0.45 },
     detail: {
@@ -42,6 +45,19 @@ export const MAP_STYLES: Record<MapStyleName, MapStyle> = {
       provinces: { color: '#e9e4d4', opacity: 0.25 },
       boundaries: { color: '#f4efe0', opacity: 0.7 },
       coastline: { color: '#cfe6f7', opacity: 0.6 },
+    },
+  },
+  satellite: {
+    surface: { kind: 'picture', file: 'satellite.webp', tint: '#a4a8b0' },
+    label: '#eef3fb',
+    border: { color: '#ffffff', opacity: 0.35 },
+    detail: {
+      urban: { color: '#e6dcc8', opacity: 0.3 },
+      roads: { color: '#e6dcc8', opacity: 0.3 },
+      rivers: { color: '#8cc4ee', opacity: 0.5 },
+      provinces: { color: '#ffffff', opacity: 0.2 },
+      boundaries: { color: '#ffffff', opacity: 0.6 },
+      coastline: { color: '#d5e8f7', opacity: 0.45 },
     },
   },
   mono: {

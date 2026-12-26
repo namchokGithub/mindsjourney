@@ -44,7 +44,7 @@ Old Google Takeout files are not supported. To look around first, choose **Try s
 - `CONTEXT.md` specifies the product and the design.
 - `AGENTS.md` lists the commands and the working rules.
 
-Map data is from [Natural Earth](https://www.naturalearthdata.com/), which is in the public domain.
+Map data is from [Natural Earth](https://www.naturalearthdata.com/), which is in the public domain. The Satellite style uses [Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/) by Reto Stöckli, NASA Earth Observatory.
 
 ---
 

@@ -20,7 +20,6 @@ import { GLOBE_COLORS } from './palette';
 import { useShotFrame } from './use-shot-frame';
 
 const TEXTURE_WIDTH = 4096;
-const RELIEF_URL = `${import.meta.env.BASE_URL}map/relief.webp`;
 /** The sphere sits slightly below the lines, so that they never fight for the same depth. */
 const SPHERE_SCALE = 0.9998;
 
@@ -55,9 +54,9 @@ function drawLand(countries: Country[], { sea, land }: FlatSurface): Texture {
   return toMap(new CanvasTexture(canvas));
 }
 
-async function loadRelief(): Promise<Texture> {
+async function loadPicture(file: string): Promise<Texture> {
   const image = new Image();
-  image.src = RELIEF_URL;
+  image.src = `${import.meta.env.BASE_URL}map/${file}`;
   await image.decode();
   return toMap(new Texture(image));
 }
@@ -65,7 +64,7 @@ async function loadRelief(): Promise<Texture> {
 async function loadSurface(countries: Country[], surface: MapStyle['surface']) {
   if (surface.kind === 'flat') return { map: drawLand(countries, surface), tint: '#ffffff' };
   try {
-    return { map: await loadRelief(), tint: surface.tint };
+    return { map: await loadPicture(surface.file), tint: surface.tint };
   } catch {
     // Without the picture the globe stays usable with plain land.
     return { map: drawLand(countries, DARK_SURFACE), tint: '#ffffff' };
