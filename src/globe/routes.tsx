@@ -20,10 +20,11 @@ import { usePlaybackStore } from '@/playback/store';
 import { type Located, locate } from '@/view/locate';
 import type { JourneyView, SegmentSet } from '@/view/types';
 import { type MapLayerName, useMapLayerStore } from './map-layers';
-import { MODE_COLORS, TRIP_COLORS } from './palette';
+import { MODE_COLORS, QUIET_ROUTE_COLOR, TRIP_COLORS } from './palette';
 import { useShotFrame } from './use-shot-frame';
 
 const MODE_RGB = TRANSPORT_MODES.map((mode) => new Color(MODE_COLORS[mode]));
+const QUIET_RGB = new Color(QUIET_ROUTE_COLOR);
 const TRIP_RGB = TRIP_COLORS.map((color) => new Color(color));
 /** Length of a dash plus its gap, as a share of the visible width. */
 const DASH_SHARE = 0.014;
@@ -49,6 +50,7 @@ function buildColors(set: SegmentSet, layer: MapLayerName, maxTrips: number): Fl
   const color = new Color();
   set.modes.forEach((mode, i) => {
     if (layer === 'frequency') setTripColor(color, set.trips[i], maxTrips);
+    else if (layer === 'heatmap') color.copy(QUIET_RGB);
     else color.copy(MODE_RGB[mode]);
     color.toArray(colors, i * 6);
     color.toArray(colors, i * 6 + 3);
@@ -172,9 +174,10 @@ export function Routes({ view }: { view: JourneyView }) {
     for (const { set, colors, geometry, trace, glow, line, tip } of routes) {
       const count = at ? upperBound(set.ends, at.time) : set.starts.length;
       geometry.instanceCount = count;
-      line.visible = count > 0;
-      glow.visible = hasGlow && count > 0;
-      trace.visible = at !== null && set.starts.length > 0;
+      const isLit = count > 0 && layer !== 'heatmap';
+      line.visible = isLit;
+      glow.visible = hasGlow && isLit;
+      trace.visible = set.starts.length > 0 && (at !== null || !isLit);
       updateTip(tip, at, set, colors);
       line.material.dashScale = dashScale;
       tip.material.dashScale = dashScale;

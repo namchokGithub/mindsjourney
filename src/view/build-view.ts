@@ -124,6 +124,7 @@ export function buildView(
     schedule: buildSchedule(items.map((item) => ({ distanceMeters: 0, ...item }))),
     items,
     places,
+    maxPlaceMilliseconds: places.reduce((max, place) => Math.max(max, place.milliseconds), 0),
     statistics: computeStatistics(timeline, range),
     bounds: items.reduce<Cap | null>(
       (cap, item) => (cap ? mergeCaps(cap, item.cap) : item.cap),

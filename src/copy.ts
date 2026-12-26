@@ -92,6 +92,7 @@ export const copy = {
     layers: {
       routes: { name: 'Routes', hint: 'Colored by transport' },
       frequency: { name: 'Route frequency', hint: 'Colored by number of trips' },
+      heatmap: { name: 'Heatmap', hint: 'Where you spent the most time' },
     } satisfies Record<MapLayerName, { name: string; hint: string }>,
   },
   stats: {
@@ -108,6 +109,8 @@ export const copy = {
     recorded: 'Recorded points, joined by straight lines',
     estimated: 'Estimated, no points in the file',
     trips: 'Trips on the same road',
+    stay: 'Time spent in one area',
+    hours: (hours: string) => `${hours} h`,
   },
   place: {
     close: 'Close place',

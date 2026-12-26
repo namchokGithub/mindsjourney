@@ -21,6 +21,12 @@ export const PLACE_COLORS = { home: '#ffd9a0', work: '#a8c7ff', other: '#e8f0ff'
 /** From one trip to the most trips on one road. */
 export const TRIP_COLORS = ['#3ddc97', '#ffe14d', '#ff9a3d', '#ff4a3d'];
 
+/** From a short stay to the longest stay. Brighter is longer. */
+export const HEAT_COLORS = ['#3b1a8f', '#b0278f', '#ff6b3d', '#ffe08a'];
+
+/** Routes under the heatmap, which keeps the only colors. */
+export const QUIET_ROUTE_COLOR = '#c3cad6';
+
 export const GLOBE_COLORS = {
   background: '#04070f',
   atmosphere: '#3f7fd0',

@@ -66,6 +66,8 @@ export type JourneyView = {
   items: JourneyItem[];
   /** Sorted by first visit. */
   places: PlaceSummary[];
+  /** The longest time spent at one place. */
+  maxPlaceMilliseconds: number;
   statistics: Statistics;
   bounds: Cap | null;
 };

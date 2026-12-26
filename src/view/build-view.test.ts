@@ -165,3 +165,14 @@ it('picks a narrow visit from nearby, but keeps the middle of a trip', () => {
   expect(pickItem(view, start + 0.05, 0)?.index).toBe(1);
   expect(pickItem(view, (start + end) / 2, 100)?.index).toBe(1);
 });
+
+it('finds the longest total time at one place', () => {
+  const visits = [
+    makeVisit({ placeKey: 'home' }),
+    makeVisit({ start: T0 + 2 * HOUR, placeKey: 'work', end: T0 + 3.5 * HOUR }),
+    makeVisit({ start: T0 + 5 * HOUR, placeKey: 'home' }),
+  ];
+  const view = buildView(makeTimeline({ visits }), buildTrack([]), range, []);
+  expect(view.maxPlaceMilliseconds).toBe(2 * HOUR);
+  expect(buildView(makeTimeline(), buildTrack([]), range, []).maxPlaceMilliseconds).toBe(0);
+});

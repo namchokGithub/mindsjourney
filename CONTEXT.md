@@ -286,10 +286,14 @@ A button next to the zoom controls opens two choices. The style is the ground. T
 | --- | --- |
 | Routes (default) | Transport mode |
 | Route frequency | Number of trips on the same road |
+| Heatmap | None. Faint gray routes under the time spent at places |
 
 - Route frequency shows the user's own trips, not live traffic. Live traffic needs an external service, which the privacy rules forbid.
 - The view worker counts trips in cells of about 500 m. A trip counts once per cell, in either direction. A segment gets the average of its cells.
 - The color scale is logarithmic, from 1 to the highest count in the date range. The summary shows it as a legend.
+
+- The heatmap adds up the hours of all visits at each place in the date range. Playback does not change it.
+- It blurs each place by a fixed number of screen pixels, so nearby places melt together when the user zooms out. Its color scale is logarithmic, from zero to the longest total time at one place. Merged places above that keep the hottest color.
 
 ## Playback
 

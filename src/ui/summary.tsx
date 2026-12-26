@@ -3,7 +3,7 @@ import { copy } from '@/copy';
 import type { TransportMode } from '@/domain/types';
 import { showPlace } from '@/globe/camera-store';
 import { useMapLayerStore } from '@/globe/map-layers';
-import { MODE_COLORS, TRIP_COLORS } from '@/globe/palette';
+import { HEAT_COLORS, MODE_COLORS, TRIP_COLORS } from '@/globe/palette';
 import { selectPlace, toggleMode } from '@/view/store';
 import type { JourneyView, PlaceSummary } from '@/view/types';
 import { formatCount, formatKm, formatTime } from './format';
@@ -16,6 +16,23 @@ function Figure({ label, value }: { label: string; value: number }) {
     <div className="flex items-baseline justify-between gap-2 border-t border-border py-1.5">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="font-medium tabular-nums">{formatCount(value)}</dd>
+    </div>
+  );
+}
+
+function Ramp(props: { title: string; colors: string[]; from: string; to: string }) {
+  return (
+    <div className="text-xs text-muted-foreground">
+      {props.title}
+      <div className="mt-1 flex items-center gap-2 tabular-nums">
+        {props.from}
+        <span
+          aria-hidden
+          className="h-1.5 flex-1 rounded-full"
+          style={{ background: `linear-gradient(to right, ${props.colors.join(', ')})` }}
+        />
+        {props.to}
+      </div>
     </div>
   );
 }
@@ -61,18 +78,20 @@ export function Summary({
       </div>
 
       {layer === 'frequency' && statistics.modes.length > 0 && (
-        <div className="text-xs text-muted-foreground">
-          {copy.stats.trips}
-          <div className="mt-1 flex items-center gap-2 tabular-nums">
-            1
-            <span
-              aria-hidden
-              className="h-1.5 flex-1 rounded-full"
-              style={{ background: `linear-gradient(to right, ${TRIP_COLORS.join(', ')})` }}
-            />
-            {formatCount(Math.round(view.maxTrips))}
-          </div>
-        </div>
+        <Ramp
+          title={copy.stats.trips}
+          colors={TRIP_COLORS}
+          from="1"
+          to={formatCount(Math.round(view.maxTrips))}
+        />
+      )}
+      {layer === 'heatmap' && places.length > 0 && (
+        <Ramp
+          title={copy.stats.stay}
+          colors={HEAT_COLORS}
+          from="0"
+          to={copy.stats.hours(formatCount(Math.ceil(view.maxPlaceMilliseconds / 3_600_000)))}
+        />
       )}
 
       {statistics.modes.length > 0 && (
