@@ -1,0 +1,398 @@
+# MindsJourney build context
+
+This file specifies the first version of MindsJourney. It holds the product decisions, data shapes, and checks that an agent needs to build the app from one prompt. `AGENTS.md` holds the working rules. If the two files conflict on process, `AGENTS.md` wins.
+
+## Goal
+
+A person exports their Google Maps Timeline from a phone, drops the file into the app, and watches their travel history play back on a 3D globe. Everything runs in the browser. No location data leaves the device.
+
+The first version is complete when every check in [Acceptance checks](#acceptance-checks) passes.
+
+## Terms
+
+Use these names in code, UI, and tests.
+
+| Term | Meaning |
+| --- | --- |
+| Dataset | One imported file. |
+| Visit | A stay at one place, with a start and an end. |
+| Activity | A movement between two coordinates, with a transport mode and a distance from Google. |
+| Path block | A `timelinePath` segment: a list of timed points. |
+| Leg | One drawable movement, built from an activity and the path points recorded during it. |
+| Recorded | Geometry that comes from path points in the file. |
+| Estimated | Geometry that the app draws because the file has no points for that stretch. |
+| Playhead | The current position in the playback. |
+
+## Input formats
+
+Support the two phone exports. Detect the format from the first character that is not whitespace: `{` means Android and `[` means iOS. Google does not document these formats. The Android fields below were checked against a real export. The iOS fields come from public samples and open-source parsers, so parse iOS leniently.
+
+### Android: `Timeline.json`
+
+```json
+{
+	"semanticSegments": [
+		{
+			"startTime": "2024-04-03T08:00:00.000+07:00",
+			"endTime": "2024-04-03T10:00:00.000+07:00",
+			"timelinePath": [
+				{ "point": "13.7563000°, 100.5018000°", "time": "2024-04-03T08:14:00.000+07:00" }
+			]
+		},
+		{
+			"startTime": "2024-04-03T08:10:00.000+07:00",
+			"endTime": "2024-04-03T08:40:00.000+07:00",
+			"startTimeTimezoneUtcOffsetMinutes": 420,
+			"endTimeTimezoneUtcOffsetMinutes": 420,
+			"activity": {
+				"start": { "latLng": "13.7563000°, 100.5018000°" },
+				"end": { "latLng": "13.8000000°, 100.5500000°" },
+				"distanceMeters": 7800.5,
+				"probability": 0.9,
+				"topCandidate": { "type": "IN_PASSENGER_VEHICLE", "probability": 0.8 }
+			}
+		},
+		{
+			"startTime": "2024-04-03T08:40:00.000+07:00",
+			"endTime": "2024-04-03T17:00:00.000+07:00",
+			"startTimeTimezoneUtcOffsetMinutes": 420,
+			"endTimeTimezoneUtcOffsetMinutes": 420,
+			"visit": {
+				"hierarchyLevel": 0,
+				"probability": 0.85,
+				"topCandidate": {
+					"placeId": "ChIJsynthetic",
+					"semanticType": "UNKNOWN",
+					"probability": 0.6,
+					"placeLocation": { "latLng": "13.8000000°, 100.5500000°" }
+				}
+			}
+		}
+	],
+	"rawSignals": [],
+	"userLocationProfile": {}
+}
+```
+
+- `rawSignals` holds Wi-Fi scans with MAC addresses, raw positions, and sensor guesses. It can be larger than `semanticSegments`. Never read it into memory, store it, or log it.
+- Ignore `userLocationProfile` and segments that contain only `timelineMemory`.
+- Optional fields include `activity.parking` and `visit.isTimelessVisit`. Ignore both.
+
+### iOS: `location-history.json`
+
+The root is an array of the same segment kinds, with these differences.
+
+| Field | Android | iOS |
+| --- | --- | --- |
+| Coordinate | `"13.7563000°, 100.5018000°"` | `"geo:13.756300,100.501800"` |
+| `placeLocation`, `start`, `end` | Object with `latLng` | Coordinate string |
+| Place id key | `placeId` | `placeID` |
+| Path point time | `time` | `durationMinutesOffsetFromStartTime`, relative to the segment `startTime` |
+| Numbers | JSON numbers | Strings, such as `"7800.500000"` |
+| Activity type | `IN_PASSENGER_VEHICLE` | `in passenger vehicle` or `in_subway` |
+| Semantic type | `INFERRED_HOME` | `Home`, `Work`, `Unknown` |
+| Segment order | Chronological | Path blocks may all come last |
+
+Normalize type names with uppercase and underscores. Map `HOME` and `INFERRED_HOME` to home, and `WORK` and `INFERRED_WORK` to work.
+
+### Behavior of the data
+
+- Path blocks cover fixed windows, usually two hours. They run in parallel with visits and activities. A path block does not belong to one activity, so join points to activities by time.
+- Most path points fall inside visits. They are GPS drift around one place. Do not draw them and do not count them as distance.
+- Path times are rounded to the minute. Two different points can share a timestamp. Keep both, in file order, and guard against division by a zero time difference.
+- A visit with `hierarchyLevel` above 0 sits inside a level 0 visit. Store it, but exclude it from statistics and playback.
+- The export has no place names. It has only a place id and coordinates.
+
+### Unsupported files
+
+Reject a root object that has `timelineObjects` or `locations` with this message: "This is an older Google Takeout file. Export Timeline from your phone and import that file." Reject anything else as not a Timeline file.
+
+## Data model
+
+Parse input into these types at the worker boundary. Code past that boundary trusts them and does not validate again.
+
+```ts
+type EpochMs = number;
+type LatLng = { lat: number; lng: number };
+type TransportMode =
+	| 'walking' | 'running' | 'cycling' | 'motorcycle' | 'car' | 'bus'
+	| 'train' | 'subway' | 'tram' | 'ferry' | 'flight' | 'other';
+
+type Dataset = {
+	id: string; // hash of the sorted record ids
+	fileName: string;
+	source: 'android' | 'ios';
+	importedAt: EpochMs;
+	start: EpochMs;
+	end: EpochMs;
+	counts: { visits: number; activities: number; points: number; skipped: number };
+};
+
+type RecordBase = {
+	id: string; // derived from content, see Duplicates
+	datasetIds: string[];
+	start: EpochMs;
+	end: EpochMs;
+};
+
+type Visit = RecordBase & {
+	at: LatLng;
+	placeKey: string; // place id, or coordinates rounded to 4 decimals
+	kind: 'home' | 'work' | 'other';
+	level: number;
+	utcOffsetMinutes: number;
+	countryCode: string | null; // computed at import
+	nearestCity: string | null; // computed at import
+};
+
+type Activity = RecordBase & {
+	from: LatLng;
+	to: LatLng;
+	mode: TransportMode;
+	distanceMeters: number;
+	utcOffsetMinutes: number;
+};
+
+type PathBlock = RecordBase & {
+	times: Float64Array;
+	lats: Float64Array;
+	lngs: Float64Array;
+};
+
+type Stretch = { kind: 'recorded' | 'estimated'; times: Float64Array; coords: Float64Array };
+type Leg = { activityId: string; mode: TransportMode; start: EpochMs; end: EpochMs; stretches: Stretch[] };
+```
+
+- Read the offset from `startTimeTimezoneUtcOffsetMinutes` when it exists. Otherwise read it from the timestamp string. Show dates and times in the offset of the record, never in the time zone of the browser.
+- Map unknown activity types to `other`. Do not drop them.
+
+### Dexie tables
+
+| Table | Key | Indexes |
+| --- | --- | --- |
+| `datasets` | `id` | `importedAt` |
+| `visits` | `id` | `start`, `placeKey`, `*datasetIds` |
+| `activities` | `id` | `start`, `*datasetIds` |
+| `pathBlocks` | `id` | `start`, `*datasetIds` |
+| `placeLabels` | `placeKey` | none |
+
+`placeLabels` stores names that the user typed. Deleting a dataset does not delete them.
+
+## Import pipeline
+
+One module worker runs the whole import. The UI thread sends a `File` and receives typed messages.
+
+1. Read the file with `file.stream()` and detect the format.
+2. Parse with `JSONParser` from `@streamparser/json`. Use `keepStack: false` and the path `$.semanticSegments.*` for Android or `$.*` for iOS.
+3. Validate each segment with Zod and convert it to a domain type. Skip a malformed segment and count it. Never stop the import for one bad segment.
+4. When the stream ends, check `parser.isEnded`. A truncated file does not throw, so report "The file is incomplete" when the value is `false`.
+5. Compute `countryCode` and `nearestCity` for each visit.
+6. Write everything in one Dexie `rw` transaction. A crash or a cancel before the commit leaves the database unchanged.
+
+The import state is a discriminated union: `idle`, `reading` with bytes read and total bytes, `saving`, `done` with a summary, and `failed` with a message. Cancel terminates the worker.
+
+Fail the import if it yields no records. Show the skipped count in the summary.
+
+### Duplicates
+
+People export again every few months, so files overlap. Handle duplicates in two steps.
+
+1. **Same content.** Build the record id from the kind, start, end, and coordinates rounded to 5 decimals. For a path block, include a hash of its points. If the id already exists, add the dataset id to `datasetIds` instead of adding a row. A second import of the same content produces the same dataset id, so report "Already imported" and change nothing.
+2. **Revised content.** Google can revise a segment between exports. `resolveTimeline` is a pure function that runs before statistics and playback. For each kind, it accepts records from the dataset with the latest `end` first. It then drops a record from another dataset when that record overlaps an accepted record by more than half of the shorter duration.
+
+To delete a dataset, remove its id from every `datasetIds` array and delete the rows whose array is empty.
+
+## Legs and routes
+
+`buildLegs` is a pure function over the resolved timeline.
+
+- For each activity, take the path points whose time falls inside the activity. Add `from` at the start and `to` at the end.
+- If the activity has no path points inside it, the whole leg is one estimated stretch.
+- If two consecutive points are more than 30 minutes and more than 1 km apart, the stretch between them is estimated.
+- Every other stretch is recorded.
+- Draw an estimated flight as a raised great-circle arc. Draw every other estimated stretch on the surface.
+- Recorded stretches are solid. Estimated stretches are dashed and dimmer. The legend names both.
+- Do not claim that a recorded stretch follows a road. It connects recorded points with straight lines.
+
+## Statistics
+
+Statistics are pure functions over the resolved timeline and the selected date range.
+
+- Distance is the sum of `activity.distanceMeters`, in total and per transport mode. Do not add path length to it.
+- Show time per transport mode, unique places by `placeKey`, unique countries, and days with data.
+- Count level 0 visits only.
+- Include a record when its start is inside the selected range. The range covers whole local days.
+
+## Place names
+
+The app must not call a geocoding service.
+
+1. Use the label from `placeLabels` if the user set one.
+2. Otherwise use "Home" or "Work" when `kind` says so.
+3. Otherwise show "Near {city}, {country}". Take the nearest Natural Earth populated place within 50 km. Take the country from a point-in-polygon test, because the nearest city can be across a border.
+4. Otherwise show the country, or the coordinates when the point is in no country.
+
+The user can rename a place from its detail popover.
+
+## Map data
+
+`scripts/build-map-data.mjs` downloads Natural Earth GeoJSON from `https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/` and writes compact files to `public/map/`. Run it once during the build of the app and keep the output in the repository. The app itself never downloads from that address. Natural Earth is in the public domain.
+
+| Layer | Use |
+| --- | --- |
+| `ne_50m_admin_0_countries` | Land fill, borders at world zoom, country lookup |
+| `ne_10m_populated_places_simple` | City labels, nearest city |
+| `ne_10m_coastline`, `ne_10m_admin_0_boundary_lines_land` | Outlines at regional zoom |
+| `ne_10m_admin_1_states_provinces_lines` | Province lines at regional zoom |
+| `ne_10m_roads`, `ne_10m_urban_areas`, `ne_10m_rivers_lake_centerlines` | Context at city zoom |
+
+- Store line layers as binary files of integer coordinates scaled by 10,000 and delta encoded. The 10m line layers above total about 7.5 MB with gzip.
+- Load the 10m layers from the same origin the first time the camera goes below 2,000 km of visible width.
+- Read country codes from `ISO_A2_EH`. `ISO_A2` is `-99` for France and Norway.
+
+## Globe
+
+Most people's data is local. A year of commuting is one dot at world zoom. The app must therefore work at two scales: a full globe, and a view 20 km wide.
+
+A prototype on the versions in this file settled these choices. It drew 100,000 route points on an Apple M4.
+
+- Use `three-globe` for the sphere, the atmosphere, and `getCoords`. Add it to React Three Fiber with `<primitive>`.
+- Do not use its polygon layer for countries. The 50m countries needed about 6,300 draw calls and froze one frame for 1.3 seconds. Draw land into a 4096 by 2048 canvas texture, and draw borders as one merged `LineSegments`. The same scene then needed 4 draw calls.
+- Do not use its path layer for routes, because it creates one object per path. Use one `LineSegments2` for recorded stretches and one for estimated stretches. Color segments by transport mode with vertex colors.
+- Sort segments by time. Reveal a route by setting `geometry.instanceCount`, found by binary search on the segment times. Do not rebuild geometry during playback. Draw the partial segment at the playhead as a separate short line.
+- Place every line at the true globe radius. A fixed altitude of 0.006 radii is 38 km, which puts routes above the camera at city zoom. Separate layers with `renderOrder`, and use `depthWrite: false` for routes.
+- Set `camera.near` and `camera.far` from the camera distance on every zoom change. A fixed near plane clips the ground at city zoom.
+- Additive blending turns dense areas solid white. Keep route opacity near 0.35 and check a dense city view.
+- Show labels only for cities in view, ranked by population, and hide labels that collide.
+- Show a scale bar. At city zoom the map has main roads and no streets. Do not hide this limit.
+- Use `frameloop="demand"` while nothing moves.
+
+## Playback
+
+Playback is a state machine with the states `empty`, `paused`, `playing`, and `ended`.
+
+- Travel time is mostly idle time, so do not map the playhead to the clock linearly. `buildSchedule` is a pure function that gives each leg `clamp(0.6 + 0.5 * ln(1 + km), 0.6, 4)` seconds and each visit 0.3 seconds. It returns arrays that convert between playhead seconds and timeline time by binary search.
+- A GSAP tween with `ease: 'none'` moves the playhead across the schedule. Use `timeScale` for speed, `pause` for pause, and `seek` for scrubbing.
+- The speeds are 1x, 2x, 4x, 8x, and 16x.
+- Scrubbing works while playing and while paused. Restart returns to 0 and plays.
+- Changing the date range rebuilds the schedule, pauses, and returns to 0.
+- Keep the playhead outside React state. Components that need it every frame subscribe to the Zustand store and write to refs. The date text updates at most 10 times per second.
+- The camera follows the playhead with exponential damping. Its width fits the current leg and the next one, between 20 km and the full globe. A drag or a wheel event stops the follow, and a **Follow** button resumes it.
+- If the user prefers reduced motion, cut the camera to each leg instead of flying.
+
+After an import, select the last 30 days that have data and fit the camera to them. Offer presets for 30 days, 1 year, and all time.
+
+## Interface
+
+- The globe fills the window. Controls float above it.
+- **Top left:** the app name and the dataset menu, which lists, adds, and deletes datasets.
+- **Top right:** the date range.
+- **Right side on desktop, bottom sheet on tablet and mobile:** statistics and the legend. The legend toggles transport modes.
+- **Bottom:** play or pause, restart, speed, the scrubber, and the current local date and time.
+- **Empty state:** the globe turns slowly behind a drop zone. The text explains how to export from Android and from iOS, and says that the file stays on the device. A **Try sample data** button loads synthetic data.
+- Use a near-black blue background, muted land, and bright color only for routes. Do not rely on color alone to separate recorded from estimated.
+- Support the keyboard: Space toggles playback, the arrow keys scrub, and every control has a visible focus state and a label.
+- Write the UI in English. Keep all UI text in `src/copy.ts` so that a translation can replace it.
+- Confirm before deleting a dataset.
+
+## Privacy
+
+- The production `index.html` has this Content Security Policy. Inject it at build time, because the dev server needs a WebSocket.
+
+```text
+default-src 'self'; connect-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'
+```
+
+- Call `z.config({ jitless: true })` before any schema runs, because the policy blocks `eval`.
+- Bundle fonts. Do not use a font CDN.
+- Do not add analytics or error reporting. Do not log coordinates, place ids, or file contents.
+- `docs/sample/` holds a real personal export and Git ignores it. An agent may import it locally to check the app. Never commit it, copy it into a fixture, or quote its values in code, documents, logs, or replies.
+
+## Dependencies
+
+These versions were installed together without peer dependency conflicts on 2026-12-27. Use Node 22.12 or later and pnpm.
+
+| Purpose | Packages |
+| --- | --- |
+| App | `react` 19.3, `react-dom` 19.3, `zustand` 5.1, `zod` 4.6, `date-fns` 4.4 |
+| Storage | `dexie` 4.4, `dexie-react-hooks` 4.4 |
+| Import | `@streamparser/json` 0.0.26 |
+| 3D | `three` 0.188, `@react-three/fiber` 9.8, `@react-three/drei` 10.7, `three-globe` 2.45, `gsap` 3.15 |
+| UI | `tailwindcss` 4.3, `@tailwindcss/vite` 4.3, `lucide-react` 1.96, and shadcn/ui through the `shadcn` CLI 4.24 |
+| Build | `vite` 8.4, `@vitejs/plugin-react` 6.4, `typescript` 6.0, `vite-plugin-pwa` 2.0, `workbox-build` 7.4, `workbox-window` 7.4 |
+| Checks | `vitest` 5.1, `fake-indexeddb` 6.2, `eslint` 10, `typescript-eslint` 8.77, `eslint-plugin-react-hooks` 7.1, `prettier` 3.10 |
+
+- Stay on TypeScript 6.0. `typescript-eslint` 8.77 requires a version below 6.1.
+- `@streamparser/json` is an addition to the original stack. On a synthetic 100 MB file in Node, it added about 6 MB of memory, compared with about 400 MB for `JSON.parse`. It took about 1.1 seconds instead of 0.25, off the main thread.
+- Load the globe with a dynamic import, because it makes up most of the bundle.
+- Precache the app and `public/map/` with `vite-plugin-pwa`. Raise `maximumFileSizeToCacheInBytes` to fit the largest map file, and include the binary extension in `globPatterns`.
+- Use `registerType: 'prompt'`. An old service worker keeps serving the previous build, so clear site data before you check a new build.
+
+## Source layout
+
+```text
+scripts/build-map-data.mjs    # Natural Earth download and packing
+public/map/                   # Packed map data
+src/
+  domain/                     # Types, geo math, time helpers. No dependencies on other folders.
+  parser/                     # Format detection, Zod schemas, conversion to domain types
+  storage/                    # Dexie schema, import transaction, delete, queries
+  timeline/                   # resolveTimeline, buildLegs, buildSchedule
+  statistics/                 # Totals over the resolved timeline
+  places/                     # Country and nearest city lookup, labels
+  import/                     # Worker entry and its client
+  globe/                      # React Three Fiber scene, layers, camera
+  playback/                   # Store and GSAP clock
+  ui/                         # Panels, controls, shadcn/ui components
+  copy.ts
+```
+
+`parser`, `timeline`, and `statistics` import only from `domain`. They never import React, Three.js, or Dexie. `globe` and `ui` do not import from `parser`. Enforce these rules with ESLint `no-restricted-imports`.
+
+## Tests
+
+Write Vitest tests for logic only. Check the UI in a browser. All fixtures are synthetic.
+
+- **Parser:** both formats, numbers as strings, negative coordinates, a malformed segment, a truncated file, a legacy file, and `rawSignals` that never reach the output.
+- **Duplicates:** the same file twice, overlapping files, a revised segment, and deletion of one of two overlapping datasets.
+- **Legs:** no points, one point, a long gap, equal timestamps, a flight, and a route across the antimeridian.
+- **Statistics:** nested visits, range edges at local midnight, and totals that stay the same after a duplicate import.
+- **Schedule:** conversion in both directions, an empty range, and a single visit.
+- **Places:** a point near a border, a point at sea, and France for the country code.
+
+## Build order
+
+Finish the check for each step before you start the next one.
+
+1. Create the project, the lint rules, and the scripts `dev`, `build`, `preview`, `test`, `lint`, `typecheck`, `format`, and `map-data`. Check that `build`, `lint`, and `typecheck` pass.
+2. Write `domain`, `parser`, and the synthetic sample generator. Check with tests.
+3. Write `storage`, `timeline`, `statistics`, and `places`. Check with tests.
+4. Write the import worker and a plain import screen. Check by importing `docs/sample/Timeline.json` if it exists.
+5. Build the map data and the static globe. Check with screenshots at world, 400 km, and 40 km widths.
+6. Add routes, playback, and the camera. Check in a browser.
+7. Add the full interface and the responsive layouts. Check at 1440, 820, and 390 pixels wide.
+8. Add the PWA and the Content Security Policy. Check the production build offline.
+9. Update the commands, structure, and status in `AGENTS.md` and `README.md`.
+
+## Acceptance checks
+
+Run these against the production build in a real browser.
+
+1. An Android file and an iOS file import, and the record counts match an independent count of the file.
+2. Total distance equals the sum of `distanceMeters` from a separate script that does not use app code.
+3. Importing the same file twice leaves every statistic unchanged.
+4. Data, labels, and datasets survive a page reload.
+5. A synthetic 100 MB file imports without freezing the page. No main-thread task runs longer than 200 ms.
+6. With 100,000 route points, playback holds 50 frames per second or more on a recent laptop. State the machine.
+7. Play, pause, restart, speed, scrubbing, and a change of date range all work, including during playback.
+8. Recorded and estimated stretches are easy to tell apart in a screenshot.
+9. A route in a single city is readable, and the camera does not clip the ground.
+10. The app starts and plays with the network off.
+11. The network log shows requests to the app's own origin only.
+12. `test`, `lint`, `typecheck`, and `build` pass, and the browser console has no errors.
+
+Report a check that you could not run as not run, with the reason.
+
+## Out of scope
+
+Video export, cloud synchronization, accounts, live tracking, route planning, old Takeout formats, street maps, and dataset export.
