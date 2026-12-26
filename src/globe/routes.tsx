@@ -19,13 +19,13 @@ import { TRANSPORT_MODES } from '@/domain/types';
 import { usePlaybackStore } from '@/playback/store';
 import { type Located, locate } from '@/view/locate';
 import type { JourneyView, SegmentSet } from '@/view/types';
-import { type MapLayerName, useMapLayerStore } from './map-layers';
-import { MODE_COLORS, QUIET_ROUTE_COLOR, TRIP_COLORS } from './palette';
+import { type MapLayerName, isOverview, useMapLayerStore } from './map-layers';
+import { MODE_COLORS, QUIET_ROUTE_COLOR } from './palette';
+import { setTripColor } from './trip-color';
 import { useShotFrame } from './use-shot-frame';
 
 const MODE_RGB = TRANSPORT_MODES.map((mode) => new Color(MODE_COLORS[mode]));
 const QUIET_RGB = new Color(QUIET_ROUTE_COLOR);
-const TRIP_RGB = TRIP_COLORS.map((color) => new Color(color));
 /** Length of a dash plus its gap, as a share of the visible width. */
 const DASH_SHARE = 0.014;
 /** Each layer costs time per segment. Longer journeys go without the glow to stay smooth. */
@@ -37,20 +37,12 @@ function setDistances(geometry: LineSegmentsGeometry, distances: Float32Array) {
   geometry.setAttribute('instanceDistanceEnd', new InterleavedBufferAttribute(buffer, 1, 1));
 }
 
-/** Logarithmic, because a daily commute would otherwise make all other roads look the same. */
-function setTripColor(target: Color, trips: number, maxTrips: number) {
-  const share = maxTrips > 1 ? Math.log(trips) / Math.log(maxTrips) : 0;
-  const at = share * (TRIP_RGB.length - 1);
-  const index = Math.min(Math.floor(at), TRIP_RGB.length - 2);
-  target.lerpColors(TRIP_RGB[index], TRIP_RGB[index + 1], at - index);
-}
-
 function buildColors(set: SegmentSet, layer: MapLayerName, maxTrips: number): Float32Array {
   const colors = new Float32Array(set.modes.length * 6);
   const color = new Color();
   set.modes.forEach((mode, i) => {
     if (layer === 'frequency') setTripColor(color, set.trips[i], maxTrips);
-    else if (layer === 'heatmap') color.copy(QUIET_RGB);
+    else if (isOverview(layer)) color.copy(QUIET_RGB);
     else color.copy(MODE_RGB[mode]);
     color.toArray(colors, i * 6);
     color.toArray(colors, i * 6 + 3);
@@ -174,11 +166,11 @@ export function Routes({ view }: { view: JourneyView }) {
     for (const { set, colors, geometry, trace, glow, line, tip } of routes) {
       const count = at ? upperBound(set.ends, at.time) : set.starts.length;
       geometry.instanceCount = count;
-      const isLit = count > 0 && layer !== 'heatmap';
+      const isLit = count > 0 && !isOverview(layer);
       line.visible = isLit;
       glow.visible = hasGlow && isLit;
       // The trace would give away what is still under the fog.
-      const hasTrace = layer === 'heatmap' || (at !== null && layer !== 'exploration');
+      const hasTrace = isOverview(layer) || (at !== null && layer !== 'exploration');
       trace.visible = hasTrace && set.starts.length > 0;
       updateTip(tip, at, set, colors);
       line.material.dashScale = dashScale;

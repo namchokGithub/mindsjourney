@@ -15,7 +15,7 @@ import { usePreviewStore } from '@/playback/preview-store';
 import { usePlaybackStore } from '@/playback/store';
 import { locate } from '@/view/locate';
 import type { JourneyView } from '@/view/types';
-import { useMapLayerStore } from './map-layers';
+import { isOverview, useMapLayerStore } from './map-layers';
 import { PLACE_COLORS } from './palette';
 import { useShotFrame } from './use-shot-frame';
 
@@ -72,8 +72,8 @@ function makePoints(count: number, core: number, isGlowing: boolean, fragmentSha
   return points;
 }
 
-/** Full dots would cover the heat under them. */
-const HEATMAP_DOT_SCALE = 0.45;
+/** Full dots would cover the heat or the curves under them. */
+const SMALL_DOT_SCALE = 0.45;
 
 /** False for points behind the horizon. */
 const isInFront = ([x, y, z]: Vec3, camera: Vector3) =>
@@ -84,7 +84,7 @@ export function Markers({ view }: { view: JourneyView }) {
   const invalidate = useThree((state) => state.invalidate);
   const pixelRatio = useThree((state) => state.viewport.dpr);
 
-  const isHeatmap = useMapLayerStore((state) => state.name === 'heatmap');
+  const hasSmallDots = useMapLayerStore((state) => isOverview(state.name));
 
   const places = useMemo(() => {
     const points = makePoints(view.places.length, 0.5, false);
@@ -134,11 +134,11 @@ export function Markers({ view }: { view: JourneyView }) {
     const { status, seconds } = usePlaybackStore.getState();
     const showsAll = status === 'ended' || (status === 'paused' && seconds === 0);
     const at = showsAll ? null : locate(view, seconds);
-    // The heatmap covers the whole range, so its places do not wait for the playback.
+    // These layers cover the whole range, so their places do not wait for the playback.
     const reached =
-      at && !isHeatmap ? view.places.findIndex((place) => place.firstVisit > at.time) : -1;
+      at && !hasSmallDots ? view.places.findIndex((place) => place.firstVisit > at.time) : -1;
     places.geometry.setDrawRange(0, reached < 0 ? view.places.length : reached);
-    places.material.uniforms.pixelRatio.value = pixelRatio * (isHeatmap ? HEATMAP_DOT_SCALE : 1);
+    places.material.uniforms.pixelRatio.value = pixelRatio * (hasSmallDots ? SMALL_DOT_SCALE : 1);
     head.material.uniforms.pixelRatio.value = pixelRatio;
     head.visible = at !== null;
     const preview = usePreviewStore.getState().seconds;

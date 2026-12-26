@@ -291,6 +291,7 @@ A button next to the zoom controls opens two choices. The style is the ground. T
 | Route frequency | Number of trips on the same road |
 | Heatmap | None. Faint gray routes under the time spent at places |
 | Exploration | Transport mode, only for the played part. Fog covers the ground that the user has not been to |
+| Flow map | None. Faint gray routes under curves between places |
 
 - The sharp satellite pictures come in packs that all load when the user first chooses Satellite. Do not load single tiles or only the pack in view, because the requests would tell the web host which places the user looks at. The Cache API keeps the packs for offline use. They are not in the precache, so other users do not download them.
 - Pick areas by population, never from a Timeline file, because the repository is public.
@@ -303,6 +304,10 @@ A button next to the zoom controls opens two choices. The style is the ground. T
 
 - Exploration clears the fog within 500 m of recorded ground routes, places, and both ends of every trip. Flights and estimated routes do not count. During playback the fog clears along the way.
 - The summary shows the explored area. The view worker counts cells of 250 m, so overlapping trips count once. Hiding a transport mode removes its routes from the area. On screen the cleared strip is at least 12 pixels wide, so it looks wider than 1 km when the user zooms out.
+
+- The flow map draws curves between the 30 pairs of places with the most trips in the date range. Width and color show the number of trips in both directions together. Playback does not change it.
+- All legs between two visits are one trip. It counts only when the legs start and end at those visits, because after a gap in the data the way is unknown. Hiding a transport mode removes the trips that start or end with it, unless the rest still reaches both places.
+- The curves bend to the side on the ground, so that they do not look like recorded routes. The summary lists the 5 most frequent pairs, and a click moves the camera to the pair.
 
 ## Playback
 

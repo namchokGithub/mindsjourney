@@ -27,7 +27,7 @@ export const HEAT_COLORS = ['#3b1a8f', '#b0278f', '#ff6b3d', '#ffe08a'];
 /** Ground without a visit in the exploration layer, and the border to explored ground. */
 export const FOG_COLORS = { fog: '#03050a', edge: '#8fd0ff' };
 
-/** Routes under the heatmap, which keeps the only colors. */
+/** Routes under the layers that use color for something else. */
 export const QUIET_ROUTE_COLOR = '#c3cad6';
 
 export const GLOBE_COLORS = {

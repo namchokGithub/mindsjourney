@@ -98,6 +98,7 @@ export const copy = {
       frequency: { name: 'Route frequency', hint: 'Colored by number of trips' },
       heatmap: { name: 'Heatmap', hint: 'Where you spent the most time' },
       exploration: { name: 'Exploration', hint: 'Fog covers where you have not been' },
+      flow: { name: 'Flow map', hint: 'Places you travel between most' },
     } satisfies Record<MapLayerName, { name: string; hint: string }>,
   },
   stats: {
@@ -116,6 +117,10 @@ export const copy = {
     trips: 'Trips on the same road',
     explored: 'explored',
     exploredHint: 'Ground within 500 m of recorded routes and places. Flights do not count.',
+    flow: 'Trips between two places',
+    flowHint: 'Thicker is more trips, in both directions together. Curves are not the real way.',
+    noFlow: 'No trips between two known places in this date range.',
+    flowPair: (a: string, b: string) => `${a} ↔ ${b}`,
     stay: 'Time spent in one area',
     hours: (hours: string) => `${hours} h`,
   },

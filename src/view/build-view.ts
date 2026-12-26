@@ -5,6 +5,7 @@ import { computeStatistics } from '@/statistics/compute-statistics';
 import { type PointTrack, buildLegs } from '@/timeline/build-legs';
 import { buildSchedule } from '@/timeline/build-schedule';
 import { buildExplored } from './build-explored';
+import { buildFlows } from './build-flows';
 import { buildSegments } from './build-segments';
 import type { JourneyItem, JourneyView, LegEnd, PlaceSummary } from './types';
 
@@ -127,6 +128,7 @@ export function buildView(
     places,
     maxPlaceMilliseconds: places.reduce((max, place) => Math.max(max, place.milliseconds), 0),
     explored: buildExplored(recorded, items, places),
+    flows: buildFlows(items, places),
     statistics: computeStatistics(timeline, range),
     bounds: items.reduce<Cap | null>(
       (cap, item) => (cap ? mergeCaps(cap, item.cap) : item.cap),

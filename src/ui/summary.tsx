@@ -1,15 +1,24 @@
 import { cn } from '@/lib/utils';
 import { copy } from '@/copy';
 import type { TransportMode } from '@/domain/types';
-import { showPlace } from '@/globe/camera-store';
+import { mergeCaps, toUnit } from '@/domain/geo';
+import { setFollowing, showCap, showPlace } from '@/globe/camera-store';
 import { useMapLayerStore } from '@/globe/map-layers';
 import { HEAT_COLORS, MODE_COLORS, TRIP_COLORS } from '@/globe/palette';
 import { selectPlace, toggleMode } from '@/view/store';
-import type { JourneyView, PlaceSummary } from '@/view/types';
+import type { Flow, JourneyView, PlaceSummary } from '@/view/types';
 import { formatCount, formatKm, formatKm2, formatTime } from './format';
 import { MODE_ICONS } from './mode-icons';
 
 const TOP_PLACES = 5;
+const TOP_FLOWS = 5;
+
+const capOfPlace = ({ at }: PlaceSummary) => ({ center: toUnit(at.lat, at.lng), radius: 0 });
+
+function showFlow({ from, to }: Flow) {
+  setFollowing(false);
+  showCap(mergeCaps(capOfPlace(from), capOfPlace(to)));
+}
 
 function Figure({ label, value }: { label: string; value: number }) {
   return (
@@ -94,6 +103,44 @@ export function Summary({
             {copy.stats.explored}
           </p>
           <p className="mt-0.5 leading-relaxed">{copy.stats.exploredHint}</p>
+        </div>
+      )}
+      {layer === 'flow' && (
+        <div className="flex flex-col gap-2 text-xs text-muted-foreground">
+          {view.flows.length === 0 ? (
+            <p>{copy.stats.noFlow}</p>
+          ) : (
+            <>
+              <Ramp
+                title={copy.stats.flow}
+                colors={TRIP_COLORS}
+                from="1"
+                to={formatCount(view.flows[0].trips)}
+              />
+              <p className="leading-relaxed">{copy.stats.flowHint}</p>
+              <ul className="flex flex-col text-sm text-foreground">
+                {view.flows.slice(0, TOP_FLOWS).map((flow) => (
+                  <li key={`${flow.from.placeKey} ${flow.to.placeKey}`}>
+                    <button
+                      type="button"
+                      className="row-button flex items-baseline justify-between gap-3"
+                      onClick={() => {
+                        showFlow(flow);
+                        onPlaceSelected?.();
+                      }}
+                    >
+                      <span className="text-left">
+                        {copy.stats.flowPair(nameOf(flow.from), nameOf(flow.to))}
+                      </span>
+                      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                        {formatCount(flow.trips)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
       )}
       {layer === 'heatmap' && places.length > 0 && (

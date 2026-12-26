@@ -11,6 +11,7 @@ import { Detail } from './detail';
 import { Earth } from './earth';
 import { useMapLayerStore } from './map-layers';
 import { useMapStyle, useMapStyleStore } from './map-styles';
+import { FlowMap } from './flow';
 import { Fog } from './fog';
 import { Heatmap } from './heatmap';
 import { Markers } from './markers';
@@ -89,6 +90,7 @@ export default function Globe({ namedPlaces, selected, children, onError }: Glob
           {view && layer === 'heatmap' && <Heatmap view={view} />}
           {view && layer === 'exploration' && <Fog view={view} />}
           {view && <Routes view={view} />}
+          {view && layer === 'flow' && <FlowMap view={view} />}
           {view && <Markers view={view} />}
           <Overlay refs={refs} places={namedPlaces} selected={selected} />
         </Canvas>

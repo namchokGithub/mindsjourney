@@ -64,6 +64,9 @@ export type NameablePlace = Pick<
   'placeKey' | 'at' | 'kind' | 'countryCode' | 'nearestCity'
 >;
 
+/** Trips between two places, in both directions together. */
+export type Flow = { from: PlaceSummary; to: PlaceSummary; trips: number };
+
 /** Everything that the UI needs for one date range. */
 export type JourneyView = {
   range: DayRange;
@@ -78,6 +81,8 @@ export type JourneyView = {
   /** The longest time spent at one place. */
   maxPlaceMilliseconds: number;
   explored: Explored;
+  /** The most frequent pairs of places, sorted by trips. */
+  flows: Flow[];
   statistics: Statistics;
   bounds: Cap | null;
 };
