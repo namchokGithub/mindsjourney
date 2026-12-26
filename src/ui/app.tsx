@@ -35,7 +35,7 @@ const Globe = lazy(() => import('@/globe/globe'));
 function useCountryNames(): ReadonlyMap<string, string> {
   const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
   useEffect(() => {
-    fetch('/map/countries.json')
+    fetch(`${import.meta.env.BASE_URL}map/countries.json`)
       .then((response) => response.json())
       .then((entries: CountryEntry[]) =>
         setNames(new Map(entries.map(({ code, name }) => [code, name]))),

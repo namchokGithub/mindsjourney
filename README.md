@@ -13,6 +13,17 @@ pnpm dev
 
 To check the offline version, run `pnpm build` and then `pnpm preview`. Serve the app over HTTPS or from `localhost`. Browsers block the storage and offline features that it needs on other addresses.
 
+## Deploy to GitHub Pages
+
+Every push to the `release` branch runs `.github/workflows/deploy.yml`, which checks, builds, and publishes the app. Pushes to `main` do not deploy.
+
+Set up the repository once, before the first deployment:
+
+1. Open **Settings**, then **Pages**, and set **Source** to **GitHub Actions**.
+2. Open **Settings**, then **Environments**, then **github-pages**. Under **Deployment branches and tags**, add a branch rule for `release`. Without it, GitHub rejects the deployment.
+
+To deploy what is on `main`, run `git push origin main:release`.
+
 ## Import your Timeline
 
 1. Export Timeline from your phone.

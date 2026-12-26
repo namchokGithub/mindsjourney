@@ -5,7 +5,7 @@ import { reloadView } from '@/view/store';
 const importFile = (file: File) => startImport(file, reloadView);
 
 export async function importSample() {
-  const response = await fetch('/sample/Timeline.json');
+  const response = await fetch(`${import.meta.env.BASE_URL}sample/Timeline.json`);
   importFile(new File([await response.blob()], 'Sample Timeline.json'));
 }
 

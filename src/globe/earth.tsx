@@ -20,7 +20,7 @@ import { GLOBE_COLORS } from './palette';
 import { useShotFrame } from './use-shot-frame';
 
 const TEXTURE_WIDTH = 4096;
-const RELIEF_URL = '/map/relief.webp';
+const RELIEF_URL = `${import.meta.env.BASE_URL}map/relief.webp`;
 /** The sphere sits slightly below the lines, so that they never fight for the same depth. */
 const SPHERE_SCALE = 0.9998;
 

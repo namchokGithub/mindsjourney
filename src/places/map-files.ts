@@ -65,7 +65,7 @@ export function parseCities(entries: CityEntry[]): City[] {
 }
 
 async function fetchMapFile(name: string): Promise<Response> {
-  const response = await fetch(`/map/${name}`);
+  const response = await fetch(`${import.meta.env.BASE_URL}map/${name}`);
   if (!response.ok) throw new Error(`Map file ${name} is missing (${response.status})`);
   return response;
 }
