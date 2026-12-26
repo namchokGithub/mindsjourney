@@ -1,0 +1,64 @@
+import type { Cap } from '@/domain/geo';
+import type { DayRange, LatLng, PlaceKind, TransportMode } from '@/domain/types';
+import type { Statistics } from '@/statistics/compute-statistics';
+import type { Schedule } from '@/timeline/build-schedule';
+
+/** Straight pieces of routes in scene units, sorted by time. */
+export type SegmentSet = {
+  /** x, y, z of both ends of each segment. */
+  positions: Float32Array;
+  /** Distance along the stretch at both ends of each segment. Used for dashes. */
+  distances: Float32Array;
+  starts: Float64Array;
+  ends: Float64Array;
+  /** Index into TRANSPORT_MODES. */
+  modes: Uint8Array;
+};
+
+export type JourneyItem = {
+  kind: 'leg' | 'visit';
+  mode: TransportMode | null;
+  utcOffsetMinutes: number;
+  /** The area that the camera must show. */
+  cap: Cap;
+};
+
+export type PlaceSummary = {
+  placeKey: string;
+  at: LatLng;
+  kind: PlaceKind;
+  countryCode: string | null;
+  nearestCity: string | null;
+  visits: number;
+  milliseconds: number;
+  firstVisit: number;
+};
+
+/** Everything that the UI needs for one date range. */
+export type JourneyView = {
+  range: DayRange;
+  recorded: SegmentSet;
+  estimated: SegmentSet;
+  schedule: Schedule;
+  items: JourneyItem[];
+  /** Sorted by first visit. */
+  places: PlaceSummary[];
+  statistics: Statistics;
+  bounds: Cap | null;
+};
+
+export type ViewRequest = {
+  id: number;
+  /** Read the database again. Set after an import or a delete. */
+  reload: boolean;
+  /** Null selects the last 30 days of data. */
+  range: DayRange | null;
+  hiddenModes: TransportMode[];
+};
+
+export type ViewResponse = {
+  id: number;
+  /** First and last local day with data, or null when the database is empty. */
+  extent: DayRange | null;
+  view: JourneyView | null;
+};

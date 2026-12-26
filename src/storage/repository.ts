@@ -1,0 +1,138 @@
+import type { EntityTable } from 'dexie';
+import type { Activity, Dataset, PathBlock, RecordBase, Timeline, Visit } from '@/domain/types';
+import type { JourneyDatabase } from './database';
+
+type Unsaved<T extends RecordBase> = Omit<T, 'datasetIds'>;
+
+export type ImportInput = {
+  fileName: string;
+  source: Dataset['source'];
+  importedAt: number;
+  skipped: number;
+  visits: Unsaved<Visit>[];
+  activities: Unsaved<Activity>[];
+  pathBlocks: Unsaved<PathBlock>[];
+};
+
+export type SaveResult = {
+  dataset: Dataset;
+  alreadyImported: boolean;
+  /** Records that no earlier dataset had. */
+  added: number;
+  /** Records in the file. */
+  total: number;
+};
+
+async function hashIds(ids: string[]): Promise<string> {
+  const bytes = new TextEncoder().encode(ids.sort().join('\n'));
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function uniqueById<T extends { id: string }>(records: T[]): T[] {
+  return [...new Map(records.map((record) => [record.id, record])).values()];
+}
+
+/** Adds the dataset to existing rows and creates the rest. Returns how many rows are new. */
+async function mergeRecords<T extends RecordBase>(
+  table: EntityTable<T, 'id'>,
+  records: Unsaved<T>[],
+  datasetId: string,
+): Promise<number> {
+  const existing = await table.bulkGet(records.map((record) => record.id) as never);
+  let added = 0;
+  const rows = records.map((record, i) => {
+    const row = existing[i];
+    if (!row) added++;
+    return { ...record, datasetIds: [...(row?.datasetIds ?? []), datasetId] } as T;
+  });
+  await table.bulkPut(rows as never);
+  return added;
+}
+
+/** One transaction, so a crash or a cancelled worker leaves the database unchanged. */
+export async function saveImport(db: JourneyDatabase, input: ImportInput): Promise<SaveResult> {
+  const visits = uniqueById(input.visits);
+  const activities = uniqueById(input.activities);
+  const pathBlocks = uniqueById(input.pathBlocks);
+  const all = [...visits, ...activities, ...pathBlocks];
+  const id = await hashIds(all.map((record) => record.id));
+  const dataset: Dataset = {
+    id,
+    fileName: input.fileName,
+    source: input.source,
+    importedAt: input.importedAt,
+    start: all.reduce((min, record) => Math.min(min, record.start), Infinity),
+    end: all.reduce((max, record) => Math.max(max, record.end), -Infinity),
+    counts: {
+      visits: visits.length,
+      activities: activities.length,
+      points: pathBlocks.reduce((sum, block) => sum + block.times.length, 0),
+      skipped: input.skipped,
+    },
+  };
+
+  const tables = [db.datasets, db.visits, db.activities, db.pathBlocks];
+  return db.transaction('rw', tables, async () => {
+    const known = await db.datasets.get(id);
+    if (known) return { dataset: known, alreadyImported: true, added: 0, total: all.length };
+    const added =
+      (await mergeRecords(db.visits, visits, id)) +
+      (await mergeRecords(db.activities, activities, id)) +
+      (await mergeRecords(db.pathBlocks, pathBlocks, id));
+    await db.datasets.add(dataset);
+    return { dataset, alreadyImported: false, added, total: all.length };
+  });
+}
+
+async function removeFromTable<T extends RecordBase>(
+  table: EntityTable<T, 'id'>,
+  datasetId: string,
+): Promise<void> {
+  const rows = await table.where('datasetIds').equals(datasetId).toArray();
+  const orphans: string[] = [];
+  const shared: T[] = [];
+  for (const row of rows) {
+    const datasetIds = row.datasetIds.filter((id) => id !== datasetId);
+    if (datasetIds.length === 0) orphans.push(row.id);
+    else shared.push({ ...row, datasetIds });
+  }
+  await table.bulkDelete(orphans as never);
+  await table.bulkPut(shared as never);
+}
+
+/** Labels that the user typed stay, so importing the file again brings them back. */
+export async function deleteDataset(db: JourneyDatabase, datasetId: string): Promise<void> {
+  const tables = [db.datasets, db.visits, db.activities, db.pathBlocks];
+  await db.transaction('rw', tables, async () => {
+    await removeFromTable(db.visits, datasetId);
+    await removeFromTable(db.activities, datasetId);
+    await removeFromTable(db.pathBlocks, datasetId);
+    await db.datasets.delete(datasetId);
+  });
+}
+
+export async function loadTimeline(
+  db: JourneyDatabase,
+): Promise<{ datasets: Dataset[]; timeline: Timeline }> {
+  const tables = [db.datasets, db.visits, db.activities, db.pathBlocks];
+  return db.transaction('r', tables, async () => {
+    const [datasets, visits, activities, pathBlocks] = await Promise.all([
+      db.datasets.toArray(),
+      db.visits.toArray(),
+      db.activities.toArray(),
+      db.pathBlocks.toArray(),
+    ]);
+    return { datasets, timeline: { visits, activities, pathBlocks } };
+  });
+}
+
+export async function setPlaceLabel(
+  db: JourneyDatabase,
+  placeKey: string,
+  label: string,
+): Promise<void> {
+  const trimmed = label.trim();
+  if (trimmed) await db.placeLabels.put({ placeKey, label: trimmed });
+  else await db.placeLabels.delete(placeKey);
+}

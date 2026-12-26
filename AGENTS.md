@@ -13,11 +13,11 @@ Shared instructions for AI coding agents working in this repository, regardless 
 
 - **Project:** MindsJourney
 - **Description:** Local-first web application that imports Google Maps Timeline JSON and visualizes personal travel history on an interactive 3D globe.
-- **Status:** Not scaffolded. The repository contains no application code, dependency manifest, or lockfile yet; the features and tech stack below are planned.
+- **Status:** The first version is implemented as `CONTEXT.md` specifies.
 - **Requirements:** `CONTEXT.md` specifies the first version. Read it before implementing.
 - **Plan:** See the build order in `CONTEXT.md`.
 
-### Core Features (Planned)
+### Core Features
 
 - Import Google Maps Timeline JSON and parse semantic segments, visits, activities, and timeline paths.
 - Support multiple imported datasets with duplicate detection, persisted locally.
@@ -46,7 +46,7 @@ Deliver a reliable import pipeline and smooth, interactive travel visualization 
 
 ## Tech Stack
 
-Planned stack; nothing is installed yet. Record versions here only once they are in the manifest and lockfile.
+`package.json` and `pnpm-lock.yaml` hold the versions.
 
 - **Language:** TypeScript
 - **Framework & Runtime:** React, running entirely in the browser
@@ -66,7 +66,20 @@ Planned stack; nothing is installed yet. Record versions here only once they are
 
 ## Commands
 
-No commands are available yet because `package.json` does not exist. After scaffolding, list the actual install, development, build, test, lint, and format scripts here.
+```text
+pnpm install       # Install dependencies
+pnpm dev           # Run locally
+pnpm build         # Type check and build to dist/
+pnpm preview       # Serve the build, with the service worker and the security policy
+pnpm test          # Run the Vitest tests
+pnpm lint          # Lint, including the module boundaries
+pnpm typecheck     # Type check only
+pnpm format        # Format with Prettier
+pnpm map-data      # Download Natural Earth and rebuild public/map/
+pnpm sample-data   # Rebuild the synthetic sample in public/sample/
+```
+
+- `node scripts/build-sample.mjs --out FILE --format ios` writes an iOS export. Add `--mb 100` for a large file. Write test files outside the repository.
 
 - Use existing project scripts, tooling, package manager, and lockfile conventions.
 - Respect project-specific testing and command restrictions.
@@ -76,14 +89,26 @@ No commands are available yet because `package.json` does not exist. After scaff
 
 ```text
 mindsjourney/
-  .gitignore    # Git ignore rules
-  AGENTS.md     # Shared instructions for AI coding agents
-  CONTEXT.md    # Product and technical specification
-  LICENSE       # Project license
-  README.md     # Project overview
+  scripts/          # Map data and synthetic sample generators
+  public/map/       # Generated map data. Do not edit by hand.
+  public/sample/    # Generated synthetic Timeline export
+  src/
+    domain/         # Types, geometry, time and search helpers
+    parser/         # Streaming parser for Android and iOS exports
+    storage/        # Dexie database, import transaction, delete
+    timeline/       # Merging of exports, legs, playback schedule
+    statistics/     # Totals for a date range
+    places/         # Country and city lookup, map file decoding
+    import/         # Import worker and its store
+    view/           # Worker that turns stored records into what the UI draws
+    globe/          # React Three Fiber scene, camera and labels
+    playback/       # Playback state machine and GSAP clock
+    ui/             # Panels and controls
+    components/ui/  # shadcn/ui components
+    copy.ts         # Every text in the interface
+  docs/sample/      # Personal export for local checks. Git ignores it.
+  CONTEXT.md        # Product and technical specification
 ```
-
-Update this tree when the application is scaffolded.
 
 ## Architecture Rules
 

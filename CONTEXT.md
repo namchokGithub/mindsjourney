@@ -229,7 +229,7 @@ The app must not call a geocoding service.
 
 1. Use the label from `placeLabels` if the user set one.
 2. Otherwise use "Home" or "Work" when `kind` says so.
-3. Otherwise show "Near {city}, {country}". Take the nearest Natural Earth populated place within 50 km. Take the country from a point-in-polygon test, because the nearest city can be across a border.
+3. Otherwise show "Near {city}, {country}". Take the nearest Natural Earth populated place within 50 km. Take the country from a point-in-polygon test, because the nearest city can be across a border. When a point is in no polygon, use the country of the nearest city, because the simplified coastline leaves some beaches in the sea.
 4. Otherwise show the country, or the coordinates when the point is in no country.
 
 The user can rename a place from its detail popover.
@@ -262,7 +262,9 @@ A prototype on the versions in this file settled these choices. It drew 100,000 
 - Sort segments by time. Reveal a route by setting `geometry.instanceCount`, found by binary search on the segment times. Do not rebuild geometry during playback. Draw the partial segment at the playhead as a separate short line.
 - Place every line at the true globe radius. A fixed altitude of 0.006 radii is 38 km, which puts routes above the camera at city zoom. Separate layers with `renderOrder`, and use `depthWrite: false` for routes.
 - Set `camera.near` and `camera.far` from the camera distance on every zoom change. A fixed near plane clips the ground at city zoom.
-- Additive blending turns dense areas solid white. Keep route opacity near 0.35 and check a dense city view.
+- Additive blending turns dense areas solid white. Draw routes with normal blending and use additive blending only for the faint glow.
+- Every route layer costs time per segment. Draw the unplayed route as plain one pixel lines, and skip the glow above 40,000 segments. With both layers as wide lines, 180,000 segments ran at 27 frames per second on an Apple M4. With this rule they run at about 60.
+- Turn tone mapping off, because it darkens the land and shifts the route colors away from the legend.
 - Show labels only for cities in view, ranked by population, and hide labels that collide.
 - Show a scale bar. At city zoom the map has main roads and no streets. Do not hide this limit.
 - Use `frameloop="demand"` while nothing moves.
@@ -277,7 +279,7 @@ Playback is a state machine with the states `empty`, `paused`, `playing`, and `e
 - Scrubbing works while playing and while paused. Restart returns to 0 and plays.
 - Changing the date range rebuilds the schedule, pauses, and returns to 0.
 - Keep the playhead outside React state. Components that need it every frame subscribe to the Zustand store and write to refs. The date text updates at most 10 times per second.
-- The camera follows the playhead with exponential damping. Its width fits the current leg and the next one, between 20 km and the full globe. A drag or a wheel event stops the follow, and a **Follow** button resumes it.
+- The camera follows the playhead with exponential damping. Its width fits the current leg and the next one, between 20 km and the full globe. A drag or a wheel event stops the follow, and a **Follow** button resumes it. Manual zoom goes down to 4 km.
 - If the user prefers reduced motion, cut the camera to each leg instead of flying.
 
 After an import, select the last 30 days that have data and fit the camera to them. Offer presets for 30 days, 1 year, and all time.
@@ -317,7 +319,7 @@ These versions were installed together without peer dependency conflicts on 2026
 | App | `react` 19.3, `react-dom` 19.3, `zustand` 5.1, `zod` 4.6, `date-fns` 4.4 |
 | Storage | `dexie` 4.4, `dexie-react-hooks` 4.4 |
 | Import | `@streamparser/json` 0.0.26 |
-| 3D | `three` 0.188, `@react-three/fiber` 9.8, `@react-three/drei` 10.7, `three-globe` 2.45, `gsap` 3.15 |
+| 3D | `three` 0.188, `@react-three/fiber` 9.8, `three-globe` 2.45, `gsap` 3.15 |
 | UI | `tailwindcss` 4.3, `@tailwindcss/vite` 4.3, `lucide-react` 1.96, and shadcn/ui through the `shadcn` CLI 4.24 |
 | Build | `vite` 8.4, `@vitejs/plugin-react` 6.4, `typescript` 6.0, `vite-plugin-pwa` 2.0, `workbox-build` 7.4, `workbox-window` 7.4 |
 | Checks | `vitest` 5.1, `fake-indexeddb` 6.2, `eslint` 10, `typescript-eslint` 8.77, `eslint-plugin-react-hooks` 7.1, `prettier` 3.10 |
@@ -343,9 +345,12 @@ src/
   import/                     # Worker entry and its client
   globe/                      # React Three Fiber scene, layers, camera
   playback/                   # Store and GSAP clock
+  view/                       # Worker that builds route segments, schedule and statistics for a range
   ui/                         # Panels, controls, shadcn/ui components
   copy.ts
 ```
+
+The `view` worker reads the database and does the heavy work, so that a large history never blocks the page.
 
 `parser`, `timeline`, and `statistics` import only from `domain`. They never import React, Three.js, or Dexie. `globe` and `ui` do not import from `parser`. Enforce these rules with ESLint `no-restricted-imports`.
 

@@ -1,0 +1,118 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '@fontsource-variable/geist';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: 'Geist Variable', sans-serif;
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  color-scheme: dark;
+  --background: #04070f;
+  --foreground: #e6edf9;
+  --card: #0a111f;
+  --card-foreground: #e6edf9;
+  --popover: #0a111f;
+  --popover-foreground: #e6edf9;
+  --primary: #e6edf9;
+  --primary-foreground: #08101e;
+  --secondary: #18243a;
+  --secondary-foreground: #e6edf9;
+  --muted: #131d30;
+  --muted-foreground: #93a4c0;
+  --accent: #18243a;
+  --accent-foreground: #e6edf9;
+  --destructive: #ff8a7a;
+  --border: rgb(148 178 226 / 14%);
+  --input: rgb(148 178 226 / 22%);
+  --ring: #7fb2ff;
+  --radius: 0.625rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+@layer components {
+  .panel {
+    @apply rounded-xl border border-border bg-card/92 shadow-lg shadow-black/40;
+    scrollbar-width: thin;
+    scrollbar-color: var(--input) transparent;
+  }
+  .row-button {
+    @apply -mx-2 w-[calc(100%+1rem)] cursor-pointer rounded-md px-2 py-1.5 outline-none hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-ring;
+  }
+  .globe-label {
+    @apply absolute top-0 left-0 -mt-2 whitespace-nowrap pl-2.5 text-xs leading-4 text-[#9db1d3] will-change-transform;
+    text-shadow:
+      0 0 4px #04070f,
+      0 0 2px #04070f;
+  }
+  .globe-label::before {
+    content: '';
+    @apply absolute top-1.5 -left-0.5 size-1 rounded-full bg-current;
+  }
+  .globe-label-place {
+    @apply pl-3.5 font-medium text-foreground;
+  }
+  .globe-label-place::before {
+    content: none;
+  }
+}
+
+/* The native range input keeps keyboard and screen reader support. The track is a canvas behind it. */
+.scrubber {
+  @apply m-0 cursor-pointer appearance-none bg-transparent outline-none;
+}
+.scrubber::-webkit-slider-runnable-track {
+  height: 20px;
+}
+.scrubber::-webkit-slider-thumb {
+  @apply mt-0.5 size-4 appearance-none rounded-full border-2 border-background bg-foreground;
+}
+.scrubber::-moz-range-thumb {
+  @apply size-3.5 rounded-full border-2 border-background bg-foreground;
+}
+.scrubber:focus-visible::-webkit-slider-thumb {
+  @apply ring-2 ring-ring;
+}
+.scrubber:focus-visible::-moz-range-thumb {
+  @apply ring-2 ring-ring;
+}

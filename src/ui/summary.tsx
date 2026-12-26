@@ -1,0 +1,142 @@
+import { cn } from '@/lib/utils';
+import { copy } from '@/copy';
+import type { TransportMode } from '@/domain/types';
+import { showPlace } from '@/globe/camera-store';
+import { MODE_COLORS } from '@/globe/palette';
+import { selectPlace, toggleMode } from '@/view/store';
+import type { JourneyView, PlaceSummary } from '@/view/types';
+import { formatCount, formatKm, formatTime } from './format';
+import { MODE_ICONS } from './mode-icons';
+
+const TOP_PLACES = 5;
+
+function Figure({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="flex items-baseline justify-between gap-2 border-t border-border py-1.5">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="font-medium tabular-nums">{formatCount(value)}</dd>
+    </div>
+  );
+}
+
+export function Summary({
+  view,
+  hiddenModes,
+  nameOf,
+  countryNames,
+  onPlaceSelected,
+}: {
+  view: JourneyView;
+  hiddenModes: TransportMode[];
+  nameOf: (place: PlaceSummary) => string;
+  countryNames: ReadonlyMap<string, string>;
+  onPlaceSelected?: () => void;
+}) {
+  const { statistics, places } = view;
+  const longest = statistics.modes[0]?.meters || 1;
+  const topPlaces = [...places].sort((a, b) => b.visits - a.visits).slice(0, TOP_PLACES);
+
+  return (
+    <div className="flex flex-col gap-5 text-sm">
+      <p className="flex flex-wrap items-baseline gap-x-2">
+        <span className="text-3xl font-semibold tracking-tight tabular-nums">
+          {formatKm(statistics.meters)}
+        </span>
+        <span className="text-muted-foreground">{copy.stats.distance}</span>
+      </p>
+      <div>
+        <dl className="grid grid-cols-2 gap-x-5">
+          <Figure label={copy.stats.days} value={statistics.daysWithData} />
+          <Figure label={copy.stats.visits} value={statistics.visits} />
+          <Figure label={copy.stats.places} value={statistics.places} />
+          <Figure label={copy.stats.countries} value={statistics.countryCodes.length} />
+        </dl>
+        {statistics.countryCodes.length > 0 && (
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {statistics.countryCodes.map((code) => countryNames.get(code) ?? code).join(', ')}
+          </p>
+        )}
+      </div>
+
+      {statistics.modes.length > 0 && (
+        <section>
+          <h3 className="mb-1.5 font-medium">{copy.stats.transport}</h3>
+          <ul className="flex flex-col">
+            {statistics.modes.map(({ mode, meters, milliseconds }) => {
+              const Icon = MODE_ICONS[mode];
+              const isShown = !hiddenModes.includes(mode);
+              return (
+                <li key={mode}>
+                  <button
+                    type="button"
+                    aria-pressed={isShown}
+                    aria-label={copy.stats.showMode(copy.modes[mode])}
+                    onClick={() => toggleMode(mode)}
+                    className={cn(
+                      'row-button grid grid-cols-[1.25rem_1fr_7.5rem] items-center gap-x-2',
+                      !isShown && 'opacity-45',
+                    )}
+                  >
+                    <Icon aria-hidden className="size-4" style={{ color: MODE_COLORS[mode] }} />
+                    <span className={cn('text-left', !isShown && 'line-through')}>
+                      {copy.modes[mode]}
+                    </span>
+                    <span className="text-right tabular-nums">{formatKm(meters)}</span>
+                    <span className="col-start-2 h-1 overflow-hidden rounded-full bg-white/8">
+                      <span
+                        className="block h-full rounded-full"
+                        style={{
+                          width: `${(meters / longest) * 100}%`,
+                          background: MODE_COLORS[mode],
+                        }}
+                      />
+                    </span>
+                    <span className="text-right text-xs text-muted-foreground">
+                      {formatTime(milliseconds)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <ul className="mt-3 flex flex-col gap-1 text-xs text-muted-foreground">
+            <li className="flex items-center gap-2">
+              <span aria-hidden className="w-6 border-t-2 border-foreground" />
+              {copy.stats.recorded}
+            </li>
+            <li className="flex items-center gap-2">
+              <span aria-hidden className="w-6 border-t-2 border-dashed border-foreground/70" />
+              {copy.stats.estimated}
+            </li>
+          </ul>
+        </section>
+      )}
+
+      {topPlaces.length > 0 && (
+        <section>
+          <h3 className="mb-1.5 font-medium">{copy.stats.topPlaces}</h3>
+          <ul className="flex flex-col">
+            {topPlaces.map((place) => (
+              <li key={place.placeKey}>
+                <button
+                  type="button"
+                  className="row-button flex items-baseline justify-between gap-3"
+                  onClick={() => {
+                    showPlace(place.at);
+                    selectPlace(place.placeKey);
+                    onPlaceSelected?.();
+                  }}
+                >
+                  <span className="truncate">{nameOf(place)}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                    {copy.place.visits(place.visits)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

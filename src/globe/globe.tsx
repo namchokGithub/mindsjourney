@@ -1,0 +1,95 @@
+import { Canvas } from '@react-three/fiber';
+import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
+import type { PerspectiveCamera } from 'three';
+import { toUnit } from '@/domain/geo';
+import type { LatLng } from '@/domain/types';
+import { selectPlace, useViewStore } from '@/view/store';
+import { CameraRig, project } from './camera-rig';
+import { FIELD_OF_VIEW, type Shot } from './camera-model';
+import { useCameraStore } from './camera-store';
+import { Detail } from './detail';
+import { Earth } from './earth';
+import { Markers } from './markers';
+import { type NamedPlace, Overlay } from './overlay';
+import { GLOBE_COLORS } from './palette';
+import { Routes } from './routes';
+import { ShotContext } from './use-shot-frame';
+
+const PICK_PIXELS = 18;
+
+type GlobeProps = {
+  namedPlaces: NamedPlace[];
+  selected: LatLng | null;
+  /** Shown next to the selected place. */
+  children?: ReactNode;
+  onError: () => void;
+};
+
+export default function Globe({ namedPlaces, selected, children, onError }: GlobeProps) {
+  const view = useViewStore((state) => state.view);
+  const shot = useRef<Shot>(useCameraStore.getState().goal);
+  const camera = useRef<PerspectiveCamera | null>(null);
+  const container = useRef<HTMLDivElement>(null);
+  const hasDetail = useRef(false);
+  const [initialShot] = useState(() => useCameraStore.getState().goal);
+
+  const labels = useRef<HTMLDivElement>(null);
+  const scaleBar = useRef<HTMLDivElement>(null);
+  const scaleText = useRef<HTMLSpanElement>(null);
+  const anchor = useRef<HTMLDivElement>(null);
+  const refs = useMemo(() => ({ labels, scaleBar, scaleText, anchor }), []);
+
+  const handleClick = useCallback((x: number, y: number) => {
+    const { view } = useViewStore.getState();
+    const box = container.current;
+    if (!view || !box || !camera.current) return;
+    let best: string | null = null;
+    let bestPixels = PICK_PIXELS;
+    for (const place of view.places) {
+      const unit = toUnit(place.at.lat, place.at.lng);
+      const at = project(camera.current, unit, box.clientWidth, box.clientHeight);
+      const pixels = at ? Math.hypot(at.x - x, at.y - y) : Infinity;
+      if (pixels < bestPixels) [best, bestPixels] = [place.placeKey, pixels];
+    }
+    selectPlace(best);
+  }, []);
+
+  return (
+    <div ref={container} className="absolute inset-0 overflow-hidden">
+      <ShotContext value={shot}>
+        <Canvas
+          frameloop="demand"
+          // Tone mapping would darken the land and shift the colors of the legend.
+          flat
+          dpr={[1, 2]}
+          camera={{ fov: FIELD_OF_VIEW, position: [0, 0, initialShot.spanKm] }}
+          gl={{ antialias: true, powerPreference: 'high-performance' }}
+          className="touch-none"
+          onCreated={(state) => {
+            camera.current = state.camera as PerspectiveCamera;
+            state.gl.setClearColor(GLOBE_COLORS.background);
+          }}
+        >
+          <CameraRig onClick={handleClick} />
+          <Earth hasDetail={() => hasDetail.current} onError={onError} />
+          <Detail onReady={() => (hasDetail.current = true)} />
+          {view && <Routes view={view} />}
+          {view && <Markers view={view} />}
+          <Overlay refs={refs} places={namedPlaces} selected={selected} />
+        </Canvas>
+      </ShotContext>
+      <div ref={labels} aria-hidden className="pointer-events-none absolute inset-0" />
+      <div ref={anchor} className="absolute top-0 left-0 z-10 size-0">
+        {children}
+      </div>
+      <div
+        aria-hidden
+        hidden={!view}
+        className="pointer-events-none absolute bottom-48 left-4 text-xs text-muted-foreground sm:bottom-36"
+      >
+        <span ref={scaleText} className="tabular-nums" />
+        <div ref={scaleBar} className="mt-1 h-1 border border-t-0 border-current opacity-70" />
+      </div>
+    </div>
+  );
+}

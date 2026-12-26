@@ -1,0 +1,39 @@
+import { expect, it } from 'vitest';
+import type { PlaceSummary } from '@/view/types';
+import { formatKm, formatMoment, formatTime, placeName } from './format';
+
+const place: PlaceSummary = {
+  placeKey: 'p',
+  at: { lat: 1.23456, lng: -2 },
+  kind: 'other',
+  countryCode: 'TH',
+  nearestCity: 'Bangkok',
+  visits: 1,
+  milliseconds: 0,
+  firstVisit: 0,
+};
+const countries = new Map([['TH', 'Thailand']]);
+const nameOf = (fields: Partial<PlaceSummary>, label?: string) =>
+  placeName({ ...place, ...fields }, new Map(label ? [['p', label]] : []), countries);
+
+it('names a place by label, then kind, then city, then country, then coordinates', () => {
+  expect(nameOf({ kind: 'home' }, 'Noodle shop')).toBe('Noodle shop');
+  expect(nameOf({ kind: 'home' })).toBe('Home');
+  expect(nameOf({})).toBe('Near Bangkok, Thailand');
+  expect(nameOf({ nearestCity: null })).toBe('Thailand');
+  expect(nameOf({ nearestCity: null, countryCode: null })).toBe('1.235, -2.000');
+});
+
+it('shows a moment in the offset of the record', () => {
+  const time = Date.parse('2024-04-03T23:30:00Z');
+  expect(formatMoment(time, 540)).toContain('4 Apr 2024');
+  expect(formatMoment(time, 540)).toContain('08:30');
+  expect(formatMoment(time, -60)).toContain('22:30');
+});
+
+it('formats distances and durations', () => {
+  expect(formatKm(1549)).toBe('1.5 km');
+  expect(formatKm(1_234_567)).toBe('1,235 km');
+  expect(formatTime(3 * 3_600_000 + 5 * 60_000)).toBe('3 hours 5 minutes');
+  expect(formatTime(0)).toBe('1 minute');
+});

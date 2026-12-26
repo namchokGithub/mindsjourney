@@ -1,0 +1,8 @@
+dist
+public
+docs
+pnpm-lock.yaml
+AGENTS.md
+CONTEXT.md
+README.md
+src/components/ui

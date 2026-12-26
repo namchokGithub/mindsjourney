@@ -1,0 +1,58 @@
+import { formatDuration, intervalToDuration } from 'date-fns';
+import { copy } from '@/copy';
+import { DAY_MS, MINUTE_MS } from '@/domain/time';
+import type { DayRange } from '@/domain/types';
+import type { PlaceSummary } from '@/view/types';
+
+const LOCALE = 'en-GB';
+// Times are shifted by the offset of the record and then read as UTC. The browser time zone plays no part.
+const dateFormat = new Intl.DateTimeFormat(LOCALE, { timeZone: 'UTC', dateStyle: 'medium' });
+const momentFormat = new Intl.DateTimeFormat(LOCALE, {
+  timeZone: 'UTC',
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+const wholeNumber = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 });
+const oneDecimal = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
+
+export const formatCount = (value: number) => wholeNumber.format(value);
+
+export function formatKm(meters: number): string {
+  const km = meters / 1000;
+  return `${(km < 10 ? oneDecimal : wholeNumber).format(km)} km`;
+}
+
+export function formatMoment(time: number, utcOffsetMinutes: number): string {
+  return momentFormat.format(time + utcOffsetMinutes * MINUTE_MS);
+}
+
+export function formatRange({ fromDay, toDay }: DayRange): string {
+  return dateFormat.formatRange(fromDay * DAY_MS, toDay * DAY_MS);
+}
+
+/** The two largest units, such as "3 days 4 hours". */
+export function formatTime(milliseconds: number): string {
+  const duration = intervalToDuration({ start: 0, end: Math.max(MINUTE_MS, milliseconds) });
+  const units = (['years', 'months', 'days', 'hours', 'minutes'] as const).filter(
+    (unit) => duration[unit],
+  );
+  return formatDuration(duration, { format: units.slice(0, 2) });
+}
+
+export function placeName(
+  place: PlaceSummary,
+  labels: ReadonlyMap<string, string>,
+  countryNames: ReadonlyMap<string, string>,
+): string {
+  const known = labels.get(place.placeKey) ?? copy.place.kinds[place.kind];
+  if (known) return known;
+  const country = place.countryCode && (countryNames.get(place.countryCode) ?? place.countryCode);
+  if (place.nearestCity) {
+    return [copy.place.near(place.nearestCity), country].filter(Boolean).join(', ');
+  }
+  return country || `${place.at.lat.toFixed(3)}, ${place.at.lng.toFixed(3)}`;
+}
