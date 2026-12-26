@@ -26,6 +26,10 @@ export function formatKm(meters: number): string {
   return `${(km < 10 ? oneDecimal : wholeNumber).format(km)} km`;
 }
 
+export function formatKm2(km2: number): string {
+  return `${(km2 < 10 ? oneDecimal : wholeNumber).format(km2)} km²`;
+}
+
 export function formatMoment(time: number, utcOffsetMinutes: number): string {
   return momentFormat.format(time + utcOffsetMinutes * MINUTE_MS);
 }

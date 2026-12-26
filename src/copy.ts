@@ -93,6 +93,7 @@ export const copy = {
       routes: { name: 'Routes', hint: 'Colored by transport' },
       frequency: { name: 'Route frequency', hint: 'Colored by number of trips' },
       heatmap: { name: 'Heatmap', hint: 'Where you spent the most time' },
+      exploration: { name: 'Exploration', hint: 'Fog covers where you have not been' },
     } satisfies Record<MapLayerName, { name: string; hint: string }>,
   },
   stats: {
@@ -109,6 +110,8 @@ export const copy = {
     recorded: 'Recorded points, joined by straight lines',
     estimated: 'Estimated, no points in the file',
     trips: 'Trips on the same road',
+    explored: 'explored',
+    exploredHint: 'Ground within 500 m of recorded routes and places. Flights do not count.',
     stay: 'Time spent in one area',
     hours: (hours: string) => `${hours} h`,
   },

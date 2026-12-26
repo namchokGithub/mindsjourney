@@ -11,6 +11,7 @@ import { Detail } from './detail';
 import { Earth } from './earth';
 import { useMapLayerStore } from './map-layers';
 import { useMapStyle } from './map-styles';
+import { Fog } from './fog';
 import { Heatmap } from './heatmap';
 import { Markers } from './markers';
 import { type NamedPlace, Overlay } from './overlay';
@@ -83,6 +84,7 @@ export default function Globe({ namedPlaces, selected, children, onError }: Glob
           <Earth hasDetail={() => hasDetail.current} onError={onError} />
           <Detail onReady={() => (hasDetail.current = true)} />
           {view && layer === 'heatmap' && <Heatmap view={view} />}
+          {view && layer === 'exploration' && <Fog view={view} />}
           {view && <Routes view={view} />}
           {view && <Markers view={view} />}
           <Overlay refs={refs} places={namedPlaces} selected={selected} />

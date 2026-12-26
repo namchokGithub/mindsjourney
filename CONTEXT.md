@@ -287,6 +287,7 @@ A button next to the zoom controls opens two choices. The style is the ground. T
 | Routes (default) | Transport mode |
 | Route frequency | Number of trips on the same road |
 | Heatmap | None. Faint gray routes under the time spent at places |
+| Exploration | Transport mode, only for the played part. Fog covers the ground that the user has not been to |
 
 - Route frequency shows the user's own trips, not live traffic. Live traffic needs an external service, which the privacy rules forbid.
 - The view worker counts trips in cells of about 500 m. A trip counts once per cell, in either direction. A segment gets the average of its cells.
@@ -294,6 +295,9 @@ A button next to the zoom controls opens two choices. The style is the ground. T
 
 - The heatmap adds up the hours of all visits at each place in the date range. Playback does not change it.
 - It blurs each place by a fixed number of screen pixels, so nearby places melt together when the user zooms out. Its color scale is logarithmic, from zero to the longest total time at one place. Merged places above that keep the hottest color.
+
+- Exploration clears the fog within 500 m of recorded ground routes, places, and both ends of every trip. Flights and estimated routes do not count. During playback the fog clears along the way.
+- The summary shows the explored area. The view worker counts cells of 250 m, so overlapping trips count once. Hiding a transport mode removes its routes from the area. On screen the cleared strip is at least 12 pixels wide, so it looks wider than 1 km when the user zooms out.
 
 ## Playback
 

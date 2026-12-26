@@ -14,6 +14,7 @@ import {
 } from 'three';
 import { GLOBE_RADIUS, toUnit } from '@/domain/geo';
 import type { JourneyView } from '@/view/types';
+import { renderOffscreen } from './offscreen';
 import { HEAT_COLORS } from './palette';
 import { useShotFrame } from './use-shot-frame';
 
@@ -145,13 +146,7 @@ export function Heatmap({ view }: { view: JourneyView }) {
     // The blur has no fine detail, so one pixel per CSS pixel is enough on every screen.
     target.setSize(Math.round(size.width), Math.round(size.height));
     places.material.uniforms.viewport.value = [size.width, size.height];
-    const clearColor = gl.getClearColor(new Color());
-    const clearAlpha = gl.getClearAlpha();
-    gl.setClearColor(0x000000, 0);
-    gl.setRenderTarget(target);
-    gl.render(scene, camera);
-    gl.setRenderTarget(null);
-    gl.setClearColor(clearColor, clearAlpha);
+    renderOffscreen(gl, scene, camera, target);
   });
 
   return <primitive object={heat.screen} />;

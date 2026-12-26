@@ -17,6 +17,15 @@ export type SegmentSet = {
   trips: Float32Array;
 };
 
+/** The ground that the user has been to, as lines in scene units. A point is a line of length zero. */
+export type Explored = {
+  /** x, y, z of both ends of each line. */
+  positions: Float32Array;
+  starts: Float64Array;
+  ends: Float64Array;
+  km2: number;
+};
+
 type ItemBase = {
   start: EpochMs;
   end: EpochMs;
@@ -68,6 +77,7 @@ export type JourneyView = {
   places: PlaceSummary[];
   /** The longest time spent at one place. */
   maxPlaceMilliseconds: number;
+  explored: Explored;
   statistics: Statistics;
   bounds: Cap | null;
 };

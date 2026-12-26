@@ -27,8 +27,8 @@ async function respond({ id, reload, range, hiddenModes }: ViewRequest) {
     );
   const response: ViewResponse = { id, extent, view };
   const transfer = view
-    ? [view.recorded, view.estimated].flatMap((set) =>
-        Object.values(set).map((array) => array.buffer),
+    ? [view.recorded, view.estimated, view.explored].flatMap((set) =>
+        Object.values(set).flatMap((value) => (ArrayBuffer.isView(value) ? [value.buffer] : [])),
       )
     : [];
   self.postMessage(response, { transfer });

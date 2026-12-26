@@ -177,7 +177,9 @@ export function Routes({ view }: { view: JourneyView }) {
       const isLit = count > 0 && layer !== 'heatmap';
       line.visible = isLit;
       glow.visible = hasGlow && isLit;
-      trace.visible = set.starts.length > 0 && (at !== null || !isLit);
+      // The trace would give away what is still under the fog.
+      const hasTrace = layer === 'heatmap' || (at !== null && layer !== 'exploration');
+      trace.visible = hasTrace && set.starts.length > 0;
       updateTip(tip, at, set, colors);
       line.material.dashScale = dashScale;
       tip.material.dashScale = dashScale;

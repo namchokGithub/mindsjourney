@@ -6,7 +6,7 @@ import { useMapLayerStore } from '@/globe/map-layers';
 import { HEAT_COLORS, MODE_COLORS, TRIP_COLORS } from '@/globe/palette';
 import { selectPlace, toggleMode } from '@/view/store';
 import type { JourneyView, PlaceSummary } from '@/view/types';
-import { formatCount, formatKm, formatTime } from './format';
+import { formatCount, formatKm, formatKm2, formatTime } from './format';
 import { MODE_ICONS } from './mode-icons';
 
 const TOP_PLACES = 5;
@@ -84,6 +84,17 @@ export function Summary({
           from="1"
           to={formatCount(Math.round(view.maxTrips))}
         />
+      )}
+      {layer === 'exploration' && (
+        <div className="text-xs text-muted-foreground">
+          <p>
+            <span className="text-base font-medium text-foreground tabular-nums">
+              {formatKm2(view.explored.km2)}
+            </span>{' '}
+            {copy.stats.explored}
+          </p>
+          <p className="mt-0.5 leading-relaxed">{copy.stats.exploredHint}</p>
+        </div>
       )}
       {layer === 'heatmap' && places.length > 0 && (
         <Ramp

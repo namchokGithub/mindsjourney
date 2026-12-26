@@ -4,6 +4,7 @@ import type { DayRange, Leg, Timeline, TransportMode, Visit } from '@/domain/typ
 import { computeStatistics } from '@/statistics/compute-statistics';
 import { type PointTrack, buildLegs } from '@/timeline/build-legs';
 import { buildSchedule } from '@/timeline/build-schedule';
+import { buildExplored } from './build-explored';
 import { buildSegments } from './build-segments';
 import type { JourneyItem, JourneyView, LegEnd, PlaceSummary } from './types';
 
@@ -125,6 +126,7 @@ export function buildView(
     items,
     places,
     maxPlaceMilliseconds: places.reduce((max, place) => Math.max(max, place.milliseconds), 0),
+    explored: buildExplored(recorded, items, places),
     statistics: computeStatistics(timeline, range),
     bounds: items.reduce<Cap | null>(
       (cap, item) => (cap ? mergeCaps(cap, item.cap) : item.cap),
