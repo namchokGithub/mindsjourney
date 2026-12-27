@@ -36,7 +36,7 @@ const moveTo = (element: HTMLElement, x: number, y: number) => {
   element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
 };
 
-/** Places HTML over the canvas: city names, named places, the scale bar and the place card. */
+/** Places HTML over the canvas: city names, named places, the scale bar and the ring of the selected place. */
 export function Overlay({
   refs,
   places,

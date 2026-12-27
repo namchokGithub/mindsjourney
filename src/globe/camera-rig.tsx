@@ -55,18 +55,18 @@ function placeCamera(camera: PerspectiveCamera, { center, spanKm }: Shot) {
 
 const WIDE_PIXELS = 1024;
 const SUMMARY_PIXELS = 304;
-const PLAYER_PIXELS = 100;
 
 /** Centers the globe in the part of the window that the panels leave free. */
 function centerInFreeSpace(
   camera: PerspectiveCamera,
   width: number,
   height: number,
+  coveredPixels: number,
   isEmpty: boolean,
 ) {
   const isWide = width >= WIDE_PIXELS;
   let x = isWide ? SUMMARY_PIXELS / 2 : 0;
-  let y = PLAYER_PIXELS / 2;
+  let y = coveredPixels / 2;
   if (isEmpty) [x, y] = isWide ? [-width * 0.22, 0] : [0, height * 0.24];
   camera.setViewOffset(width, height, x, y, width, height);
 }
@@ -132,6 +132,7 @@ export function CameraRig({ onClick }: { onClick: (x: number, y: number) => void
   const shot = useShot();
   const reduceMotion = useRef(matchMedia('(prefers-reduced-motion: reduce)'));
   const lastItem = useRef(-1);
+  const covered = useRef(useCameraStore.getState().coveredPixels);
   usePointerControls(onClick);
 
   useEffect(() => {
@@ -168,7 +169,13 @@ export function CameraRig({ onClick }: { onClick: (x: number, y: number) => void
       shot.current = approach(shot.current, goal, isCalm ? 1 : 1 - Math.exp(-step * 3.2));
       invalidate();
     }
-    centerInFreeSpace(camera, size.width, size.height, viewStatus !== 'ready');
+    const rest = useCameraStore.getState().coveredPixels - covered.current;
+    if (Math.abs(rest) < 0.5 || isCalm) covered.current += rest;
+    else {
+      covered.current += rest * (1 - Math.exp(-step * 8));
+      invalidate();
+    }
+    centerInFreeSpace(camera, size.width, size.height, covered.current, viewStatus !== 'ready');
     placeCamera(camera, shot.current);
   });
 

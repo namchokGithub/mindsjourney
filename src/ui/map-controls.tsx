@@ -114,7 +114,7 @@ export function MapControls({ view }: { view: JourneyView }) {
       {!isFollowing && (
         <Button size="sm" variant="secondary" onClick={() => setFollowing(true)}>
           <LocateFixed />
-          {copy.camera.follow}
+          <span className="max-sm:sr-only">{copy.camera.follow}</span>
         </Button>
       )}
     </div>

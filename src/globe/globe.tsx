@@ -1,5 +1,5 @@
 import { Canvas } from '@react-three/fiber';
-import { type CSSProperties, type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useMemo, useRef, useState } from 'react';
 import type { PerspectiveCamera } from 'three';
 import { toUnit } from '@/domain/geo';
 import type { LatLng } from '@/domain/types';
@@ -22,20 +22,21 @@ import { SharpGround } from './sharp-ground';
 import { ShotContext } from './use-shot-frame';
 
 const PICK_PIXELS = 18;
+/** Space between the controls at the bottom and the scale bar. */
+const SCALE_BAR_GAP = 28;
 
 type GlobeProps = {
   namedPlaces: NamedPlace[];
   selected: LatLng | null;
-  /** Shown next to the selected place. */
-  children?: ReactNode;
   onError: () => void;
 };
 
-export default function Globe({ namedPlaces, selected, children, onError }: GlobeProps) {
+export default function Globe({ namedPlaces, selected, onError }: GlobeProps) {
   const view = useViewStore((state) => state.view);
   const { label } = useMapStyle();
   const style = useMapStyleStore((state) => state.name);
   const layer = useMapLayerStore((state) => state.name);
+  const coveredPixels = useCameraStore((state) => state.coveredPixels);
   const shot = useRef<Shot>(useCameraStore.getState().goal);
   const camera = useRef<PerspectiveCamera | null>(null);
   const container = useRef<HTMLDivElement>(null);
@@ -96,13 +97,16 @@ export default function Globe({ namedPlaces, selected, children, onError }: Glob
         </Canvas>
       </ShotContext>
       <div ref={labels} aria-hidden className="pointer-events-none absolute inset-0" />
-      <div ref={anchor} className="absolute top-0 left-0 z-10 size-0">
-        {children}
+      <div ref={anchor} aria-hidden className="pointer-events-none absolute top-0 left-0 size-0">
+        {selected && (
+          <span className="absolute -top-3.5 -left-3.5 size-7 rounded-full border-2 border-foreground shadow-[0_0_0_2px_rgb(4_7_15/0.6),inset_0_0_0_2px_rgb(4_7_15/0.6)]" />
+        )}
       </div>
       <div
         aria-hidden
         hidden={!view}
-        className="pointer-events-none absolute bottom-48 left-4 text-xs text-(--map-label) sm:bottom-36"
+        className="pointer-events-none absolute left-4 text-xs text-(--map-label)"
+        style={{ bottom: coveredPixels + SCALE_BAR_GAP }}
       >
         <span ref={scaleText} className="tabular-nums" />
         <div ref={scaleBar} className="mt-1 h-1 border border-t-0 border-current opacity-70" />

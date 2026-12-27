@@ -7,6 +7,7 @@ import { useMapLayerStore } from '@/globe/map-layers';
 import { HEAT_COLORS, MODE_COLORS, TRIP_COLORS } from '@/globe/palette';
 import { selectPlace, toggleMode } from '@/view/store';
 import type { Flow, JourneyView, PlaceSummary } from '@/view/types';
+import { Figure } from './figure';
 import { formatCount, formatKm, formatKm2, formatTime } from './format';
 import { MODE_ICONS } from './mode-icons';
 
@@ -18,15 +19,6 @@ const capOfPlace = ({ at }: PlaceSummary) => ({ center: toUnit(at.lat, at.lng), 
 function showFlow({ from, to }: Flow) {
   setFollowing(false);
   showCap(mergeCaps(capOfPlace(from), capOfPlace(to)));
-}
-
-function Figure({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="flex items-baseline justify-between gap-2 border-t border-border py-1.5">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-medium tabular-nums">{formatCount(value)}</dd>
-    </div>
-  );
 }
 
 function Ramp(props: { title: string; colors: string[]; from: string; to: string }) {
@@ -51,13 +43,14 @@ export function Summary({
   hiddenModes,
   nameOf,
   countryNames,
-  onPlaceSelected,
+  onShowGlobe,
 }: {
   view: JourneyView;
   hiddenModes: TransportMode[];
   nameOf: (place: PlaceSummary) => string;
   countryNames: ReadonlyMap<string, string>;
-  onPlaceSelected?: () => void;
+  /** Called when the globe moves to something that the summary could cover. */
+  onShowGlobe?: () => void;
 }) {
   const { statistics, places } = view;
   const layer = useMapLayerStore((state) => state.name);
@@ -74,10 +67,13 @@ export function Summary({
       </p>
       <div>
         <dl className="grid grid-cols-2 gap-x-5">
-          <Figure label={copy.stats.days} value={statistics.daysWithData} />
-          <Figure label={copy.stats.visits} value={statistics.visits} />
-          <Figure label={copy.stats.places} value={statistics.places} />
-          <Figure label={copy.stats.countries} value={statistics.countryCodes.length} />
+          <Figure label={copy.stats.days} value={formatCount(statistics.daysWithData)} />
+          <Figure label={copy.stats.visits} value={formatCount(statistics.visits)} />
+          <Figure label={copy.stats.places} value={formatCount(statistics.places)} />
+          <Figure
+            label={copy.stats.countries}
+            value={formatCount(statistics.countryCodes.length)}
+          />
         </dl>
         {statistics.countryCodes.length > 0 && (
           <p className="text-xs leading-relaxed text-muted-foreground">
@@ -126,7 +122,7 @@ export function Summary({
                       className="row-button flex items-baseline justify-between gap-3"
                       onClick={() => {
                         showFlow(flow);
-                        onPlaceSelected?.();
+                        onShowGlobe?.();
                       }}
                     >
                       <span className="text-left">
@@ -218,7 +214,6 @@ export function Summary({
                   onClick={() => {
                     showPlace(place.at);
                     selectPlace(place.placeKey);
-                    onPlaceSelected?.();
                   }}
                 >
                   <span className="truncate">{nameOf(place)}</span>

@@ -12,14 +12,21 @@ import {
 } from './camera-model';
 
 /** The rig moves the camera toward `goal`. */
-export const useCameraStore = create<{ goal: Shot; isFollowing: boolean }>(() => ({
+export const useCameraStore = create<{
+  goal: Shot;
+  isFollowing: boolean;
+  /** Height at the bottom of the window that the panels cover. */
+  coveredPixels: number;
+}>(() => ({
   goal: { center: toUnit(15, 95), spanKm: WORLD_SPAN_KM },
   isFollowing: true,
+  coveredPixels: 0,
 }));
 
 const { getState, setState } = useCameraStore;
 
 export const setFollowing = (isFollowing: boolean) => setState({ isFollowing });
+export const setCovered = (coveredPixels: number) => setState({ coveredPixels });
 /** Used by the follow logic, so it does not stop the follow. */
 export const steerTo = (goal: Shot) => setState({ goal });
 export const showCap = (cap: Cap) => setState({ goal: shotOf(cap) });

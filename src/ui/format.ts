@@ -40,6 +40,10 @@ export function formatMoments(start: number, end: number, utcOffsetMinutes: numb
   return momentFormat.formatRange(start + offset, end + offset);
 }
 
+export function formatDay(time: number, utcOffsetMinutes: number): string {
+  return dateFormat.format(time + utcOffsetMinutes * MINUTE_MS);
+}
+
 export function formatRange({ fromDay, toDay }: DayRange): string {
   return dateFormat.formatRange(fromDay * DAY_MS, toDay * DAY_MS);
 }
