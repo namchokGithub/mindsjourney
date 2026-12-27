@@ -131,7 +131,7 @@ export function Comparison({
           </Button>
         ))}
       </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
+      <div className="grid grid-cols-2 gap-3">
         <DayInput
           label={copy.range.from}
           day={fromDay}

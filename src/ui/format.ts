@@ -71,6 +71,14 @@ export function formatDay(time: number, utcOffsetMinutes: number): string {
   return dateFormat.format(time + utcOffsetMinutes * MINUTE_MS);
 }
 
+export const formatDate = (day: number): string => dateFormat.format(day * DAY_MS);
+
+const monthFormat = utcFormat({ month: 'short' });
+const weekdayFormat = utcFormat({ weekday: 'short' });
+export const formatMonth = (day: number): string => periodFormats.month.format(day * DAY_MS);
+export const formatShortMonth = (day: number): string => monthFormat.format(day * DAY_MS);
+export const formatWeekday = (day: number): string => weekdayFormat.format(day * DAY_MS);
+
 export function formatRange({ fromDay, toDay }: DayRange): string {
   return dateFormat.formatRange(fromDay * DAY_MS, toDay * DAY_MS);
 }

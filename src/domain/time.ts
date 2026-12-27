@@ -21,6 +21,31 @@ export function isoToDay(iso: string): number | null {
   return dayToIso(day) === iso ? day : null;
 }
 
+/** The same date in another month. A date that the month lacks becomes its last day. */
+export function addMonths(day: number, months: number): number {
+  const date = new Date(day * DAY_MS);
+  const [year, month] = [date.getUTCFullYear(), date.getUTCMonth() + months];
+  const lastOfMonth = Date.UTC(year, month + 1, 0);
+  return Math.min(Date.UTC(year, month, date.getUTCDate()), lastOfMonth) / DAY_MS;
+}
+
+export const firstOfMonth = (day: number): number => day - new Date(day * DAY_MS).getUTCDate() + 1;
+
+/** Position in a week that starts on Monday. Day 0 was a Thursday. */
+export const weekdayOf = (day: number): number => (((day + 3) % 7) + 7) % 7;
+
+/** The weeks of the month around `day`. Null fills the places before and after the month. */
+export function weeksOfMonth(day: number): (number | null)[][] {
+  const first = firstOfMonth(day);
+  const next = addMonths(first, 1);
+  const weeks: (number | null)[][] = [];
+  for (let monday = first - weekdayOf(first); monday < next; monday += 7) {
+    const week = Array.from({ length: 7 }, (_, i) => monday + i);
+    weeks.push(week.map((each) => (each >= first && each < next ? each : null)));
+  }
+  return weeks;
+}
+
 export function inRange(range: DayRange, time: EpochMs, utcOffsetMinutes: number): boolean {
   const day = localDay(time, utcOffsetMinutes);
   return day >= range.fromDay && day <= range.toDay;

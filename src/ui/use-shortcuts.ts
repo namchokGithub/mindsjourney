@@ -5,8 +5,7 @@ import { seekTo } from './seek';
 
 const STEP_SHARE = 0.02;
 /** These elements use Space or the arrow keys themselves. */
-const INTERACTIVE =
-  'input, textarea, select, button, a, summary, [role="dialog"], [role="listbox"]';
+const INTERACTIVE = 'input, textarea, select, button, a, [role="dialog"], [role="listbox"]';
 
 /** Only here does a letter or Escape mean something else. */
 const TYPING =

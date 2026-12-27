@@ -14,6 +14,7 @@ import { DatasetMenu } from './dataset-menu';
 import { DetailsColumn, DetailsSheet } from './details-panel';
 import { ErrorBoundary } from './error-boundary';
 import { formatKm, formatRange, formatTime, placeName } from './format';
+import { Hint } from './hint';
 import { ImportStatus } from './import-status';
 import { FollowButton, MapControls } from './map-controls';
 import { ModeStrip } from './mode-strip';
@@ -277,15 +278,16 @@ export function App() {
             )}
             <div className="panel ml-auto flex min-w-0 p-1">
               {!isFocusMode && <RangePicker range={view.range} extent={extent} />}
-              <Button
-                size="icon-sm"
-                variant="ghost"
-                aria-label={isFocusMode ? copy.focus.leave : copy.focus.enter}
-                title={isFocusMode ? copy.focus.leave : copy.focus.enter}
-                onClick={() => setFocusMode(!isFocusMode)}
-              >
-                {isFocusMode ? <Minimize2 /> : <Maximize2 />}
-              </Button>
+              <Hint text={isFocusMode ? copy.focus.leave : copy.focus.enter}>
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={isFocusMode ? copy.focus.leave : copy.focus.enter}
+                  onClick={() => setFocusMode(!isFocusMode)}
+                >
+                  {isFocusMode ? <Minimize2 /> : <Maximize2 />}
+                </Button>
+              </Hint>
             </div>
           </header>
 

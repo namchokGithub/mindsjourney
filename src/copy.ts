@@ -58,6 +58,9 @@ export const copy = {
     label: 'Date range',
     from: 'From',
     to: 'To',
+    chooseMonth: 'Choose a month',
+    previous: { month: 'Previous month', year: 'Previous year' },
+    next: { month: 'Next month', year: 'Next year' },
     presets: [
       { days: 30, label: 'Last 30 days' },
       { days: 365, label: 'Last year' },

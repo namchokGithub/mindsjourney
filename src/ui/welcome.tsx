@@ -1,4 +1,5 @@
-import { FileUp, LockKeyhole } from 'lucide-react';
+import { ChevronDown, FileUp, LockKeyhole } from 'lucide-react';
+import { Collapsible } from 'radix-ui';
 import { Button } from '@/components/ui/button';
 import { copy } from '@/copy';
 
@@ -30,13 +31,19 @@ export function Welcome({
           <LockKeyhole aria-hidden className="size-4 shrink-0" />
           {copy.empty.privacy}
         </p>
-        <details className="text-sm text-muted-foreground">
-          <summary className="w-fit cursor-pointer rounded-sm text-foreground/80 outline-ring focus-visible:outline-2">
+        <Collapsible.Root className="text-sm text-muted-foreground">
+          <Collapsible.Trigger className="group flex w-fit cursor-pointer items-center gap-1.5 rounded-sm text-foreground/80 outline-ring hover:text-foreground focus-visible:outline-2 pointer-coarse:min-h-11">
             {copy.empty.howTo}
-          </summary>
-          <p className="mt-2">{copy.empty.android}</p>
-          <p className="mt-2">{copy.empty.ios}</p>
-        </details>
+            <ChevronDown
+              aria-hidden
+              className="size-4 transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none"
+            />
+          </Collapsible.Trigger>
+          <Collapsible.Content>
+            <p className="mt-2">{copy.empty.android}</p>
+            <p className="mt-2">{copy.empty.ios}</p>
+          </Collapsible.Content>
+        </Collapsible.Root>
       </div>
     </main>
   );

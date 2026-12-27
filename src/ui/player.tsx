@@ -17,6 +17,7 @@ import { itemAt, toTimelineTime } from '@/timeline/build-schedule';
 import { pickItem } from '@/view/pick-item';
 import type { JourneyView, NameablePlace } from '@/view/types';
 import { formatMoment } from './format';
+import { Hint } from './hint';
 import { PeriodChart } from './period-chart';
 import { PreviewCard } from './preview-card';
 import { seekTo } from './seek';
@@ -222,17 +223,18 @@ export function Player({ view, nameOf }: PlayerProps) {
         <RotateCcw />
       </Button>
       <Scrubber view={view} nameOf={nameOf} />
-      <Button
-        size="icon-lg"
-        variant="ghost"
-        className="ml-auto"
-        aria-expanded={isChartOpen}
-        aria-label={copy.periods.open}
-        title={copy.periods.open}
-        onClick={() => setIsChartOpen(!isChartOpen)}
-      >
-        <CalendarSearch />
-      </Button>
+      <Hint text={copy.periods.open}>
+        <Button
+          size="icon-lg"
+          variant="ghost"
+          className="ml-auto"
+          aria-expanded={isChartOpen}
+          aria-label={copy.periods.open}
+          onClick={() => setIsChartOpen(!isChartOpen)}
+        >
+          <CalendarSearch />
+        </Button>
+      </Hint>
       <Select
         value={String(speed)}
         onValueChange={(value) => sendPlayback({ type: 'speed', speed: Number(value) as Speed })}
