@@ -31,10 +31,42 @@ export const copy = {
     choose: 'Choose Timeline file',
     drop: 'or drop it anywhere on this page',
     sample: 'Try sample data',
-    howTo: 'How to export your Timeline',
-    android:
-      'Android: open Settings, then Location, Location services, Timeline, and Export Timeline data.',
-    ios: 'iPhone: open Google Maps, tap your picture, then Settings, Location & Privacy, and Export Timeline data.',
+  },
+  exportGuide: {
+    title: 'How to export your Timeline',
+    body: 'Do this on the phone that records your Timeline. It does not work on a computer.',
+    phone: 'Your phone',
+    close: 'Close',
+    android: {
+      name: 'Android',
+      steps: [
+        {
+          text: 'Open the Settings app of the phone, not Google Maps. Then go to:',
+          path: ['Location', 'Location services', 'Timeline'],
+        },
+        { text: 'Tap:', path: ['Export Timeline data', 'Continue'] },
+        { text: 'Choose a folder and tap Save. Wait for the message “Export complete”.' },
+        { text: 'Choose the file here, or move it to your computer first. It ends in .json.' },
+      ],
+      off: 'Google Maps records it only if you turned it on. To check, open Google Maps, tap your picture, then Your Timeline. Android Go phones do not have Timeline.',
+    },
+    ios: {
+      name: 'iPhone',
+      steps: [
+        { text: 'Open Google Maps and tap your picture. Then go to:', path: ['Your Timeline'] },
+        {
+          text: 'Then tap:',
+          path: ['Settings', 'Location & Privacy', 'Export Timeline data'],
+        },
+        { text: 'Tap Save to Files, choose a folder, and tap Save.' },
+        {
+          text: 'Choose the file here, or move it to your computer first. Its name is location-history.json.',
+        },
+      ],
+      off: 'Google Maps records it only if you turned it on. To check, open Google Maps, tap your picture, then Your Timeline.',
+    },
+    offTitle: 'No Timeline, or an empty one?',
+    help: 'Google’s guide',
   },
   dropHere: 'Drop your Timeline file to import it',
   loading: 'Loading your journey',

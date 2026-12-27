@@ -30,7 +30,7 @@ The workflow sets `SITE_URL` to the address of the site. Chat apps need it to sh
 
 1. Export Timeline from your phone.
    - On Android, open **Settings**, then **Location**, **Location services**, **Timeline**, and **Export Timeline data**.
-   - On iPhone, open Google Maps, tap your picture, then **Settings**, **Location & Privacy**, and **Export Timeline data**.
+   - On iPhone, open Google Maps, tap your picture, then **Your Timeline**, **Settings**, **Location & Privacy**, and **Export Timeline data**.
 2. Drop the JSON file on the page.
 
 Old Google Takeout files are not supported. To look around first, choose **Try sample data**. The sample is synthetic.
