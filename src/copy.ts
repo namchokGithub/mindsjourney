@@ -175,6 +175,8 @@ export const copy = {
     countries: 'Countries',
     transport: 'Transport',
     showMode: (mode: string) => `Show ${mode} routes`,
+    filter: (hidden: number) =>
+      hidden === 0 ? 'Filter by transport' : `Filter by transport, ${hidden} hidden`,
     topPlaces: 'Most visited',
     recorded: 'Recorded points, joined by straight lines',
     estimated: 'Estimated, no points in the file',

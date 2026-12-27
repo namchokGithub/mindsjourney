@@ -132,6 +132,29 @@
   }
 }
 
+/* A list that can scroll further fades at its end. A list that fits has no timeline and no fade. */
+@property --more {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@supports (animation-timeline: scroll()) {
+  .fade-more {
+    mask-image: linear-gradient(to top, transparent, black var(--more));
+    animation: fade-more linear;
+    animation-timeline: scroll(self);
+  }
+}
+@keyframes fade-more {
+  0%,
+  80% {
+    --more: 3rem;
+  }
+  100% {
+    --more: 0px;
+  }
+}
+
 /* Only the opacity, because the globe moves the labels with a transform. */
 @keyframes label-show {
   from {

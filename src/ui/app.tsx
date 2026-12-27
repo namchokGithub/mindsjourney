@@ -326,19 +326,6 @@ export function App() {
             </div>
           </header>
 
-          {!isWide &&
-            !isFocusMode &&
-            !isSheetExpanded &&
-            !(isMapSheetOpen && isMapSheetExpanded) &&
-            view.statistics.modes.length > 0 && (
-              <div className="pointer-events-none absolute inset-x-3 top-17 z-10 sm:inset-x-4 *:pointer-events-auto pointer-coarse:top-19">
-                <ModeStrip
-                  modes={view.statistics.modes.map(({ mode }) => mode)}
-                  hiddenModes={hiddenModes}
-                />
-              </div>
-            )}
-
           {isWide && !isFocusMode && (
             <DetailsColumn
               ref={details}
@@ -354,7 +341,7 @@ export function App() {
             ref={measureBottom}
             className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex max-h-[calc(100dvh-15rem)] flex-col justify-end gap-2 pb-[env(safe-area-inset-bottom)] *:pointer-events-auto sm:inset-x-4 sm:bottom-4"
           >
-            <div className="pointer-events-none! flex shrink-0 items-center justify-between *:pointer-events-auto">
+            <div className="pointer-events-none! relative flex shrink-0 items-center justify-between *:pointer-events-auto">
               {isFocusMode ? (
                 <FollowButton />
               ) : (
@@ -366,6 +353,16 @@ export function App() {
                   onPanelOpenChange={setMapPanelOpen}
                 />
               )}
+              {!isWide &&
+                !isFocusMode &&
+                !isSheetExpanded &&
+                !(isMapSheetOpen && isMapSheetExpanded) &&
+                view.statistics.modes.length > 0 && (
+                  <ModeStrip
+                    modes={view.statistics.modes.map(({ mode }) => mode)}
+                    hiddenModes={hiddenModes}
+                  />
+                )}
               {!isWide && !isFocusMode && (
                 <Button
                   size="sm"

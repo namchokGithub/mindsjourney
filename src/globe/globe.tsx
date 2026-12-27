@@ -164,7 +164,7 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
       </div>
       <div
         hidden={!view}
-        className="pointer-events-none absolute left-4 text-xs text-(--map-label)"
+        className="pointer-events-none absolute right-20 left-4 text-xs text-(--map-label)"
         style={{ bottom: coveredBottom + SCALE_BAR_GAP }}
       >
         <div className="flex items-end gap-4">
@@ -178,7 +178,7 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
               href="https://www.openstreetmap.org/copyright"
               target="_blank"
               rel="noreferrer"
-              className="pointer-events-auto rounded-sm bg-background/70 px-1 py-0.5 leading-none underline-offset-2 outline-ring hover:underline focus-visible:outline-2"
+              className="pointer-events-auto rounded-sm bg-background/70 px-1 py-0.5 leading-tight underline-offset-2 outline-ring hover:underline focus-visible:outline-2"
             >
               {copy.map.credit}
             </a>
