@@ -4,6 +4,7 @@ import { useFogRoutesStore } from './fog-routes';
 import { useMapLayerStore } from './map-layers';
 import { usePoiStore } from './poi-store';
 import { useStreetsStore } from './street-store';
+import { useVehicleStyleStore } from './vehicle-styles';
 
 const FADE_MS = 400;
 /** The old picture stays for a moment, so that the new one is drawn before the old one goes. */
@@ -55,6 +56,7 @@ export function Crossfade({ canvas }: { canvas: RefObject<HTMLCanvasElement | nu
       useStreetsStore.subscribe(crossfadeMap),
       usePoiStore.subscribe(crossfadeMap),
       useFogRoutesStore.subscribe(crossfadeMap),
+      useVehicleStyleStore.subscribe(crossfadeMap),
     ];
     return () => {
       keepPicture = null;

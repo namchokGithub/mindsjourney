@@ -33,6 +33,7 @@ import { Routes } from './routes';
 import { SharpGround } from './sharp-ground';
 import { useStreetsStore } from './street-store';
 import { Streets } from './streets';
+import { Vehicle, VehicleBadge } from './vehicle';
 import { ShotContext } from './use-shot-frame';
 
 const PICK_PIXELS = 18;
@@ -73,6 +74,7 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
   const scaleBar = useRef<HTMLDivElement>(null);
   const scaleText = useRef<HTMLSpanElement>(null);
   const anchor = useRef<HTMLDivElement>(null);
+  const badge = useRef<HTMLDivElement>(null);
   const refs = useMemo(() => ({ labels, scaleBar, scaleText, anchor }), []);
 
   const handleClick = useCallback(
@@ -144,6 +146,7 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
             <TripHighlight view={view} trip={selection.trip} />
           )}
           {view && <Markers view={view} />}
+          {view && <Vehicle view={view} badge={badge} />}
           <ClusterCounts container={labels} />
           <Overlay refs={refs} places={namedPlaces} selected={selected} />
         </Canvas>
@@ -157,6 +160,7 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
       />
       {hasPoi && <PoiSymbols />}
       <div ref={labels} aria-hidden className="pointer-events-none absolute inset-0" />
+      {view && <VehicleBadge ref={badge} view={view} />}
       <div ref={anchor} aria-hidden className="pointer-events-none absolute top-0 left-0 size-0">
         {selected && (
           <span className="absolute -top-3.5 -left-3.5 size-7 rounded-full border-2 border-foreground shadow-[0_0_0_2px_rgb(4_7_15/0.6),inset_0_0_0_2px_rgb(4_7_15/0.6)]" />

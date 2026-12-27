@@ -3,7 +3,7 @@ import { MODE_COLORS } from '@/globe/palette';
 import { toTimelineTime } from '@/timeline/build-schedule';
 import type { JourneyView, NameablePlace } from '@/view/types';
 import { formatKm, formatMoment, formatMoments, formatTime } from './format';
-import { MODE_ICONS } from './mode-icons';
+import { MODE_ICONS } from '@/globe/mode-icons';
 import { useEndNames } from './use-end-names';
 
 /** Says when and where the pointed part of the journey took place. */

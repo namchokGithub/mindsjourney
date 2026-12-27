@@ -9,7 +9,7 @@ import { type Trip, pairOf, sameTrips } from '@/view/trips';
 import type { JourneyView, NameablePlace } from '@/view/types';
 import { Figure } from './figure';
 import { formatCount, formatKm, formatMoment, formatTime } from './format';
-import { MODE_ICONS } from './mode-icons';
+import { MODE_ICONS } from '@/globe/mode-icons';
 import { PagedList } from './paged-list';
 import { seekTo } from './seek';
 import { showTrip } from './show-trip';

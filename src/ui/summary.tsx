@@ -11,7 +11,7 @@ import { sameTrips } from '@/view/trips';
 import type { JourneyView, PlaceSummary } from '@/view/types';
 import { Figure } from './figure';
 import { formatCount, formatDay, formatKm, formatKm2, formatTime } from './format';
-import { MODE_ICONS } from './mode-icons';
+import { MODE_ICONS } from '@/globe/mode-icons';
 import { showTrip } from './show-trip';
 
 const TOP_PLACES = 5;

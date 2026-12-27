@@ -11,7 +11,7 @@ import { compareRange, requestTotals, useViewStore } from '@/view/store';
 import type { JourneyView } from '@/view/types';
 import { DayInput } from './day-input';
 import { formatChange, formatCount, formatKm, formatPercentChange, formatRange } from './format';
-import { MODE_ICONS } from './mode-icons';
+import { MODE_ICONS } from '@/globe/mode-icons';
 
 const PRESETS = ['previous', 'last-year'] as const;
 const SERIES = ['bg-foreground', 'bg-ring/60'];

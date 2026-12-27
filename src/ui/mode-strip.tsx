@@ -7,7 +7,7 @@ import { createSavedChoice } from '@/globe/saved-choice';
 import { cn } from '@/lib/utils';
 import { toggleMode } from '@/view/store';
 import { Hint } from './hint';
-import { MODE_ICONS } from './mode-icons';
+import { MODE_ICONS } from '@/globe/mode-icons';
 
 const { useChoice, choose } = createSavedChoice('mindsjourney.mode-strip', ['open', 'closed']);
 

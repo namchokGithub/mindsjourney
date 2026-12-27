@@ -18,12 +18,14 @@ import { refreshSavedPacks } from '@/globe/pack-store';
 import { setPoi, usePoiStore } from '@/globe/poi-store';
 import { createSavedChoice } from '@/globe/saved-choice';
 import { type StreetChoice, setStreets, useStreetsStore } from '@/globe/street-store';
+import { VEHICLE_STYLE_NAMES, setVehicleStyle, useVehicleStyleStore } from '@/globe/vehicle-styles';
 import { cn } from '@/lib/utils';
 import { LayerPicture } from './layer-picture';
 import { PackBadge, PackDownloads } from './pack-status';
 import { Picker, SEGMENT, SEGMENTS } from './picker';
 import { Switch } from './switch';
 import { useIsOnline } from './use-is-online';
+import { VehiclePicture } from './vehicle-picture';
 
 const STYLE_PACKS: Partial<Record<MapStyleName, PackGroup>> = {
   geo: 'geo',
@@ -39,6 +41,7 @@ const SECTIONS = {
   style: sectionChoice('style'),
   ground: sectionChoice('ground'),
   layer: sectionChoice('layer'),
+  vehicle: sectionChoice('vehicle'),
 };
 
 /** A group that folds away. Folded, it still shows its choice and its downloads. */
@@ -204,6 +207,7 @@ export function MapPanel() {
   const layer = useMapLayerStore((state) => state.name);
   const streets = useStreetsStore((state) => state.name);
   const hasPoi = usePoiStore((state) => state.name) === 'on';
+  const vehicle = useVehicleStyleStore((state) => state.name);
   const isOnline = useIsOnline();
   useEffect(() => void refreshSavedPacks(), []);
 
@@ -251,6 +255,28 @@ export function MapPanel() {
         </Picker>
         <p className="text-xs text-muted-foreground">{copy.map.layers[layer].hint}</p>
         {layer === 'exploration' && <FogRoutesPicker />}
+      </Section>
+      <Section name="vehicle" value={copy.map.vehicles[vehicle].name}>
+        <Picker
+          title={copy.map.sections.vehicle}
+          names={VEHICLE_STYLE_NAMES}
+          current={vehicle}
+          onChoose={setVehicleStyle}
+          className="-mx-1 grid grid-cols-3"
+          itemClassName={TILE}
+        >
+          {(name) => (
+            <>
+              <span className={TILE_PICTURE}>
+                <VehiclePicture style={name} />
+              </span>
+              {copy.map.vehicles[name].name}
+            </>
+          )}
+        </Picker>
+        <p className="text-xs text-muted-foreground">
+          {copy.map.vehicles[vehicle].hint}. {copy.map.vehicleWhen}
+        </p>
       </Section>
     </div>
   );

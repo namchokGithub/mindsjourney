@@ -21,6 +21,7 @@ import { diameterOf, drawn, reachFor, stepOf } from './cluster-store';
 import { isOverview, useMapLayerStore } from './map-layers';
 import { CLUSTER_COLOR, PLACE_COLORS } from './palette';
 import { useShotFrame } from './use-shot-frame';
+import { useVehicleStyleStore } from './vehicle-styles';
 
 const VERTEX = `
 attribute float size;
@@ -95,6 +96,7 @@ export function Markers({ view }: { view: JourneyView }) {
   const pixelRatio = useThree((state) => state.viewport.dpr);
 
   const windowPixels = useThree((state) => Math.min(state.size.width, state.size.height));
+  const hasHead = useVehicleStyleStore((state) => state.name === 'dot');
   const hasSmallDots = useMapLayerStore((state) => isOverview(state.name));
 
   const places = useMemo(() => {
@@ -202,9 +204,11 @@ export function Markers({ view }: { view: JourneyView }) {
     clusters.material.uniforms.pixelRatio.value = pixelRatio;
     places.material.uniforms.pixelRatio.value = pixelRatio * (hasSmallDots ? SMALL_DOT_SCALE : 1);
     head.material.uniforms.pixelRatio.value = pixelRatio;
-    head.visible = at !== null;
+    head.visible = hasHead && at !== null;
     const preview = usePreviewStore.getState().seconds;
-    const pointed = preview === null ? null : locate(view, preview);
+    // During a drag both are at the same point, and the ring would cover the vehicle.
+    const isOnVehicle = !hasHead && at !== null && preview === seconds;
+    const pointed = preview === null || isOnVehicle ? null : locate(view, preview);
     ring.visible = pointed !== null && isInFront(pointed.position, camera.position);
     ring.material.uniforms.pixelRatio.value = pixelRatio;
     if (pointed) {

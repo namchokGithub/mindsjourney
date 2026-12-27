@@ -6,6 +6,7 @@ import type { PackGroup } from '@/globe/map-packs';
 import type { ToolName } from '@/ui/share-tools';
 import type { PackState } from '@/globe/pack-store';
 import type { StreetChoice } from '@/globe/street-store';
+import type { VehicleStyleName } from '@/globe/vehicle-styles';
 import type { MapStyleName } from '@/globe/map-styles';
 import type { ImportFailure } from '@/import/messages';
 import type { RegionKind } from '@/places/region-lookup';
@@ -150,7 +151,14 @@ export const copy = {
       style: 'Map style',
       ground: 'Roads and places in Thailand',
       layer: 'Visualization',
+      vehicle: 'Vehicle',
     },
+    vehicles: {
+      dot: { name: 'Minimal Dot', hint: 'A glowing dot at the end of the route' },
+      icon: { name: '2D Icon', hint: 'The transport icon, with a tip that shows the direction' },
+      model: { name: '3D Model', hint: 'A low-poly model that turns with the route' },
+    } satisfies Record<VehicleStyleName, { name: string; hint: string }>,
+    vehicleWhen: 'Shows during playback.',
     styles: {
       dark: { name: 'Dark', hint: 'Muted land and roads' },
       geo: { name: 'Geo', hint: 'Mountains and lakes' },
