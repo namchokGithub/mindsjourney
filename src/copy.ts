@@ -155,6 +155,17 @@ export const copy = {
     countHint: 'In this date range, in both directions.',
     row: (to: string, distance: string, time: string) => `To ${to}, ${distance}, ${time}`,
   },
+  compare: {
+    open: 'Compare with another period',
+    title: 'Compare',
+    presets: { previous: 'Period before', 'last-year': 'Year before' },
+    empty: 'No records in the other period.',
+    perDay: 'Distance per day with data',
+    distance: 'Distance',
+    same: 'same',
+    only: 'only now',
+    changeHint: 'Changes are from the other period to the selected one.',
+  },
   place: {
     rename: 'Name',
     addName: 'Add a name',

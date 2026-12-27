@@ -1,6 +1,14 @@
 import { expect, it } from 'vitest';
 import type { PlaceSummary } from '@/view/types';
-import { formatKm, formatMoment, formatMoments, formatTime, placeName } from './format';
+import {
+  formatChange,
+  formatKm,
+  formatMoment,
+  formatMoments,
+  formatPercentChange,
+  formatTime,
+  placeName,
+} from './format';
 
 const place: PlaceSummary = {
   placeKey: 'p',
@@ -42,4 +50,13 @@ it('shows the date of a visit once unless it ends on another day', () => {
   const start = Date.parse('2024-04-03T10:00:00Z');
   expect(formatMoments(start, start + 3_600_000, 0).match(/2024/g)).toHaveLength(1);
   expect(formatMoments(start, start + 20 * 3_600_000, 0)).toMatch(/3 Apr.*4 Apr/);
+});
+
+it('describes a change, also when there is nothing to compare with', () => {
+  expect(formatPercentChange(150, 100)).toBe('+50%');
+  expect(formatPercentChange(0, 100)).toBe('-100%');
+  expect(formatPercentChange(1001, 1000)).toBe('same');
+  expect(formatPercentChange(5, 0)).toBeNull();
+  expect(formatChange(3, 5)).toBe('-2');
+  expect(formatChange(5, 5)).toBe('same');
 });

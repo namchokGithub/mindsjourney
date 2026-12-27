@@ -2,7 +2,15 @@ import { create } from 'zustand';
 import type { DayRange, TransportMode } from '@/domain/types';
 import { sendPlayback } from '@/playback/store';
 import { durationOf } from '@/timeline/build-schedule';
-import type { JourneyView, ViewRequest, ViewResponse } from './types';
+import type { Statistics } from '@/statistics/compute-statistics';
+import type { CompareWith } from './compare-ranges';
+import type {
+  JourneyView,
+  TotalsRequest,
+  TotalsResponse,
+  ViewRequest,
+  ViewResponse,
+} from './types';
 
 /** First and last leg of a trip, as indexes into the items of the view. */
 export type TripRange = { first: number; last: number };
@@ -11,7 +19,8 @@ export type TripRange = { first: number; last: number };
 export type Selection =
   | { kind: 'place'; placeKey: string }
   | { kind: 'places'; placeKeys: string[] }
-  | { kind: 'trip'; trip: TripRange };
+  | { kind: 'trip'; trip: TripRange }
+  | { kind: 'compare'; compareWith: CompareWith };
 
 type ViewState = {
   /** `empty` means that the database has no records. */
@@ -20,6 +29,8 @@ type ViewState = {
   extent: DayRange | null;
   hiddenModes: TransportMode[];
   selection: Selection | null;
+  /** The totals that arrived last for the comparison. */
+  compared: { range: DayRange; totals: Statistics } | null;
 };
 
 export const useViewStore = create<ViewState>(() => ({
@@ -28,26 +39,49 @@ export const useViewStore = create<ViewState>(() => ({
   extent: null,
   hiddenModes: [],
   selection: null,
+  compared: null,
 }));
 
 let worker: Worker | null = null;
 let latestId = 0;
+let latestTotalsId = 0;
 
-function handleResponse({ data }: MessageEvent<ViewResponse>) {
-  if (data.id !== latestId) return;
-  const { view, extent } = data;
-  useViewStore.setState({ status: view ? 'ready' : 'empty', view, extent, selection: null });
+function handleView({ id, view, extent }: ViewResponse) {
+  if (id !== latestId) return;
+  const { selection } = useViewStore.getState();
+  useViewStore.setState({
+    status: view ? 'ready' : 'empty',
+    view,
+    extent,
+    // Places and trips belong to the old view. A comparison goes on with the new date range.
+    selection: view && selection?.kind === 'compare' ? selection : null,
+  });
   sendPlayback({ type: 'load', duration: view ? durationOf(view.schedule) : 0 });
 }
 
-function request(message: Omit<ViewRequest, 'id' | 'hiddenModes'>) {
+function handleResponse({ data }: MessageEvent<ViewResponse | TotalsResponse>) {
+  if (data.kind === 'view') handleView(data);
+  else if (data.id === latestTotalsId)
+    useViewStore.setState({ compared: { range: data.range, totals: data.totals } });
+}
+
+function post(message: ViewRequest | TotalsRequest) {
   if (!worker) {
     worker = new Worker(new URL('./view.worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = handleResponse;
     worker.onerror = () => useViewStore.setState({ status: 'failed' });
   }
+  worker.postMessage(message);
+}
+
+function request(message: Pick<ViewRequest, 'reload' | 'range'>) {
   const { hiddenModes } = useViewStore.getState();
-  worker.postMessage({ ...message, id: ++latestId, hiddenModes } satisfies ViewRequest);
+  post({ kind: 'view', ...message, id: ++latestId, hiddenModes });
+}
+
+/** The answer arrives in `compared`. */
+export function requestTotals(range: DayRange) {
+  post({ kind: 'totals', id: ++latestTotalsId, range });
 }
 
 /** Call after the database changed. Selects the last 30 days of data. */
@@ -78,5 +112,8 @@ export const selectPlaces = (placeKeys: string[]) =>
 
 export const selectTrip = ({ first, last }: TripRange) =>
   useViewStore.setState({ selection: { kind: 'trip', trip: { first, last } } });
+
+export const compareRange = (compareWith: CompareWith) =>
+  useViewStore.setState({ selection: { kind: 'compare', compareWith } });
 
 export const clearSelection = () => useViewStore.setState({ selection: null });

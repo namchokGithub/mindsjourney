@@ -1,49 +1,11 @@
 import { CalendarDays } from 'lucide-react';
-import { useId } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { copy } from '@/copy';
-import { dayToIso, isoToDay } from '@/domain/time';
 import type { DayRange } from '@/domain/types';
 import { setRange } from '@/view/store';
+import { DayInput } from './day-input';
 import { formatRange } from './format';
-
-function DayInput({
-  label,
-  day,
-  min,
-  max,
-  onChange,
-}: {
-  label: string;
-  day: number;
-  min: number;
-  max: number;
-  onChange: (day: number) => void;
-}) {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-xs text-muted-foreground">
-        {label}
-      </label>
-      <Input
-        key={day}
-        id={id}
-        type="date"
-        defaultValue={dayToIso(day)}
-        min={dayToIso(min)}
-        max={dayToIso(max)}
-        onChange={(event) => {
-          const next = isoToDay(event.target.value);
-          // A year that is still being typed is outside the range.
-          if (next !== null && next >= min && next <= max) onChange(next);
-        }}
-      />
-    </div>
-  );
-}
 
 export function RangePicker({ range, extent }: { range: DayRange; extent: DayRange }) {
   const presets = copy.range.presets.map(({ days, label }) => ({

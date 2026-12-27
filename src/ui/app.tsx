@@ -9,6 +9,7 @@ import { database } from '@/storage/database';
 import { type Selection, clearSelection, reloadView, useViewStore } from '@/view/store';
 import { tripAt } from '@/view/trips';
 import type { JourneyView, NameablePlace } from '@/view/types';
+import { Comparison } from './comparison';
 import { DatasetMenu } from './dataset-menu';
 import { DetailsColumn, DetailsSheet } from './details-panel';
 import { ErrorBoundary } from './error-boundary';
@@ -40,6 +41,8 @@ function keyOf(selection: Selection | null): string {
       return `place ${selection.placeKey}`;
     case 'places':
       return `places ${selection.placeKeys.join(' ')}`;
+    case 'compare':
+      return 'compare';
     case 'trip':
       return `trip ${selection.trip.first}`;
     default:
@@ -182,6 +185,12 @@ export function App() {
         body: <PlaceList key={detailsKey} places={group} nameOf={nameOf} />,
       };
     }
+    if (selection?.kind === 'compare' && extent)
+      return {
+        title: copy.compare.title,
+        subtitle: formatRange(view.range),
+        body: <Comparison view={view} extent={extent} compareWith={selection.compareWith} />,
+      };
     if (trip)
       return {
         title: endNames ? copy.player.route(endNames.from, endNames.to) : copy.trip.title,
@@ -205,8 +214,8 @@ export function App() {
     };
   };
   const isSheetOpen = !isWide && !isFocusMode && (selection !== null || isSummaryOpen);
-  // The heading of a list says too little on its own.
-  const opensExpanded = selection?.kind === 'places';
+  // The heading of a list or a comparison says too little on its own.
+  const opensExpanded = selection?.kind === 'places' || selection?.kind === 'compare';
   const isSheetExpanded = isSheetOpen && (toggledKey === detailsKey) !== opensExpanded;
   const { body, ...heading } = view ? describe(view) : { title: '', subtitle: '', body: null };
 

@@ -30,6 +30,10 @@ const tickFormats: Record<PeriodLevel, Intl.DateTimeFormat> = {
   day: utcFormat({ day: 'numeric' }),
 };
 const wholeNumber = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 });
+const signed = new Intl.NumberFormat(LOCALE, {
+  maximumFractionDigits: 0,
+  signDisplay: 'exceptZero',
+});
 const oneDecimal = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
 
 export const formatCount = (value: number) => wholeNumber.format(value);
@@ -38,6 +42,16 @@ export function formatKm(meters: number): string {
   const km = meters / 1000;
   return `${(km < 10 ? oneDecimal : wholeNumber).format(km)} km`;
 }
+
+/** Such as "+12%". Null when there is nothing to compare with. */
+export function formatPercentChange(now: number, before: number): string | null {
+  if (before === 0) return null;
+  const percent = Math.round((now / before - 1) * 100);
+  return percent === 0 ? copy.compare.same : `${signed.format(percent)}%`;
+}
+
+export const formatChange = (now: number, before: number): string =>
+  now === before ? copy.compare.same : signed.format(now - before);
 
 export function formatKm2(km2: number): string {
   return `${(km2 < 10 ? oneDecimal : wholeNumber).format(km2)} km²`;

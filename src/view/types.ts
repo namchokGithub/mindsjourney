@@ -90,6 +90,7 @@ export type JourneyView = {
 };
 
 export type ViewRequest = {
+  kind: 'view';
   id: number;
   /** Read the database again. Set after an import or a delete. */
   reload: boolean;
@@ -99,8 +100,14 @@ export type ViewRequest = {
 };
 
 export type ViewResponse = {
+  kind: 'view';
   id: number;
   /** First and last local day with data, or null when the database is empty. */
   extent: DayRange | null;
   view: JourneyView | null;
 };
+
+/** Asks for the totals of another date range, without a new view. */
+export type TotalsRequest = { kind: 'totals'; id: number; range: DayRange };
+
+export type TotalsResponse = { kind: 'totals'; id: number; range: DayRange; totals: Statistics };

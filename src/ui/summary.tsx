@@ -1,10 +1,12 @@
+import { ArrowLeftRight } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { copy } from '@/copy';
 import type { TransportMode } from '@/domain/types';
 import { showPlace } from '@/globe/camera-store';
 import { useMapLayerStore } from '@/globe/map-layers';
 import { HEAT_COLORS, MODE_COLORS, TRIP_COLORS } from '@/globe/palette';
-import { selectPlace, toggleMode } from '@/view/store';
+import { compareRange, selectPlace, toggleMode } from '@/view/store';
 import { sameTrips } from '@/view/trips';
 import type { JourneyView, PlaceSummary } from '@/view/types';
 import { Figure } from './figure';
@@ -71,6 +73,15 @@ export function Summary({
             {statistics.countryCodes.map((code) => countryNames.get(code) ?? code).join(', ')}
           </p>
         )}
+        <Button
+          size="sm"
+          variant="secondary"
+          className="mt-3"
+          onClick={() => compareRange('previous')}
+        >
+          <ArrowLeftRight />
+          {copy.compare.open}
+        </Button>
       </div>
 
       {layer === 'frequency' && statistics.modes.length > 0 && (
