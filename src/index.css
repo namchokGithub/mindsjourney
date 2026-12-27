@@ -4,6 +4,8 @@
 @import '@fontsource-variable/geist';
 
 @custom-variant dark (&:is(.dark *));
+/* A phone on its side. */
+@custom-variant short (@media (max-height: 31rem));
 
 @theme inline {
   --font-heading: var(--font-sans);

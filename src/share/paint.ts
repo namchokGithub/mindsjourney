@@ -58,15 +58,17 @@ function paintShape(
   }
 }
 
-/** Draws the card in its full size. A transparent card leaves the canvas empty behind it. */
+/** Draws the card in its full size, or smaller with `scale`. A transparent card leaves the canvas empty behind it. */
 export function paintCard(
   context: CanvasRenderingContext2D,
   { width, height, shapes }: Card,
   logo: CanvasImageSource | null,
+  scale = 1,
 ) {
   // Setting the size also clears the canvas.
-  context.canvas.width = width;
-  context.canvas.height = height;
+  context.canvas.width = Math.round(width * scale);
+  context.canvas.height = Math.round(height * scale);
+  context.scale(scale, scale);
   context.lineCap = 'round';
   context.lineJoin = 'round';
   for (const shape of shapes) {

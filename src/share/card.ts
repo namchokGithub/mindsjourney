@@ -89,7 +89,7 @@ export const STYLE_LOOKS: Record<StyleName, Look> = {
 };
 
 /** From the start of the range to its end. */
-const TIME_COLORS = ['#ffb03a', '#ff5f6d', '#b06bff', '#3fa9ff'];
+export const TIME_COLORS = ['#ffb03a', '#ff5f6d', '#b06bff', '#3fa9ff'];
 const TIME_STEPS = 24;
 
 /** Width in line widths, and opacity. Faint lines under the sharp one glow without a filter. */

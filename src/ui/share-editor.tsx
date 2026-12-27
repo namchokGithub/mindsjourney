@@ -1,28 +1,23 @@
-import { Download, Link, Share2, X } from 'lucide-react';
-import { Dialog } from 'radix-ui';
-import { type ReactNode, useMemo, useRef, useState } from 'react';
+import { ShieldAlert, ShieldCheck, X } from 'lucide-react';
+import { Dialog, Tabs } from 'radix-ui';
+import { type ReactNode, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { copy } from '@/copy';
 import { MINUTE_MS, dayToIso, localDay } from '@/domain/time';
 import type { DayRange } from '@/domain/types';
+import { MODE_COLORS } from '@/globe/palette';
 import { cn } from '@/lib/utils';
 import {
-  BACKGROUNDS,
-  COLORINGS,
   type CardOptions,
+  type Coloring,
   GRADIENTS,
-  GRADIENT_NAMES,
   LINE_COLORS,
-  LINE_COLOR_NAMES,
-  LINE_WIDTH_NAMES,
   type Look,
-  RATIO_NAMES,
   type Ratio,
   STYLE_LOOKS,
-  STYLE_NAMES,
   type StyleName,
+  TIME_COLORS,
   TONES,
-  TONE_NAMES,
 } from '@/share/card';
 import { type CardFacts, FIGURE_NAMES, type FigureName } from '@/share/facts';
 import { hidePlaces } from '@/share/hide-places';
@@ -37,19 +32,25 @@ import { CardCanvas, type CardHandle } from './card-canvas';
 import { describeCard } from './card-texts';
 import { LinkPanel } from './link-panel';
 import { RangePicker } from './range-picker';
+import { ShareMenu } from './share-menu';
+import {
+  AreaPicker,
+  BackgroundTool,
+  NumbersTool,
+  RouteTool,
+  SizeTool,
+  StyleTool,
+  TOOL_NAMES,
+  ToolLabel,
+  type ToolName,
+} from './share-tools';
 import { Switch } from './switch';
 
 const MINUTES_PER_DAY = 1440;
 /** The others are always 1 or 0 for a single trip. */
 const TRIP_FIGURES: readonly FigureName[] = ['distance', 'time'];
-const MAX_FIGURES = 4;
 
-function findFacts(
-  view: JourneyView,
-  items: JourneyItem[],
-  isTrip: boolean,
-  chosen: FigureName[],
-): CardFacts {
+function findFacts(view: JourneyView, items: JourneyItem[], isTrip: boolean): CardFacts {
   const figures = computeFigures(view, items);
   const values: Record<FigureName, number> = {
     ...figures,
@@ -75,64 +76,31 @@ function findFacts(
             end: minuteOf(last.end, last.utcOffsetMinutes),
           }
         : null,
-    figures: FIGURE_NAMES.filter((name) => chosen.includes(name)).map((name) => ({
-      name,
-      value: values[name],
-    })),
+    figures: (isTrip ? TRIP_FIGURES : FIGURE_NAMES).map((name) => ({ name, value: values[name] })),
   };
 }
 
-function Field({ title, children }: { title: string; children: ReactNode }) {
+/** The light behind the card has the colors of the card. */
+function StageGlow({ look }: { look: Look }) {
+  const { tone, coloring, lineColor, gradient } = look;
+  const accents: Record<Coloring, string> = {
+    single: LINE_COLORS[lineColor] ?? TONES[tone].end,
+    gradient: GRADIENTS[gradient][0],
+    mode: MODE_COLORS.car,
+    time: TIME_COLORS[2],
+  };
+  const light =
+    'absolute size-[70vmax] rounded-full blur-3xl transition-colors duration-700 motion-reduce:transition-none';
   return (
-    <div role="group" aria-label={title} className="flex flex-col gap-1.5">
-      <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
-      {children}
-    </div>
-  );
-}
-
-function Choice({
-  isOn,
-  className,
-  ...props
-}: { isOn: boolean } & Omit<React.ComponentProps<typeof Button>, 'variant' | 'size'>) {
-  return (
-    <Button
-      size="sm"
-      variant={isOn ? 'default' : 'secondary'}
-      aria-pressed={isOn}
-      className={cn('min-w-0', className)}
-      {...props}
-    />
-  );
-}
-
-function Swatches<Name extends string>({
-  names,
-  texts,
-  current,
-  fillOf,
-  onChoose,
-}: {
-  names: readonly Name[];
-  texts: Record<Name, string>;
-  current: Name;
-  fillOf: (name: Name) => string;
-  onChoose: (name: Name) => void;
-}) {
-  return (
-    <div className="flex flex-wrap gap-2">
-      {names.map((name) => (
-        <button
-          key={name}
-          type="button"
-          aria-label={texts[name]}
-          aria-pressed={name === current}
-          onClick={() => onChoose(name)}
-          className="size-8 cursor-pointer rounded-full border border-white/25 outline-none focus-visible:ring-3 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-foreground aria-pressed:ring-offset-2 aria-pressed:ring-offset-popover pointer-coarse:size-11"
-          style={{ background: fillOf(name) }}
-        />
-      ))}
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      <div
+        className={cn(light, '-top-1/3 -left-1/4 opacity-25')}
+        style={{ backgroundColor: TONES[tone].end }}
+      />
+      <div
+        className={cn(light, '-right-1/4 -bottom-1/3 opacity-15')}
+        style={{ backgroundColor: accents[coloring] }}
+      />
     </div>
   );
 }
@@ -152,7 +120,6 @@ export default function ShareEditor({
   const [style, setStyle] = useState<StyleName>('minimal');
   const [look, setLook] = useState<Look>(STYLE_LOOKS.minimal);
   const change = (changes: Partial<Look>) => setLook({ ...look, ...changes });
-  const { background, tone, coloring } = look;
   const [ratio, setRatio] = useState<Ratio>('4:5');
   const [isBusiestOnly, setIsBusiestOnly] = useState(false);
   const [isHiding, setIsHiding] = useState(true);
@@ -163,7 +130,8 @@ export default function ShareEditor({
   );
   const [problem, setProblem] = useState<string | null>(null);
   const card = useRef<CardHandle>(null);
-  const [isLinkOpen, setIsLinkOpen] = useState(false);
+  const [outlinesFailed, setOutlinesFailed] = useState(false);
+  const [tool, setTool] = useState<ToolName>('style');
   const [salt] = useState(readShareSalt);
 
   const busiest = useMemo(() => (trip ? null : findBusiestPlace(view.places)), [view, trip]);
@@ -172,11 +140,18 @@ export default function ShareEditor({
   const hidden = useMemo(() => hidePlaces(whole, view.privatePlaces, salt), [whole, view, salt]);
   const subject = isHiding ? hidden : whole;
   const isTrip = trip !== null;
+  const allFacts = useMemo(() => findFacts(view, whole.items, isTrip), [view, whole, isTrip]);
   const facts = useMemo(
-    () => findFacts(view, whole.items, isTrip, chosen),
-    [view, whole, isTrip, chosen],
+    () => ({ ...allFacts, figures: allFacts.figures.filter(({ name }) => chosen.includes(name)) }),
+    [allFacts, chosen],
   );
   const texts = useMemo(() => describeCard(facts), [facts]);
+  const figures = useMemo(() => {
+    const { figures } = describeCard(allFacts);
+    return allFacts.figures.map(({ name }, i) => ({ name, ...figures[i] }));
+  }, [allFacts]);
+  // The card itself comes first. The small ones follow when there is time.
+  const thumbnailDrawing = useDeferredValue(subject);
   const options = useMemo(
     (): CardOptions => ({
       ...look,
@@ -243,57 +218,160 @@ export default function ShareEditor({
     setLook(STYLE_LOOKS[name]);
   };
   const toggleOutlines = (isOn: boolean) => {
-    setProblem(null);
+    setOutlinesFailed(false);
     setHasOutlines(isOn);
     if (!isOn || outlines) return;
     loadOutlines().then(
       (loaded) => setOutlines(() => loaded),
       () => {
         setHasOutlines(false);
-        setProblem(copy.share.outlines.failed);
+        setOutlinesFailed(true);
       },
     );
   };
-  const toggleFigure = (name: FigureName) =>
-    setChosen(chosen.includes(name) ? chosen.filter((each) => each !== name) : [...chosen, name]);
-
   const isEmpty = subject.lines.length === 0;
   const emptyText = whole.lines.length > 0 ? copy.share.allHidden : copy.share.empty;
   const subtitle = trip ? copy.share.trip(texts.title) : copy.share.range(texts.title);
-  const hideHint = !isHiding
-    ? copy.share.exposed
-    : view.privatePlaces.length === 0
-      ? copy.share.hide.unknown
-      : copy.share.hide.hint;
+  const privacy = !isHiding ? 'exposed' : view.privatePlaces.length === 0 ? 'unknown' : 'hidden';
+  const hideHint = {
+    exposed: copy.share.exposed,
+    unknown: copy.share.hide.unknown,
+    hidden: copy.share.hide.hint,
+  }[privacy];
+  const isSafe = privacy === 'hidden';
+  const PrivacyIcon = isSafe ? ShieldCheck : ShieldAlert;
+
+  const trays: Record<ToolName, ReactNode> = {
+    style: (
+      <StyleTool
+        current={style}
+        ratio={ratio}
+        drawing={thumbnailDrawing}
+        isTrip={isTrip}
+        texts={texts}
+        outlines={options.outlines}
+        onChoose={chooseStyle}
+      />
+    ),
+    route: <RouteTool look={look} onChange={change} />,
+    background: (
+      <BackgroundTool
+        look={look}
+        onChange={change}
+        hasOutlines={hasOutlines}
+        onOutlinesChange={toggleOutlines}
+      />
+    ),
+    numbers: <NumbersTool figures={figures} chosen={chosen} onChange={setChosen} />,
+    size: <SizeTool current={ratio} onChoose={setRatio} />,
+    journey: (
+      <>
+        {!trip && (
+          <div className="flex max-w-full flex-wrap items-center justify-center gap-2">
+            <div className="flex rounded-full bg-white/8 px-1.5 py-1">
+              <RangePicker range={view.range} extent={extent} />
+            </div>
+            {busiest && (
+              <AreaPicker
+                city={busiest.nearestCity}
+                isBusiestOnly={isBusiestOnly}
+                onChange={setIsBusiestOnly}
+              />
+            )}
+          </div>
+        )}
+        {isBusiestOnly && (
+          <p className="max-w-md text-center text-xs text-muted-foreground">
+            {copy.share.areaHint}
+          </p>
+        )}
+        <div className="w-full max-w-md">
+          <Switch
+            text={{ name: copy.share.hide.name, hint: hideHint }}
+            isOn={isHiding}
+            onChange={setIsHiding}
+          />
+        </div>
+      </>
+    ),
+  };
 
   return (
     <Dialog.Root open onOpenChange={(isOpen) => !isOpen && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="fixed inset-0 z-50 flex flex-col bg-popover text-sm text-popover-foreground outline-none lg:inset-auto lg:top-1/2 lg:left-1/2 lg:h-[min(46rem,calc(100dvh-3rem))] lg:w-[min(62rem,calc(100vw-3rem))] lg:-translate-1/2 lg:rounded-xl lg:ring-1 lg:ring-foreground/10"
+          onOpenAutoFocus={(event) => {
+            // Otherwise the close button would light up as the first thing to do.
+            event.preventDefault();
+            (event.currentTarget as HTMLElement).focus();
+          }}
+          className="fixed inset-0 z-50 flex animate-in flex-col bg-background text-sm text-foreground outline-none fade-in-0 motion-reduce:animate-none"
         >
-          <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
-            <div className="min-w-0 flex-1">
-              <Dialog.Title className="font-medium">{copy.share.title}</Dialog.Title>
-              <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
-            </div>
-            <Dialog.Close asChild>
-              <Button size="icon-sm" variant="ghost" aria-label={copy.share.close}>
-                <X />
-              </Button>
-            </Dialog.Close>
-          </div>
+          <StageGlow look={look} />
 
-          <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-            <div className="relative flex h-[40dvh] shrink-0 items-center justify-center bg-background p-4 lg:h-auto lg:min-w-0 lg:flex-1 lg:shrink lg:p-6">
+          <header className="relative flex shrink-0 items-center justify-between gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-4">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <Dialog.Close asChild>
+                <Button
+                  size="icon-lg"
+                  variant="ghost"
+                  aria-label={copy.share.close}
+                  className="rounded-full"
+                >
+                  <X />
+                </Button>
+              </Dialog.Close>
+              <div className="min-w-0 max-sm:sr-only">
+                <Dialog.Title className="font-medium">{copy.share.title}</Dialog.Title>
+                <p className="truncate text-xs text-foreground/80">{subtitle}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTool('journey')}
+              className={cn(
+                'flex h-8 min-w-0 cursor-pointer items-center gap-1.5 rounded-full bg-background/60 px-3 text-xs outline-none hover:bg-background/90 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11',
+                !isSafe && 'text-amber-200',
+              )}
+            >
+              <PrivacyIcon aria-hidden className="size-4 shrink-0" />
+              <span className="truncate">{copy.share.privacy[privacy]}</span>
+            </button>
+            <div className="flex flex-1 justify-end">
+              <ShareMenu
+                warning={isSafe ? null : hideHint}
+                problem={problem}
+                canSavePicture={!isEmpty}
+                onSend={canSend ? send : null}
+                onDownload={download}
+                linkPanel={
+                  hidden.lines.length > 0 ? (
+                    <LinkPanel
+                      shared={shared}
+                      hint={
+                        view.privatePlaces.length === 0
+                          ? copy.share.hide.unknown
+                          : copy.share.link.hidden
+                      }
+                      // The picture can show home when the user chose so, but not next to a link.
+                      makePicture={isHiding ? () => makeFile('png') : null}
+                    />
+                  ) : null
+                }
+              />
+            </div>
+          </header>
+
+          <div className="relative flex min-h-0 flex-1 flex-col short:flex-row">
+            <div className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center p-4 sm:p-6 short:p-3">
               <CardCanvas
                 ref={card}
                 drawing={subject}
                 isTrip={isTrip}
                 options={options}
                 texts={texts}
+                className="rounded-xl shadow-2xl shadow-black/60"
               />
               {isEmpty && (
                 <p
@@ -305,217 +383,40 @@ export default function ShareEditor({
               )}
             </div>
 
-            <div className="flex min-h-0 flex-1 flex-col lg:w-80 lg:flex-none lg:border-l lg:border-border">
-              <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain p-4 [scrollbar-color:var(--input)_transparent] [scrollbar-width:thin]">
-                <Field title={copy.share.style}>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {STYLE_NAMES.map((name) => (
-                      <Choice key={name} isOn={name === style} onClick={() => chooseStyle(name)}>
-                        {copy.share.styles[name]}
-                      </Choice>
-                    ))}
-                  </div>
-                </Field>
-                {!trip && (
-                  <Field title={copy.range.label}>
-                    <div className="flex rounded-lg border border-border">
-                      <RangePicker range={view.range} extent={extent} />
-                    </div>
-                  </Field>
-                )}
-                {busiest && (
-                  <Field title={copy.share.area}>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <Choice isOn={!isBusiestOnly} onClick={() => setIsBusiestOnly(false)}>
-                        {copy.share.areas.all}
-                      </Choice>
-                      <Choice isOn={isBusiestOnly} onClick={() => setIsBusiestOnly(true)}>
-                        <span className="truncate">
-                          {copy.share.areas.busiest(busiest.nearestCity)}
-                        </span>
-                      </Choice>
-                    </div>
-                    {isBusiestOnly && (
-                      <p className="text-xs leading-relaxed text-muted-foreground">
-                        {copy.share.areaHint}
-                      </p>
-                    )}
-                  </Field>
-                )}
-                <div className="-mx-2">
-                  <Switch
-                    text={{ name: copy.share.hide.name, hint: hideHint }}
-                    isOn={isHiding}
-                    onChange={setIsHiding}
-                  />
-                </div>
-                <Field title={copy.share.ratio}>
-                  <div className="grid grid-cols-4 gap-1.5">
-                    {RATIO_NAMES.map((name) => (
-                      <Choice key={name} isOn={name === ratio} onClick={() => setRatio(name)}>
-                        {name}
-                      </Choice>
-                    ))}
-                  </div>
-                </Field>
-                <Field title={copy.share.coloring}>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {COLORINGS.map((name) => (
-                      <Choice
-                        key={name}
-                        isOn={name === coloring}
-                        onClick={() => change({ coloring: name })}
-                      >
-                        {copy.share.colorings[name]}
-                      </Choice>
-                    ))}
-                  </div>
-                  {coloring === 'single' && (
-                    <Swatches
-                      names={LINE_COLOR_NAMES}
-                      texts={copy.share.lineColors}
-                      current={look.lineColor}
-                      fillOf={(name) => LINE_COLORS[name] ?? TONES[tone].ink}
-                      onChoose={(lineColor) => change({ lineColor })}
-                    />
-                  )}
-                  {coloring === 'gradient' && (
-                    <Swatches
-                      names={GRADIENT_NAMES}
-                      texts={copy.share.gradients}
-                      current={look.gradient}
-                      fillOf={(name) => `linear-gradient(45deg, ${GRADIENTS[name].join(', ')})`}
-                      onChoose={(gradient) => change({ gradient })}
-                    />
-                  )}
-                </Field>
-                <Field title={copy.share.lineWidth}>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {LINE_WIDTH_NAMES.map((name) => (
-                      <Choice
-                        key={name}
-                        isOn={name === look.lineWidth}
-                        onClick={() => change({ lineWidth: name })}
-                      >
-                        {copy.share.lineWidths[name]}
-                      </Choice>
-                    ))}
-                  </div>
-                </Field>
-                <div className="-mx-2">
-                  <Switch
-                    text={copy.share.glow}
-                    isOn={look.hasGlow}
-                    onChange={(hasGlow) => change({ hasGlow })}
-                  />
-                  <Switch
-                    text={{
-                      name: copy.share.stops.name,
-                      hint: trip ? copy.share.stops.trip : copy.share.stops.hint,
-                    }}
-                    isOn={look.hasStops}
-                    onChange={(hasStops) => change({ hasStops })}
-                  />
-                  <Switch text={copy.share.outlines} isOn={hasOutlines} onChange={toggleOutlines} />
-                </div>
-                <Field title={copy.share.background}>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {BACKGROUNDS.map((name) => (
-                      <Choice
-                        key={name}
-                        isOn={name === background}
-                        onClick={() => change({ background: name })}
-                      >
-                        {copy.share.backgrounds[name]}
-                      </Choice>
-                    ))}
-                  </div>
-                </Field>
-                <Field title={background === 'transparent' ? copy.share.textTone : copy.share.tone}>
-                  <Swatches
-                    names={TONE_NAMES}
-                    texts={copy.share.tones}
-                    current={tone}
-                    fillOf={(name) =>
-                      background === 'transparent'
-                        ? TONES[name].ink
-                        : `linear-gradient(135deg, ${TONES[name].ground}, ${TONES[name].end})`
-                    }
-                    onChoose={(tone) => change({ tone })}
-                  />
-                </Field>
-                <Field title={copy.share.figures}>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(trip ? TRIP_FIGURES : FIGURE_NAMES).map((name) => {
-                      const isOn = chosen.includes(name);
-                      return (
-                        <Choice
-                          key={name}
-                          isOn={isOn}
-                          disabled={!isOn && chosen.length >= MAX_FIGURES}
-                          onClick={() => toggleFigure(name)}
-                        >
-                          {copy.share.figure[name](2)}
-                        </Choice>
-                      );
-                    })}
-                  </div>
-                </Field>
-              </div>
-
-              <div className="flex shrink-0 flex-col gap-2 border-t border-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-                {problem && (
-                  <p role="alert" className="text-xs text-destructive">
-                    {problem}
-                  </p>
-                )}
-                {isLinkOpen && hidden.lines.length > 0 && (
-                  <LinkPanel
-                    shared={shared}
-                    hint={
-                      view.privatePlaces.length === 0
-                        ? copy.share.hide.unknown
-                        : copy.share.link.hidden
-                    }
-                    // The picture can show home when the user chose so, but not next to a link.
-                    makePicture={isHiding ? () => makeFile('png') : null}
-                  />
-                )}
-                <div className="flex gap-2">
-                  {canSend && (
-                    <Button className="flex-1" disabled={isEmpty} onClick={send}>
-                      <Share2 />
-                      {copy.share.send}
-                    </Button>
-                  )}
-                  <Button
-                    className="flex-1"
-                    variant={canSend ? 'secondary' : 'default'}
-                    aria-expanded={isLinkOpen}
-                    disabled={hidden.lines.length === 0}
-                    onClick={() => setIsLinkOpen(!isLinkOpen)}
+            <Tabs.Root
+              value={tool}
+              onValueChange={(name) => setTool(name as ToolName)}
+              className="relative mx-auto flex w-full max-w-2xl shrink-0 flex-col rounded-t-2xl border-t border-border bg-card/85 pb-[env(safe-area-inset-bottom)] lg:mb-4 lg:rounded-2xl lg:border short:mt-3 short:mr-[env(safe-area-inset-right)] short:mb-0 short:w-3/5"
+            >
+              {outlinesFailed && (
+                <p role="alert" className="px-4 pt-3 text-center text-xs text-destructive">
+                  {copy.share.outlines.failed}
+                </p>
+              )}
+              {TOOL_NAMES.map((name) => (
+                <Tabs.Content
+                  key={name}
+                  value={name}
+                  className="flex min-h-44 animate-in flex-col items-center justify-center-safe gap-3 pointer-coarse:min-h-50 short:min-h-0 short:flex-1 pointer-coarse:gap-2.5 overflow-y-auto rounded-t-2xl px-3 py-3 outline-none duration-200 fade-in-0 slide-in-from-bottom-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-[state=inactive]:hidden motion-reduce:animate-none"
+                >
+                  {trays[name]}
+                </Tabs.Content>
+              ))}
+              <Tabs.List
+                aria-label={copy.share.tools}
+                className="grid shrink-0 grid-cols-6 border-t border-border px-1 py-1"
+              >
+                {TOOL_NAMES.map((name) => (
+                  <Tabs.Trigger
+                    key={name}
+                    value={name}
+                    className="flex h-13 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-[0.6875rem] text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-white/10 data-[state=active]:font-medium data-[state=active]:text-foreground"
                   >
-                    <Link />
-                    {copy.share.link.open}
-                  </Button>
-                </div>
-                <div className="flex gap-2">
-                  {(['png', 'svg'] as const).map((format) => (
-                    <Button
-                      key={format}
-                      className="flex-1"
-                      variant="secondary"
-                      aria-label={copy.share.download[format]}
-                      disabled={isEmpty}
-                      onClick={() => download(format)}
-                    >
-                      <Download />
-                      {format.toUpperCase()}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            </div>
+                    <ToolLabel tool={name} isTrip={isTrip} />
+                  </Tabs.Trigger>
+                ))}
+              </Tabs.List>
+            </Tabs.Root>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

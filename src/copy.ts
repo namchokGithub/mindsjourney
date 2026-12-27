@@ -1,11 +1,13 @@
 import type { PlaceKind, TransportMode } from '@/domain/types';
 import type { MapLayerName } from '@/globe/map-layers';
 import type { PackGroup } from '@/globe/map-packs';
+import type { ToolName } from '@/ui/share-tools';
 import type { PackState } from '@/globe/pack-store';
 import type { StreetChoice } from '@/globe/street-store';
 import type { MapStyleName } from '@/globe/map-styles';
 import type { ImportFailure } from '@/import/messages';
 import type {
+  Ratio,
   Background,
   Coloring,
   Gradient,
@@ -224,6 +226,16 @@ export const copy = {
   share: {
     open: 'Share card',
     title: 'Share card',
+    tools: 'Card tools',
+    tool: {
+      style: 'Style',
+      route: 'Route',
+      background: 'Color',
+      numbers: 'Numbers',
+      size: 'Size',
+      journey: 'Journey',
+    } satisfies Record<ToolName, string>,
+    privacyTool: 'Privacy',
     close: 'Close the share card',
     preview: 'Preview of the card',
     range: (dates: string) => `Journey, ${dates}`,
@@ -243,6 +255,10 @@ export const copy = {
     areaHint:
       'Around the place you visit most, up to 50 km away. The numbers count only this area.',
     ratio: 'Size',
+    ratios: { '1:1': 'Square', '4:5': 'Post', '9:16': 'Story', '16:9': 'Wide' } satisfies Record<
+      Ratio,
+      string
+    >,
     background: 'Background',
     backgrounds: {
       solid: 'Solid',
@@ -282,12 +298,12 @@ export const copy = {
       LineWidth,
       string
     >,
-    glow: { name: 'Glow', hint: 'Soft light around the routes' },
-    stops: {
-      name: 'Stops',
-      hint: 'Numbers the places with the longest stays',
-      trip: 'Marks the start and the end',
+    coloringHints: {
+      mode: 'Each way of travel has its own color.',
+      time: 'The color changes from the first day to the last.',
     },
+    glow: 'Glow',
+    stops: 'Stops',
     outlines: {
       name: 'Map outline',
       hint: 'Coasts and borders. A short route may have none nearby.',
@@ -309,11 +325,17 @@ export const copy = {
       unknown:
         'Your file marks no home or work, so nothing is hidden. Check the ends of the routes.',
     },
+    privacy: {
+      hidden: 'Home and work hidden',
+      unknown: 'No home or work marked',
+      exposed: 'Home and work can show',
+    },
     exposed: 'The picture can show where you live or work.',
     empty: 'No routes to draw. Choose other dates.',
     allHidden: 'All routes are close to home or work, so nothing is left to draw.',
     link: {
-      open: 'Link',
+      open: 'Get a link',
+      openHint: 'Opens the card in any browser',
       title: 'Link to this card',
       making: 'Making the link',
       warning:
@@ -326,8 +348,12 @@ export const copy = {
       copyFailed: 'The browser did not allow the copy. Copy the marked text yourself.',
       sendFailed: 'The link could not be shared. Copy it instead.',
     },
-    send: 'Share',
-    download: { png: 'Download PNG', svg: 'Download SVG' },
+    menu: 'Share',
+    send: { name: 'Send the picture', hint: 'To an app on this device' },
+    download: {
+      png: { name: 'Save as PNG', hint: 'For chats and social media' },
+      svg: { name: 'Save as SVG', hint: 'For design programs' },
+    },
     failed: 'The picture could not be shared. Download it instead.',
     saveFailed: 'The picture could not be made. Try again.',
   },

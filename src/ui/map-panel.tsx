@@ -1,5 +1,5 @@
 import { ChevronDown, CloudOff, RotateCcw } from 'lucide-react';
-import { Collapsible, ToggleGroup } from 'radix-ui';
+import { Collapsible } from 'radix-ui';
 import { type ReactNode, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { copy } from '@/copy';
@@ -17,9 +17,9 @@ import { refreshSavedPacks } from '@/globe/pack-store';
 import { setPoi, usePoiStore } from '@/globe/poi-store';
 import { createSavedChoice } from '@/globe/saved-choice';
 import { type StreetChoice, setStreets, useStreetsStore } from '@/globe/street-store';
-import { cn } from '@/lib/utils';
 import { LayerPicture } from './layer-picture';
 import { PackBadge, PackDownloads } from './pack-status';
+import { Picker } from './picker';
 import { Switch } from './switch';
 import { useIsOnline } from './use-is-online';
 
@@ -79,52 +79,6 @@ function Section({
         itemClassName="rounded-lg border border-border"
       />
     </Collapsible.Root>
-  );
-}
-
-/**
- * One choice out of a few. The arrow keys only move the focus, because choosing can start a large
- * download.
- */
-function Picker<Name extends string>({
-  title,
-  names,
-  current,
-  onChoose,
-  className,
-  itemClassName,
-  children,
-}: {
-  title: string;
-  names: readonly Name[];
-  current: Name;
-  onChoose: (name: Name) => void;
-  className: string;
-  itemClassName: string;
-  children: (name: Name) => ReactNode;
-}) {
-  return (
-    <ToggleGroup.Root
-      type="single"
-      aria-label={title}
-      value={current}
-      // Empty when the user clicks the current choice again.
-      onValueChange={(name) => name && onChoose(name as Name)}
-      className={className}
-    >
-      {names.map((name) => (
-        <ToggleGroup.Item
-          key={name}
-          value={name}
-          className={cn(
-            'cursor-pointer text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            itemClassName,
-          )}
-        >
-          {children(name)}
-        </ToggleGroup.Item>
-      ))}
-    </ToggleGroup.Root>
   );
 }
 
