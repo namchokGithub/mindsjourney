@@ -111,6 +111,17 @@ export type ViewResponse = {
   view: JourneyView | null;
 };
 
+/** Asks how much of the explored ground is new. Apart from the view, because it takes longer. */
+export type NewGroundRequest = {
+  kind: 'newGround';
+  id: number;
+  range: DayRange;
+  hiddenModes: TransportMode[];
+};
+
+/** `km2` is null when there is no data before the date range. */
+export type NewGroundResponse = { kind: 'newGround'; id: number; km2: number | null };
+
 /** Asks for the totals of another date range, without a new view. */
 export type TotalsRequest = { kind: 'totals'; id: number; range: DayRange };
 

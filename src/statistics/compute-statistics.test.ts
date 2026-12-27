@@ -45,3 +45,17 @@ it('uses local midnight of the record as the edge of the range', () => {
   const result = computeStatistics({ visits: [], activities }, { fromDay: DAY, toDay: DAY });
   expect(result.meters).toBe(2);
 });
+
+it('counts the nearest cities of visits, apart when two countries share a name', () => {
+  const visits = [
+    makeVisit({ nearestCity: 'Georgetown', countryCode: 'GY' }),
+    ...[1, 2].map((hour) =>
+      makeVisit({ nearestCity: 'George Town', countryCode: 'MY', start: T0 + hour * HOUR }),
+    ),
+    makeVisit({ nearestCity: 'Georgetown', countryCode: 'US', start: T0 + 3 * HOUR }),
+    makeVisit({ start: T0 + 4 * HOUR }),
+    makeVisit({ nearestCity: 'Paris', countryCode: 'FR', level: 1 }),
+  ];
+  const { cities } = computeStatistics({ visits, activities: [] }, all);
+  expect(cities).toEqual(['George Town', 'Georgetown', 'Georgetown']);
+});

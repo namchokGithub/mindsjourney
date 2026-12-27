@@ -16,6 +16,8 @@ export type Statistics = {
   places: number;
   /** Sorted by number of visits, most first. */
   countryCodes: string[];
+  /** The city nearest to each visit, sorted by number of visits, most first. */
+  cities: string[];
   daysWithData: number;
 };
 
@@ -44,6 +46,8 @@ export function computeStatistics(
 
   const places = new Set<string>();
   const countries = new Map<string, number>();
+  /** Two countries can have a city with the same name. */
+  const cities = new Map<string, { name: string; visits: number }>();
   let visits = 0;
   for (const visit of timeline.visits) {
     if (visit.level > 0 || !inRange(range, visit.start, visit.utcOffsetMinutes)) continue;
@@ -53,6 +57,12 @@ export function computeStatistics(
     if (visit.countryCode) {
       countries.set(visit.countryCode, (countries.get(visit.countryCode) ?? 0) + 1);
     }
+    if (visit.nearestCity) {
+      const key = `${visit.countryCode} ${visit.nearestCity}`;
+      const city = cities.get(key) ?? { name: visit.nearestCity, visits: 0 };
+      city.visits++;
+      cities.set(key, city);
+    }
   }
 
   return {
@@ -61,6 +71,7 @@ export function computeStatistics(
     visits,
     places: places.size,
     countryCodes: [...countries].sort((a, b) => b[1] - a[1]).map(([code]) => code),
+    cities: [...cities.values()].sort((a, b) => b.visits - a.visits).map(({ name }) => name),
     daysWithData: days.size,
   };
 }

@@ -1,21 +1,30 @@
 import { ArrowLeftRight, Share2 } from 'lucide-react';
+import { useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { copy } from '@/copy';
+import { DAY_MS } from '@/domain/time';
 import type { TransportMode } from '@/domain/types';
 import { showPlace } from '@/globe/camera-store';
 import { useMapLayerStore } from '@/globe/map-layers';
 import { HEAT_COLORS, MODE_COLORS, TRIP_COLORS } from '@/globe/palette';
-import { compareRange, selectPlace, toggleMode } from '@/view/store';
+import {
+  compareRange,
+  requestNewGround,
+  selectPlace,
+  toggleMode,
+  useViewStore,
+} from '@/view/store';
 import { sameTrips } from '@/view/trips';
 import type { JourneyView, PlaceSummary } from '@/view/types';
 import { Figure } from './figure';
-import { formatCount, formatKm, formatKm2, formatTime } from './format';
+import { formatCount, formatDay, formatKm, formatKm2, formatTime } from './format';
 import { MODE_ICONS } from './mode-icons';
 import { showTrip } from './show-trip';
 
 const TOP_PLACES = 5;
 const TOP_FLOWS = 5;
+const TOP_CITIES = 8;
 
 function Ramp(props: { title: string; colors: string[]; from: string; to: string }) {
   return (
@@ -31,6 +40,39 @@ function Ramp(props: { title: string; colors: string[]; from: string; to: string
         {props.to}
       </div>
     </div>
+  );
+}
+
+function Exploration({ view }: { view: JourneyView }) {
+  const newGround = useViewStore((state) => state.newGround);
+  const { cities } = view.statistics;
+  const { fromDay } = view.range;
+  // A new view can have the same date range but other transport modes.
+  useEffect(() => requestNewGround(view.range), [view]);
+
+  return (
+    <section>
+      <h3 className="mb-1.5 font-medium">{copy.map.layers.exploration.name}</h3>
+      <dl>
+        <Figure label={copy.stats.explored} value={formatKm2(view.explored.km2)} />
+        {(!newGround || newGround.km2 !== null) && (
+          <Figure
+            label={copy.stats.newGround(formatDay(fromDay * DAY_MS, 0))}
+            value={newGround ? formatKm2(newGround.km2 ?? 0) : copy.stats.measuring}
+          />
+        )}
+        <Figure label={copy.stats.cities} value={formatCount(cities.length)} />
+      </dl>
+      <div className="flex flex-col gap-1.5 text-xs leading-relaxed text-muted-foreground">
+        {cities.length > 0 && (
+          <p>
+            {cities.slice(0, TOP_CITIES).join(', ')}
+            {cities.length > TOP_CITIES && copy.stats.moreCities(cities.length - TOP_CITIES)}
+          </p>
+        )}
+        <p>{copy.stats.exploredHint}</p>
+      </div>
+    </section>
   );
 }
 
@@ -97,17 +139,7 @@ export function Summary({
           to={formatCount(Math.round(view.maxTrips))}
         />
       )}
-      {layer === 'exploration' && (
-        <div className="text-xs text-muted-foreground">
-          <p>
-            <span className="text-base font-medium text-foreground tabular-nums">
-              {formatKm2(view.explored.km2)}
-            </span>{' '}
-            {copy.stats.explored}
-          </p>
-          <p className="mt-0.5 leading-relaxed">{copy.stats.exploredHint}</p>
-        </div>
-      )}
+      {layer === 'exploration' && <Exploration view={view} />}
       {layer === 'flow' && (
         <div className="flex flex-col gap-2 text-xs text-muted-foreground">
           {view.flows.length === 0 ? (

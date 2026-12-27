@@ -6,6 +6,8 @@ import type { Statistics } from '@/statistics/compute-statistics';
 import type { CompareWith } from './compare-ranges';
 import type {
   JourneyView,
+  NewGroundRequest,
+  NewGroundResponse,
   TotalsRequest,
   TotalsResponse,
   ViewRequest,
@@ -33,6 +35,8 @@ type ViewState = {
   selection: Selection | null;
   /** The totals that arrived last for the comparison. */
   compared: { range: DayRange; totals: Statistics } | null;
+  /** New ground in the view, or null while the worker measures it. */
+  newGround: { km2: number | null } | null;
 };
 
 export const useViewStore = create<ViewState>(() => ({
@@ -43,11 +47,13 @@ export const useViewStore = create<ViewState>(() => ({
   hiddenModes: [],
   selection: null,
   compared: null,
+  newGround: null,
 }));
 
 let worker: Worker | null = null;
 let latestId = 0;
 let latestTotalsId = 0;
+let latestNewGroundId = 0;
 
 function handleView({ id, view, extent }: ViewResponse) {
   if (id !== latestId) return;
@@ -63,13 +69,15 @@ function handleView({ id, view, extent }: ViewResponse) {
   sendPlayback({ type: 'load', duration: view ? durationOf(view.schedule) : 0 });
 }
 
-function handleResponse({ data }: MessageEvent<ViewResponse | TotalsResponse>) {
+function handleResponse({ data }: MessageEvent<ViewResponse | TotalsResponse | NewGroundResponse>) {
   if (data.kind === 'view') handleView(data);
-  else if (data.id === latestTotalsId)
+  else if (data.kind === 'newGround') {
+    if (data.id === latestNewGroundId) useViewStore.setState({ newGround: { km2: data.km2 } });
+  } else if (data.id === latestTotalsId)
     useViewStore.setState({ compared: { range: data.range, totals: data.totals } });
 }
 
-function post(message: ViewRequest | TotalsRequest) {
+function post(message: ViewRequest | TotalsRequest | NewGroundRequest) {
   if (!worker) {
     worker = new Worker(new URL('./view.worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = handleResponse;
@@ -87,6 +95,13 @@ function request(message: Pick<ViewRequest, 'reload' | 'range'>) {
 /** The answer arrives in `compared`. */
 export function requestTotals(range: DayRange) {
   post({ kind: 'totals', id: ++latestTotalsId, range });
+}
+
+/** The answer arrives in `newGround`. */
+export function requestNewGround(range: DayRange) {
+  const { hiddenModes } = useViewStore.getState();
+  useViewStore.setState({ newGround: null });
+  post({ kind: 'newGround', id: ++latestNewGroundId, range, hiddenModes });
 }
 
 /** Call after the database changed. Selects the last 30 days of data. */

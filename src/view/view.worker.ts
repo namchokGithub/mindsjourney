@@ -5,7 +5,15 @@ import { computeStatistics } from '@/statistics/compute-statistics';
 import { type PointTrack, buildTrack } from '@/timeline/build-legs';
 import { resolveTimeline } from '@/timeline/resolve-timeline';
 import { DEFAULT_RANGE_DAYS, buildView, findExtent, lastDays } from './build-view';
-import type { TotalsRequest, TotalsResponse, ViewRequest, ViewResponse } from './types';
+import { measureNewGround } from './measure-new-ground';
+import type {
+  NewGroundRequest,
+  NewGroundResponse,
+  TotalsRequest,
+  TotalsResponse,
+  ViewRequest,
+  ViewResponse,
+} from './types';
 
 let cache: { timeline: Timeline; track: PointTrack } | null = null;
 
@@ -41,11 +49,30 @@ async function respondWithTotals({ id, range }: TotalsRequest) {
   self.postMessage({ kind: 'totals', id, range, totals } satisfies TotalsResponse);
 }
 
+/** The last request that makes the answers to earlier questions about new ground useless. */
+let newest: Request | null = null;
+
+async function respondWithNewGround(request: NewGroundRequest) {
+  if (newest !== request) return;
+  cache ??= await readTimeline();
+  const km2 = measureNewGround(cache.timeline, cache.track, request.range, request.hiddenModes);
+  self.postMessage({ kind: 'newGround', id: request.id, km2 } satisfies NewGroundResponse);
+}
+
+type Request = ViewRequest | TotalsRequest | NewGroundRequest;
+
+function respond(request: Request) {
+  if (request.kind === 'view') return respondWithView(request);
+  if (request.kind === 'totals') return respondWithTotals(request);
+  return respondWithNewGround(request);
+}
+
 // Requests run one after another, because a reload must finish before the next one reads the cache.
 let queue = Promise.resolve();
-self.onmessage = ({ data }: MessageEvent<ViewRequest | TotalsRequest>) => {
+self.onmessage = ({ data }: MessageEvent<Request>) => {
+  if (data.kind !== 'totals') newest = data;
   queue = queue
-    .then(() => (data.kind === 'view' ? respondWithView(data) : respondWithTotals(data)))
+    .then(() => respond(data))
     .catch((error: unknown) => {
       // Rethrow outside the promise so that the client sees a worker error.
       setTimeout(() => {

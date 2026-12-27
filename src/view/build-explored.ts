@@ -16,7 +16,7 @@ const stayRadiusKm = (milliseconds: number) =>
 const routeRadiusKm = (trips: number) =>
   Math.min(MAX_ROUTE_RADIUS_KM, EXPLORED_RADIUS_KM * Math.sqrt(Math.max(1, trips / 2)));
 
-type Line = {
+type GroundLine = {
   at: number[];
   start: number;
   end: number;
@@ -42,8 +42,8 @@ function cellOf(point: Vec3): number {
   return row * KEY_BASE + (Math.floor(((lng + 180) / 360) * columns) % columns);
 }
 
-/** Adds every cell whose center is within reach of the point. */
-function paintDisk(seen: Set<number>, point: Vec3, radiusKm: number) {
+/** Calls back for every cell whose center is within reach of the point. */
+function eachCell(point: Vec3, radiusKm: number, callback: (cell: number) => void) {
   const { lat, lng } = toLatLng(point);
   const y = ((lat + 90) / 180) * ROWS - 0.5;
   const reach = radiusKm / ROW_KM;
@@ -53,14 +53,13 @@ function paintDisk(seen: Set<number>, point: Vec3, radiusKm: number) {
     const x = ((lng + 180) / 360) * columns - 0.5;
     const halfWidth = Math.sqrt(reach ** 2 - (row - y) ** 2);
     for (let column = Math.ceil(x - halfWidth); column <= x + halfWidth; column++) {
-      seen.add(row * KEY_BASE + ((column + columns) % columns));
+      callback(row * KEY_BASE + ((column + columns) % columns));
     }
   }
 }
 
-/** Area within reach of the lines. Overlapping lines count once. */
-function measureKm2(lines: Line[]): number {
-  const seen = new Set<number>();
+/** Covers everything within reach of the lines with disks. */
+function eachDisk(lines: GroundLine[], paint: (point: Vec3, radiusKm: number) => void) {
   /** The largest wide disk around each cell. A road with many trips would paint them again each time. */
   const painted = new Map<number, number>();
   const addDisk = (point: Vec3, radiusKm: number) => {
@@ -69,7 +68,7 @@ function measureKm2(lines: Line[]): number {
       if ((painted.get(cell) ?? 0) >= radiusKm) return;
       painted.set(cell, radiusKm);
     }
-    paintDisk(seen, point, radiusKm);
+    paint(point, radiusKm);
   };
   for (const { at, radiiKm } of lines) {
     const radiusKm = radiiKm[1];
@@ -87,23 +86,37 @@ function measureKm2(lines: Line[]): number {
       );
     }
   }
+}
+
+/** Area within reach of the lines but not of `except`. Overlapping lines count once. */
+export function measureKm2(lines: GroundLine[], except: GroundLine[] = []): number {
+  const seen = new Set<number>();
+  eachDisk(lines, (point, radiusKm) => eachCell(point, radiusKm, (cell) => seen.add(cell)));
+  eachDisk(except, (point, radiusKm) => eachCell(point, radiusKm, (cell) => seen.delete(cell)));
   return seen.size * ROW_KM ** 2;
 }
+
+type GroundItem =
+  | Pick<JourneyItem & { kind: 'visit' }, 'kind' | 'placeKey' | 'start' | 'end'>
+  | { kind: 'leg'; start: number; end: number; from: { at: LatLng }; to: { at: LatLng } };
 
 /**
  * Recorded routes on the ground, places, and both ends of every trip. Flights and estimated routes
  * do not count, because nobody was on the ground there or nobody knows the way. Long stays and roads
  * with many trips reach further.
+ *
+ * Items that do not count leave no ground, but they still add to the reach of the ones that do.
  */
-export function buildExplored(
+export function findGround(
   recorded: SegmentSet,
-  items: JourneyItem[],
-  places: PlaceSummary[],
-): Explored {
-  const lines: Line[] = [];
+  items: GroundItem[],
+  places: Pick<PlaceSummary, 'placeKey' | 'at'>[],
+  counts: (itemIndex: number) => boolean = () => true,
+) {
+  const routes: GroundLine[] = [];
   recorded.modes.forEach((mode, i) => {
-    if (mode === FLIGHT) return;
-    lines.push({
+    if (mode === FLIGHT || !counts(recorded.items[i])) return;
+    routes.push({
       at: [...recorded.positions.subarray(i * 6, i * 6 + 6)],
       start: recorded.starts[i],
       end: recorded.ends[i],
@@ -115,7 +128,7 @@ export function buildExplored(
     return [...point, ...point];
   };
   const addTripEnd = (at: LatLng, time: number) =>
-    lines.push({
+    routes.push({
       at: pointAt(at),
       start: time,
       end: time,
@@ -124,35 +137,54 @@ export function buildExplored(
   const placeAt = new Map(places.map(({ placeKey, at }) => [placeKey, pointAt(at)]));
   const stayed = new Map<string, number>();
   /** One for each visit, because the area of a place grows from visit to visit during playback. */
-  const stays: Line[] = [];
-  const lastStays = new Map<string, Line>();
-  for (const item of items) {
+  const stays: GroundLine[] = [];
+  /** The last stay at a place covers the ones before it. */
+  const lastStays = new Map<string, GroundLine>();
+  const counted = new Set<string>();
+  items.forEach((item, i) => {
     if (item.kind === 'leg') {
+      if (!counts(i)) return;
       addTripEnd(item.from.at, item.start);
       addTripEnd(item.to.at, item.end);
-      continue;
+      return;
     }
     const { placeKey, start, end } = item;
     const before = stayed.get(placeKey) ?? 0;
     const after = before + end - start;
     stayed.set(placeKey, after);
-    const stay: Line = {
+    const stay: GroundLine = {
       at: placeAt.get(placeKey)!,
       start,
       end,
       radiiKm: [stayRadiusKm(before), stayRadiusKm(after)],
     };
     lastStays.set(placeKey, stay);
+    if (!counts(i)) return;
+    counted.add(placeKey);
     stays.push(stay);
-  }
-  // The last stay at a place covers the ones before it.
-  const km2 = measureKm2([...lines, ...lastStays.values()]);
-  const all = [...lines, ...stays];
+  });
+  return {
+    /** For the picture. */
+    all: [...routes, ...stays],
+    /** The same ground with fewer lines. */
+    merged: [
+      ...routes,
+      ...[...lastStays].flatMap(([placeKey, stay]) => (counted.has(placeKey) ? [stay] : [])),
+    ],
+  };
+}
+
+export function buildExplored(
+  recorded: SegmentSet,
+  items: JourneyItem[],
+  places: PlaceSummary[],
+): Explored {
+  const { all, merged } = findGround(recorded, items, places);
   return {
     positions: Float32Array.from(all.flatMap(({ at }) => at)),
     radiiKm: Float32Array.from(all.flatMap(({ radiiKm }) => radiiKm)),
     starts: Float64Array.from(all, ({ start }) => start),
     ends: Float64Array.from(all, ({ end }) => end),
-    km2,
+    km2: measureKm2(merged),
   };
 }
