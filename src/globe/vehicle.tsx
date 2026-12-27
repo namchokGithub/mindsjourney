@@ -1,6 +1,14 @@
 import { useThree } from '@react-three/fiber';
 import { type RefObject, useEffect, useMemo, useRef } from 'react';
-import { Matrix4, Mesh, type PerspectiveCamera, Quaternion, ShaderMaterial, Vector3 } from 'three';
+import {
+  BufferGeometry,
+  Group,
+  Matrix4,
+  Mesh,
+  type PerspectiveCamera,
+  Quaternion,
+  Vector3,
+} from 'three';
 import { GLOBE_RADIUS } from '@/domain/geo';
 import { usePlaybackStore } from '@/playback/store';
 import type { JourneyView } from '@/view/types';
@@ -8,11 +16,12 @@ import { type VehicleState, vehicleAt } from '@/view/vehicle-at';
 import { MODE_ICONS } from './mode-icons';
 import { MODE_COLORS } from './palette';
 import { useShotFrame } from './use-shot-frame';
+import { makeVehicleMaterial, makeVehicleShadow } from './vehicle-material';
 import { modelOf } from './vehicle-models';
+import { vehiclePixels } from './vehicle-size';
 import { useVehicleStyleStore } from './vehicle-styles';
 
-/** Half the length of a model on the screen, at every zoom. */
-const MODEL_PIXELS = 30;
+const BUILD_PAUSE_MS = 60;
 /**
  * The camera looks straight down at the whole globe, and a roof alone says little. So the models
  * lean back by this angle from the line of sight, as if the camera always looked from the side.
@@ -31,82 +40,103 @@ function currentVehicle(view: JourneyView): VehicleState | null {
 const isBehindGlobe = (at: Vector3, camera: PerspectiveCamera) =>
   at.dot(camera.position) <= GLOBE_RADIUS * GLOBE_RADIUS;
 
-const VERTEX = `
-attribute vec3 tint;
-varying vec3 vTint;
-void main() {
-  // The light stays at the upper left of the window, so a turn shows on the faces.
-  float light = max(dot(normalize(normalMatrix * normal), normalize(vec3(-0.45, 0.8, 0.55))), 0.0);
-  vTint = tint * (0.42 + 0.68 * light);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  // In front of the ground, which would cut through the leaning model. Its own faces keep their order.
-  gl_Position.z = mix(-gl_Position.w, gl_Position.z, 0.1);
-}`;
+/** Built before the playback needs them, one at a time, so that no frame has to wait. */
+function useReadyModels(view: JourneyView) {
+  useEffect(() => {
+    const modes = [
+      ...new Set(view.items.flatMap((item) => (item.kind === 'leg' ? item.mode : []))),
+    ];
+    let timer = 0;
+    const buildNext = () => {
+      const mode = modes.pop();
+      if (!mode) return;
+      modelOf(mode);
+      timer = window.setTimeout(buildNext, BUILD_PAUSE_MS);
+    };
+    timer = window.setTimeout(buildNext, BUILD_PAUSE_MS);
+    return () => window.clearTimeout(timer);
+  }, [view]);
+}
 
-const FRAGMENT = `
-varying vec3 vTint;
-void main() {
-  gl_FragColor = vec4(min(vTint, 1.0), 1.0);
-  #include <colorspace_fragment>
-}`;
+/** Objects for the math of one frame, so that the playback creates none. */
+const makeScratch = () => ({
+  at: new Vector3(),
+  up: new Vector3(),
+  toCamera: new Vector3(),
+  shownUp: new Vector3(),
+  forward: new Vector3(),
+  left: new Vector3(),
+  lean: new Quaternion(),
+  goal: new Quaternion(),
+  basis: new Matrix4(),
+});
 
 function VehicleModel({ view }: { view: JourneyView }) {
   const camera = useThree((state) => state.camera) as PerspectiveCamera;
-  const height = useThree((state) => state.size.height);
+  const size = useThree((state) => state.size);
   const invalidate = useThree((state) => state.invalidate);
-  const mesh = useMemo(() => {
-    const material = new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT });
-    // Transparent objects draw last, and the routes are transparent.
-    material.transparent = true;
-    const mesh = new Mesh(modelOf('other'), material);
+  useReadyModels(view);
+  const { group, mesh, shadow } = useMemo(() => {
+    const mesh = new Mesh(new BufferGeometry(), makeVehicleMaterial());
     mesh.frustumCulled = false;
     mesh.renderOrder = 5;
-    mesh.visible = false;
-    return mesh;
+    const shadow = makeVehicleShadow();
+    shadow.mesh.renderOrder = 4.9;
+    const group = new Group().add(shadow.mesh, mesh);
+    group.visible = false;
+    return { group, mesh, shadow };
   }, []);
-  useEffect(() => () => mesh.material.dispose(), [mesh]);
+  useEffect(
+    () => () => {
+      mesh.material.dispose();
+      shadow.mesh.material.dispose();
+      shadow.mesh.geometry.dispose();
+    },
+    [mesh, shadow],
+  );
   const reduceMotion = useRef(matchMedia('(prefers-reduced-motion: reduce)'));
+  const scratch = useRef(makeScratch());
 
-  useShotFrame((_, delta) => {
+  useShotFrame(({ spanKm }, delta) => {
     const vehicle = currentVehicle(view);
-    const wasVisible = mesh.visible;
-    mesh.visible = false;
+    const wasVisible = group.visible;
+    group.visible = false;
     if (!vehicle) return;
-    const at = new Vector3(...vehicle.position);
+    const { at, up, toCamera, shownUp, forward, left, lean, goal, basis } = scratch.current;
+    at.set(...vehicle.position);
     if (isBehindGlobe(at, camera)) return;
-    mesh.visible = true;
-    mesh.geometry = modelOf(vehicle.mode);
+    group.visible = true;
+    const model = modelOf(vehicle.mode);
+    mesh.geometry = model.shape;
+    shadow.fit(model.footprint);
 
-    const up = at.clone().normalize();
-    const toCamera = camera.position.clone().sub(at).normalize();
-    const screenUp = new Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
-    screenUp.addScaledVector(toCamera, -screenUp.dot(toCamera)).normalize();
-    const shownUp = toCamera
-      .clone()
-      .multiplyScalar(Math.cos(VIEW_ANGLE))
-      .addScaledVector(screenUp, Math.sin(VIEW_ANGLE));
+    up.copy(at).normalize();
+    toCamera.copy(camera.position).sub(at).normalize();
+    // First the up of the window, without its part along the line of sight.
+    shownUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    shownUp.addScaledVector(toCamera, -shownUp.dot(toCamera)).normalize();
+    shownUp.multiplyScalar(Math.sin(VIEW_ANGLE)).addScaledVector(toCamera, Math.cos(VIEW_ANGLE));
 
-    const forward = vehicle.heading
-      ? new Vector3(...vehicle.heading)
-      : new Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+    if (vehicle.heading) forward.set(...vehicle.heading);
+    else forward.set(1, 0, 0).applyQuaternion(camera.quaternion);
     forward.addScaledVector(up, -forward.dot(up)).normalize();
-    forward.applyQuaternion(new Quaternion().setFromUnitVectors(up, shownUp));
-    const goal = new Quaternion().setFromRotationMatrix(
-      new Matrix4().makeBasis(new Vector3().crossVectors(shownUp, forward), shownUp, forward),
-    );
-    if (!wasVisible || reduceMotion.current.matches) mesh.quaternion.copy(goal);
+    forward.applyQuaternion(lean.setFromUnitVectors(up, shownUp));
+    left.crossVectors(shownUp, forward);
+    goal.setFromRotationMatrix(basis.makeBasis(left, shownUp, forward));
+    if (!wasVisible || reduceMotion.current.matches) group.quaternion.copy(goal);
     else {
-      mesh.quaternion.slerp(goal, 1 - Math.exp(-Math.min(delta, 0.05) * TURN_RATE));
-      if (mesh.quaternion.angleTo(goal) > 0.01) invalidate();
+      group.quaternion.slerp(goal, 1 - Math.exp(-Math.min(delta, 0.05) * TURN_RATE));
+      if (group.quaternion.angleTo(goal) > 0.01) invalidate();
     }
 
-    const depth = -at.clone().applyMatrix4(camera.matrixWorldInverse).z;
-    const unitsPerPixel = (2 * Math.tan((camera.fov * Math.PI) / 360) * depth) / height;
-    mesh.position.copy(at);
-    mesh.scale.setScalar(MODEL_PIXELS * unitsPerPixel);
+    group.position.copy(at);
+    const depth = -at.applyMatrix4(camera.matrixWorldInverse).z;
+    const unitsPerPixel = (2 * Math.tan((camera.fov * Math.PI) / 360) * depth) / size.height;
+    const pixels = vehiclePixels(vehicle.mode, spanKm, Math.min(size.width, size.height));
+    group.scale.setScalar(pixels * unitsPerPixel);
   });
 
-  return <primitive object={mesh} />;
+  return <primitive object={group} />;
 }
 
 /** Moves the badge that `VehicleBadge` draws over the canvas. */

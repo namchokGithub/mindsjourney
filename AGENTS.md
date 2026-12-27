@@ -89,6 +89,7 @@ pnpm places        # Rebuild the places of interest from the same extract (Node 
 pnpm sample-data   # Rebuild the synthetic sample in public/sample/
 ```
 
+- `/vehicle-preview.html` in `pnpm dev` shows all 3D vehicle models. Drag to turn them. Add `?turn=130`, `?span=200` (real size), or `?ground=geo`.
 - `node scripts/build-sample.mjs --out FILE --format ios` writes an iOS export. Add `--mb 100` for a large file. Write test files outside the repository.
 
 - Use existing project scripts, tooling, package manager, and lockfile conventions.
