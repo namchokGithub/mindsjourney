@@ -6,6 +6,7 @@ import { setFollowing, showCap, useCameraStore, zoomBy } from '@/globe/camera-st
 import type { JourneyView } from '@/view/types';
 import { MapPanel, ResetMapButton } from './map-panel';
 import { PackDownloads } from './pack-status';
+import { VehicleMenu } from './vehicle-menu';
 
 /** The progress shows the download of its regions itself. */
 const MAP_PACKS = ['geo', 'satellite', 'roads', 'streets', 'poi'] as const;
@@ -46,7 +47,7 @@ export function FollowButton() {
   const isFollowing = useCameraStore((state) => state.isFollowing);
   if (isFollowing) return null;
   return (
-    <Button size="sm" variant="secondary" onClick={() => setFollowing(true)}>
+    <Button data-follow size="sm" variant="secondary" onClick={() => setFollowing(true)}>
       <LocateFixed />
       <span className="max-sm:sr-only">{copy.camera.follow}</span>
     </Button>
@@ -122,6 +123,7 @@ export function MapControls({
             <Layers />
           </Button>
         )}
+        <VehicleMenu />
       </div>
       <FollowButton />
     </div>

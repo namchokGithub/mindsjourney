@@ -428,7 +428,7 @@ export function App() {
             ref={measureBottom}
             className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex max-h-[calc(100dvh-15rem)] flex-col justify-end gap-2 pb-[env(safe-area-inset-bottom)] *:pointer-events-auto sm:inset-x-4 sm:bottom-4"
           >
-            <div className="pointer-events-none! relative flex shrink-0 items-center justify-between *:pointer-events-auto">
+            <div className="group/controls pointer-events-none! relative flex shrink-0 items-center justify-between *:pointer-events-auto">
               {isFocusMode ? (
                 <FollowButton />
               ) : (
@@ -458,7 +458,10 @@ export function App() {
                   onClick={toggleSummary}
                 >
                   <ChartNoAxesColumn />
-                  <span className="max-[380px]:sr-only">{copy.stats.open}</span>
+                  {/* The follow button needs the space of the text. */}
+                  <span className="max-[380px]:sr-only max-[430px]:group-has-data-follow/controls:sr-only">
+                    {copy.stats.open}
+                  </span>
                 </Button>
               )}
             </div>

@@ -140,6 +140,16 @@ export const copy = {
     showAll: 'Show the whole journey',
     follow: 'Follow',
   },
+  vehicle: {
+    label: 'Vehicle style',
+    title: 'Vehicle',
+    when: 'Shows during playback.',
+    styles: {
+      dot: { name: 'Minimal Dot', hint: 'A glowing dot at the end of the route' },
+      icon: { name: '2D Icon', hint: 'The transport icon, with a tip that shows the direction' },
+      model: { name: '3D Model', hint: 'A low-poly model that turns with the route' },
+    } satisfies Record<VehicleStyleName, { name: string; hint: string }>,
+  },
   map: {
     label: 'Map settings',
     title: 'Map',
@@ -151,14 +161,7 @@ export const copy = {
       style: 'Map style',
       ground: 'Roads and places in Thailand',
       layer: 'Visualization',
-      vehicle: 'Vehicle',
     },
-    vehicles: {
-      dot: { name: 'Minimal Dot', hint: 'A glowing dot at the end of the route' },
-      icon: { name: '2D Icon', hint: 'The transport icon, with a tip that shows the direction' },
-      model: { name: '3D Model', hint: 'A low-poly model that turns with the route' },
-    } satisfies Record<VehicleStyleName, { name: string; hint: string }>,
-    vehicleWhen: 'Shows during playback.',
     styles: {
       dark: { name: 'Dark', hint: 'Muted land and roads' },
       geo: { name: 'Geo', hint: 'Mountains and lakes' },

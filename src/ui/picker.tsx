@@ -7,6 +7,12 @@ export const SEGMENTS = 'grid gap-0.5 rounded-lg bg-background/60 p-0.5 ring-1 r
 export const SEGMENT =
   'flex min-h-11 flex-col items-center justify-center gap-1 rounded-md text-muted-foreground transition-colors hover:text-foreground data-[state=on]:bg-secondary data-[state=on]:font-medium data-[state=on]:text-foreground';
 
+/** A choice with a picture above its name. */
+export const TILE =
+  'group flex min-w-0 flex-col gap-1.5 rounded-lg p-1 text-center text-muted-foreground transition-colors hover:text-foreground data-[state=on]:font-medium data-[state=on]:text-foreground';
+export const TILE_PICTURE =
+  'relative block overflow-hidden rounded-md bg-background ring-1 ring-white/15 transition-shadow group-hover:ring-white/40 group-data-[state=on]:ring-2 group-data-[state=on]:ring-ring';
+
 /**
  * One choice out of a few. The arrow keys only move the focus, because a choice can start a large
  * download.
