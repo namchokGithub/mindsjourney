@@ -153,7 +153,6 @@ export default function ShareEditor({
   const [isHiding, setIsHiding] = useState(true);
   const [hasOutlines, setHasOutlines] = useState(false);
   const [outlines, setOutlines] = useState<Outlines | null>(null);
-  const [hasWatermark, setHasWatermark] = useState(true);
   const [chosen, setChosen] = useState<FigureName[]>(
     trip ? ['distance', 'time'] : ['distance', 'trips', 'places', 'days'],
   );
@@ -198,11 +197,11 @@ export default function ShareEditor({
       style,
       ratio,
       outlines: hasOutlines ? outlines : null,
-      watermark: hasWatermark ? copy.appName : null,
+      watermark: copy.appName,
     };
     card.current = buildCard(subject, trip !== null, options, texts, createMeasure(context));
     paintCard(context, card.current);
-  }, [subject, trip, style, look, ratio, hasOutlines, outlines, hasWatermark, texts, isFontReady]);
+  }, [subject, trip, style, look, ratio, hasOutlines, outlines, texts, isFontReady]);
 
   const makeSvg = async () =>
     // Without the font other fonts take its place.
@@ -478,13 +477,6 @@ export default function ShareEditor({
                     })}
                   </div>
                 </Field>
-                <div className="-mx-2">
-                  <Switch
-                    text={copy.share.watermark}
-                    isOn={hasWatermark}
-                    onChange={setHasWatermark}
-                  />
-                </div>
               </div>
 
               <div className="flex shrink-0 flex-col gap-2 border-t border-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">

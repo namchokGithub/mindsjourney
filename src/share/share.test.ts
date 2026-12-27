@@ -8,6 +8,7 @@ import { buildTrack } from '@/timeline/build-legs';
 import { buildView } from '@/view/build-view';
 import {
   COLORINGS,
+  type Card,
   type CardOptions,
   RATIO_NAMES,
   STYLE_LOOKS,
@@ -189,7 +190,7 @@ describe('buildCard', () => {
     style: 'minimal',
     ratio: '4:5',
     outlines: null,
-    watermark: null,
+    watermark: 'App',
   };
   const texts = {
     title: 'Title',
@@ -209,6 +210,9 @@ describe('buildCard', () => {
     ],
     times: [T0, T0 + HOUR],
   });
+  /** Without the curve in the logo. */
+  const routesOf = ({ shapes }: Card) =>
+    shapes.filter((shape) => shape.kind === 'path').filter(({ width }) => width !== 3);
   const draw = (lines: RouteLine[], changes: Partial<CardOptions> = {}) => {
     const card = buildCard(
       { items: view.items, lines, stops: [MALL, FAR] },
@@ -217,7 +221,7 @@ describe('buildCard', () => {
       texts,
       measure,
     );
-    const paths = card.shapes.filter((shape) => shape.kind === 'path');
+    const paths = routesOf(card);
     return { card, paths, numbers: paths.flatMap(({ d }) => numbersOf(d)) };
   };
 
@@ -262,13 +266,13 @@ describe('buildCard', () => {
       { ...view.items.find((item) => item.kind === 'leg')!, mode: 'flight', distanceMeters: 9 },
     ] as typeof view.items;
     const look = { ...options, coloring: 'mode' } as const;
-    const { shapes } = buildCard({ items, lines, stops: [] }, true, look, texts, measure);
-    const words = shapes.flatMap((shape) => (shape.kind === 'text' ? [shape.text] : []));
+    const card = buildCard({ items, lines, stops: [] }, true, look, texts, measure);
+    const words = card.shapes.flatMap((shape) => (shape.kind === 'text' ? [shape.text] : []));
     expect(words.filter((word) => word === 'Ferry' || word === 'Flight')).toEqual([
       'Flight',
       'Ferry',
     ]);
-    const colors = shapes.flatMap((shape) => (shape.kind === 'path' ? [shape.stroke] : []));
+    const colors = routesOf(card).map(({ stroke }) => stroke);
     expect(new Set(colors).size).toBe(2);
   });
 

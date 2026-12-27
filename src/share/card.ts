@@ -140,8 +140,8 @@ export type CardOptions = Look & {
   ratio: Ratio;
   /** Coasts and borders behind the route, or null without them. */
   outlines: Outlines | null;
-  /** The app name, or null without the watermark. */
-  watermark: string | null;
+  /** The app name, next to the logo. */
+  watermark: string;
 };
 
 export type CardTexts = {
@@ -554,7 +554,7 @@ export function buildCard(
     const at = { kind: 'text', x: MARGIN, fill: ink, align: 'left' } as const;
     const titleY = headline - size * 0.8 - 24;
     const legend = drawLegend(titleY, textWidth);
-    const routeTop = watermark ? top + 70 : top;
+    const routeTop = top + 70;
     const routeBox = isLandscape
       ? { x: MARGIN + inner * 0.5, y: top, width: inner * 0.5, height: bottom - top }
       : {
@@ -577,7 +577,7 @@ export function buildCard(
     const titleY = figuresTop - 32;
     const legend = drawLegend(titleY, inner);
     const textTop = hasTimeBar ? titleY - 66 : titleY - 36 - legend.height;
-    const routeTop = watermark ? top + 70 : top;
+    const routeTop = top + 70;
     shapes.push(
       ...drawRoute(
         subject,
@@ -607,6 +607,6 @@ export function buildCard(
     shapes.push(...drawFigures(figures, { x: MARGIN, y: bottom, width: inner }, 62, ink, measure));
   }
 
-  if (watermark) shapes.push(...drawWatermark(watermark, MARGIN, top + 20, ink));
+  shapes.push(...drawWatermark(watermark, MARGIN, top + 20, ink));
   return { width, height, shapes };
 }

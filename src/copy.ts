@@ -293,7 +293,6 @@ export const copy = {
         'Your file marks no home or work, so nothing is hidden. Check the ends of the routes.',
     },
     exposed: 'The picture can show where you live or work.',
-    watermark: { name: 'MindsJourney logo', hint: 'In the corner of the card' },
     empty: 'No routes to draw. Choose other dates.',
     allHidden: 'All routes are close to home or work, so nothing is left to draw.',
     send: 'Share',
