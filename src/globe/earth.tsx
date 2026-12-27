@@ -15,7 +15,15 @@ import { GLOBE_RADIUS, toUnit } from '@/domain/geo';
 import { fetchCountries } from '@/places/map-files';
 import type { Country } from '@/places/place-lookup';
 import { DETAIL_SPAN_KM } from './detail-layers';
-import { type FlatSurface, type MapStyle, DARK_SURFACE, useMapStyle } from './map-styles';
+import { crossfadeMap } from './crossfade';
+import {
+  type FlatSurface,
+  type MapStyle,
+  DARK_SURFACE,
+  MAP_STYLES,
+  useDrawnStyleStore,
+  useMapStyleStore,
+} from './map-styles';
 import { GLOBE_COLORS } from './palette';
 import { useShotFrame } from './use-shot-frame';
 
@@ -142,13 +150,16 @@ export function Earth({
     };
   }, [invalidate, onError]);
 
-  const style = useMapStyle();
+  const name = useMapStyleStore((state) => state.name);
   useEffect(() => {
     if (!earth) return;
     let isStale = false;
     const { material, borders } = earth;
+    const style: MapStyle = MAP_STYLES[name];
     loadSurface(earth.countries, style.surface).then(({ map, tint }) => {
       if (isStale) return map.dispose();
+      if (material.map) crossfadeMap();
+      useDrawnStyleStore.setState({ name });
       material.map?.dispose();
       material.map = map;
       material.color.set(tint);
@@ -161,7 +172,7 @@ export function Earth({
     return () => {
       isStale = true;
     };
-  }, [earth, style, invalidate, onReady]);
+  }, [earth, name, invalidate, onReady]);
 
   useShotFrame(({ spanKm }) => {
     // The detailed coastline replaces this simplified one near the ground.

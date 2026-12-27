@@ -92,6 +92,11 @@
       0 0 4px #04070f,
       0 0 2px #04070f;
   }
+  .globe-label,
+  .globe-street,
+  .globe-poi {
+    animation: label-show 0.3s;
+  }
   .globe-label::before {
     content: '';
     @apply absolute top-1.5 -left-0.5 size-1 rounded-full bg-current;
@@ -122,6 +127,13 @@
   }
   .globe-label-place::before {
     content: none;
+  }
+}
+
+/* Only the opacity, because the globe moves the labels with a transform. */
+@keyframes label-show {
+  from {
+    opacity: 0;
   }
 }
 

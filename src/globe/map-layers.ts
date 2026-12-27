@@ -7,7 +7,5 @@ export type MapLayerName = (typeof MAP_LAYER_NAMES)[number];
 /** Layers that show the whole date range at once, with faint gray routes under them. */
 export const isOverview = (layer: MapLayerName) => layer === 'heatmap' || layer === 'flow';
 
-export const { useChoice: useMapLayerStore, choose: setMapLayer } = createSavedChoice(
-  'mindsjourney.map-layer',
-  MAP_LAYER_NAMES,
-);
+export const mapLayerChoice = createSavedChoice('mindsjourney.map-layer', MAP_LAYER_NAMES);
+export const { useChoice: useMapLayerStore, choose: setMapLayer } = mapLayerChoice;

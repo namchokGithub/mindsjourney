@@ -98,7 +98,7 @@ pnpm sample-data   # Rebuild the synthetic sample in public/sample/
 mindsjourney/
   scripts/          # Map data and synthetic sample generators
   public/map/       # Generated map data. Edit only LICENSES.md by hand.
-  public/images/    # Logo and app icons
+  public/images/    # Logo, app icons, and map style previews
   public/sample/    # Generated synthetic Timeline export
   src/
     domain/         # Types, geometry, time and search helpers

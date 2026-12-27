@@ -13,10 +13,11 @@ import { FIELD_OF_VIEW, type Shot } from './camera-model';
 import { openCluster, useCameraStore } from './camera-store';
 import { ClusterCounts } from './cluster-counts';
 import { capOfCluster, diameterOf, drawn, isInseparable } from './cluster-store';
+import { Crossfade } from './crossfade';
 import { Detail } from './detail';
 import { Earth } from './earth';
 import { useMapLayerStore } from './map-layers';
-import { useMapStyle, useMapStyleStore } from './map-styles';
+import { useDrawnStyleStore, useMapStyle } from './map-styles';
 import { FlowMap } from './flow';
 import { TripHighlight } from './trip-highlight';
 import { pickTrip } from './pick-trip';
@@ -52,7 +53,7 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
   const streets = useStreetsStore((state) => state.name);
   const hasStreets = streets !== 'off';
   const hasPoi = usePoiStore((state) => state.name) === 'on';
-  const style = useMapStyleStore((state) => state.name);
+  const style = useDrawnStyleStore((state) => state.name);
   const layer = useMapLayerStore((state) => state.name);
   const selection = useViewStore((state) => state.selection);
   const coveredBottom = useCameraStore((state) => state.covered.bottom);
@@ -67,6 +68,7 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
   }, []);
   const [initialShot] = useState(() => useCameraStore.getState().goal);
 
+  const oldPicture = useRef<HTMLCanvasElement>(null);
   const labels = useRef<HTMLDivElement>(null);
   const scaleBar = useRef<HTMLDivElement>(null);
   const scaleText = useRef<HTMLSpanElement>(null);
@@ -127,6 +129,7 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
           }}
         >
           <CameraRig onClick={handleClick} />
+          <Crossfade canvas={oldPicture} />
           <Earth hasDetail={() => hasDetail.current} onReady={handleReady} onError={onError} />
           {(style === 'geo' || style === 'satellite') && <SharpGround key={style} style={style} />}
           {/* The first screen shows only the whole globe, so it needs no roads yet. */}
@@ -145,6 +148,13 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
           <Overlay refs={refs} places={namedPlaces} selected={selected} />
         </Canvas>
       </ShotContext>
+      <canvas
+        ref={oldPicture}
+        width={0}
+        height={0}
+        aria-hidden
+        className="pointer-events-none absolute inset-0 size-full opacity-0"
+      />
       {hasPoi && <PoiSymbols />}
       <div ref={labels} aria-hidden className="pointer-events-none absolute inset-0" />
       <div ref={anchor} aria-hidden className="pointer-events-none absolute top-0 left-0 size-0">

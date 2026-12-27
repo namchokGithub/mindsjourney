@@ -1,6 +1,7 @@
 import type { PlaceKind, TransportMode } from '@/domain/types';
 import type { MapLayerName } from '@/globe/map-layers';
 import type { PackGroup } from '@/globe/map-packs';
+import type { PackState } from '@/globe/pack-store';
 import type { StreetChoice } from '@/globe/street-store';
 import type { MapStyleName } from '@/globe/map-styles';
 import type { ImportFailure } from '@/import/messages';
@@ -105,15 +106,21 @@ export const copy = {
     follow: 'Follow',
   },
   map: {
-    label: 'Map style and layer',
-    style: 'Map',
+    label: 'Map settings',
+    title: 'Map',
+    subtitle: (style: string, layer: string) => `${style} · ${layer}`,
+    reset: 'Reset the map to its defaults',
+    resetShort: 'Reset',
+    offline: 'You are offline. Saved maps still work.',
+    sections: {
+      style: 'Map style',
+      ground: 'Roads and places in Thailand',
+      layer: 'Visualization',
+    },
     styles: {
       dark: { name: 'Dark', hint: 'Muted land and roads' },
-      geo: { name: 'Geo', hint: 'Mountains and lakes, loads 6 MB once' },
-      satellite: {
-        name: 'Satellite',
-        hint: 'NASA and Copernicus Sentinel 2025–2026, loads 25 MB once',
-      },
+      geo: { name: 'Geo', hint: 'Mountains and lakes' },
+      satellite: { name: 'Satellite', hint: 'NASA and Copernicus Sentinel 2025–2026' },
       mono: { name: 'Mono', hint: 'Black and white, so routes stand out' },
     } satisfies Record<MapStyleName, { name: string; hint: string }>,
     loading: (style: string) => `Loading ${style}`,
@@ -125,22 +132,32 @@ export const copy = {
       streets: { name: 'streets', failed: 'The small streets did not load.' },
       poi: { name: 'places', failed: 'The places of interest did not load.' },
     } satisfies Record<PackGroup, { name: string; failed: string }>,
-    roads: 'Roads in Thailand',
+    megabytes: (size: number) => `${size} MB`,
+    percent: (value: number) => `${value}%`,
+    states: {
+      loading: 'Loading',
+      failed: 'Failed',
+      saved: 'Saved',
+      unreachable: 'Not saved',
+      missing: 'Not saved',
+    } satisfies Record<PackState, string>,
+    roads: 'Roads',
     streets: {
-      main: { name: 'Main roads', hint: 'With their names, loads 4 MB once' },
-      all: { name: 'All streets', hint: 'Sois too, loads another 34 MB once' },
-      off: { name: 'Off', hint: 'Only the coarse roads of the world map' },
-    } satisfies Record<StreetChoice, { name: string; hint: string }>,
+      main: 'Main roads',
+      all: 'All streets',
+      off: 'Off',
+    } satisfies Record<StreetChoice, string>,
+    groundValue: (streets: string, hasPlaces: boolean) =>
+      hasPlaces ? `${streets} + places` : streets,
     poi: {
       name: 'Places of interest',
-      hint: 'Sights, stations, shops, food in Thailand, loads 3 MB once',
+      hint: 'Sights, stations, shops, food',
     },
     credit: '© OpenStreetMap contributors',
     retry: 'Try again',
-    layer: 'Show',
     layers: {
       routes: { name: 'Routes', hint: 'Colored by transport' },
-      frequency: { name: 'Route frequency', hint: 'Colored by number of trips' },
+      frequency: { name: 'Frequency', hint: 'Colored by number of trips' },
       heatmap: { name: 'Heatmap', hint: 'Where you spent the most time' },
       exploration: { name: 'Exploration', hint: 'Fog covers where you have not been' },
       flow: { name: 'Flow map', hint: 'Places you travel between most' },

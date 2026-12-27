@@ -7,16 +7,23 @@ import { useCameraStore } from '@/globe/camera-store';
 const SWIPE_PIXELS = 24;
 
 type DetailsProps = {
-  ref: Ref<HTMLElement>;
+  ref?: Ref<HTMLElement>;
   title: string;
   subtitle: string;
   /** Leaves the place or trip and shows the summary again. */
   onBack?: () => void;
   onEscape: () => void;
+  /** Buttons in the heading. */
+  actions?: ReactNode;
   children: ReactNode;
 };
 
-function Heading({ title, subtitle, onBack }: Pick<DetailsProps, 'title' | 'subtitle' | 'onBack'>) {
+function Heading({
+  title,
+  subtitle,
+  onBack,
+  actions,
+}: Pick<DetailsProps, 'title' | 'subtitle' | 'onBack' | 'actions'>) {
   return (
     <>
       {onBack && (
@@ -28,6 +35,7 @@ function Heading({ title, subtitle, onBack }: Pick<DetailsProps, 'title' | 'subt
         <h2 className="line-clamp-2 leading-snug font-medium text-balance">{title}</h2>
         <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
       </div>
+      {actions}
     </>
   );
 }
@@ -88,7 +96,12 @@ export function DetailsSheet({
       ref={ref}
       tabIndex={-1}
       aria-label={heading.title}
-      onKeyDown={(event) => event.key === 'Escape' && onEscape()}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        // The shortcut of the window would also leave the selected place or trip.
+        event.stopPropagation();
+        onEscape();
+      }}
       className="panel mx-auto flex min-h-17 w-full max-w-lg flex-col animate-in outline-none fade-in-0 slide-in-from-bottom-4 motion-reduce:animate-none"
     >
       <div

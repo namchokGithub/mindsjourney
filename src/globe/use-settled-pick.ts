@@ -10,8 +10,14 @@ const MOVING_PICK_MS = 700;
 
 /** Runs `pick` after the camera or the version changed, but not in every frame. */
 export function useSettledPick(versionOf: () => string, pick: (shot: Shot) => void) {
-  const invalidate = useThree((state) => state.invalidate);
-  const last = useRef({ shot: null as Shot | null, version: '', pickedAt: 0, isStale: true });
+  const { camera, invalidate } = useThree();
+  const last = useRef({
+    shot: null as Shot | null,
+    slide: '',
+    version: '',
+    pickedAt: 0,
+    isStale: true,
+  });
   const timer = useRef(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -19,9 +25,15 @@ export function useSettledPick(versionOf: () => string, pick: (shot: Shot) => vo
     const state = last.current;
     const now = performance.now();
     const version = versionOf();
-    const isMoving = state.shot?.center !== shot.center || state.shot.spanKm !== shot.spanKm;
+    // A panel that opens or closes slides the picture, but the camera shows the same shot.
+    const slide = camera.projectionMatrix.elements.slice(8, 10).join(' ');
+    const isMoving =
+      state.shot?.center !== shot.center ||
+      state.shot.spanKm !== shot.spanKm ||
+      state.slide !== slide;
     if (isMoving || state.version !== version) state.isStale = true;
     state.shot = { ...shot };
+    state.slide = slide;
     state.version = version;
     if (state.isStale && now - state.pickedAt > (isMoving ? MOVING_PICK_MS : REST_MS)) {
       pick(shot);

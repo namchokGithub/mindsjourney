@@ -49,6 +49,8 @@ const RENDER_ORDER = {
 };
 /** One tile needs about 6 MB of graphics memory. */
 const MAX_TILES = 40;
+/** A picture fades in after it is decoded. */
+const FADE_MS = 250;
 
 /** A curved patch of ground. Its border is transparent where the whole picture ends. */
 function buildPatch({ level, bounds, area }: PackImage): BufferGeometry {
@@ -91,6 +93,7 @@ type Patch = {
   mesh: Mesh<BufferGeometry, MeshBasicMaterial>;
   picture: Blob;
   state: 'empty' | 'loading' | 'ready';
+  readyAt: number;
   /** Counts loads, so that a picture that was dropped while decoding is not used. */
   loads: number;
 };
@@ -107,7 +110,7 @@ function makePatch(image: PackImage): Patch {
   mesh.renderOrder = RENDER_ORDER[level];
   mesh.visible = false;
   const center = toUnit((bounds.south + bounds.north) / 2, (bounds.west + bounds.east) / 2);
-  return { level, center, mesh, picture, state: 'empty', loads: 0 };
+  return { level, center, mesh, picture, state: 'empty', readyAt: 0, loads: 0 };
 }
 
 function release(patch: Patch) {
@@ -165,6 +168,7 @@ export function SharpGround({ style }: { style: 'geo' | 'satellite' }) {
     patch.mesh.material.map = texture;
     patch.mesh.material.needsUpdate = true;
     patch.state = 'ready';
+    patch.readyAt = performance.now();
     invalidate();
   };
 
@@ -190,6 +194,7 @@ export function SharpGround({ style }: { style: 'geo' | 'satellite' }) {
         )
         .slice(0, MAX_TILES),
     );
+    const now = performance.now();
     for (const patch of scene.patches) {
       if (!wanted.has(patch)) {
         if (patch.state !== 'empty') release(patch);
@@ -199,9 +204,10 @@ export function SharpGround({ style }: { style: 'geo' | 'satellite' }) {
       patch.mesh.visible = patch.state === 'ready';
       const limit = MAX_METERS_PER_PIXEL[patch.level];
       // Tiles show the same picture as the larger one below them, so they need no fade.
-      patch.mesh.material.opacity = isTile(patch)
-        ? 1
-        : Math.min(1, (limit - metersPerPixel) / (limit * 0.5));
+      const fade = Math.min(1, (now - patch.readyAt) / FADE_MS);
+      if (patch.mesh.visible && fade < 1) invalidate();
+      patch.mesh.material.opacity =
+        fade * (isTile(patch) ? 1 : Math.min(1, (limit - metersPerPixel) / (limit * 0.5)));
     }
   });
 

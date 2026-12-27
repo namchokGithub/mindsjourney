@@ -25,6 +25,7 @@ import { Hint } from './hint';
 import { ImportStatus } from './import-status';
 import { Logo } from './logo';
 import { FollowButton, MapControls } from './map-controls';
+import { MapSheet } from './map-sheet';
 import { ModeStrip } from './mode-strip';
 import { PlaceInspector } from './place-inspector';
 import { PlaceList } from './place-list';
@@ -87,6 +88,9 @@ export function App() {
   /** What the user expanded or collapsed. Most details open collapsed, so that the globe stays in view. */
   const [toggledKey, setToggledKey] = useState<string | null>(null);
   const isWide = useIsWide();
+  /** What the details showed when the map panel opened. The panel closes when that changes. */
+  const [mapPanelKey, setMapPanelKey] = useState<string | null>(null);
+  const [isMapSheetExpanded, setIsMapSheetExpanded] = useState(true);
   const [hasGlobeFailed, setHasGlobeFailed] = useState(false);
   const { isDragging, chooseFile, input, onInputChange } = useFileImport();
   const [isFocusMode, setIsFocusMode] = useState(false);
@@ -126,6 +130,12 @@ export function App() {
     [view, labels, nameOf],
   );
   const detailsKey = keyOf(selection);
+  if (mapPanelKey !== null && mapPanelKey !== detailsKey) setMapPanelKey(null);
+  const isMapPanelOpen = mapPanelKey === detailsKey;
+  const setMapPanelOpen = (isOpen: boolean) => {
+    setMapPanelKey(isOpen ? detailsKey : null);
+    setIsMapSheetExpanded(true);
+  };
   const place =
     selection?.kind === 'place'
       ? view?.places.find(({ placeKey }) => placeKey === selection.placeKey)
@@ -167,7 +177,8 @@ export function App() {
     setIsSummaryOpen(false);
   };
   const toggleSummary = () => {
-    if (isSummaryOpen && !selection) return closeSheet();
+    setMapPanelOpen(false);
+    if (isSummaryOpen && !selection && !isMapPanelOpen) return closeSheet();
     clearSelection();
     setIsSummaryOpen(true);
     setToggledKey(SUMMARY);
@@ -237,7 +248,9 @@ export function App() {
       ),
     };
   };
-  const isSheetOpen = !isWide && !isFocusMode && (selection !== null || isSummaryOpen);
+  const isMapSheetOpen = !isWide && !isFocusMode && isMapPanelOpen;
+  const isSheetOpen =
+    !isWide && !isFocusMode && !isMapSheetOpen && (selection !== null || isSummaryOpen);
   // The heading of a list or a comparison says too little on its own.
   const opensExpanded = selection?.kind === 'places' || selection?.kind === 'compare';
   const isSheetExpanded = isSheetOpen && (toggledKey === detailsKey) !== opensExpanded;
@@ -313,14 +326,18 @@ export function App() {
             </div>
           </header>
 
-          {!isWide && !isFocusMode && !isSheetExpanded && view.statistics.modes.length > 0 && (
-            <div className="pointer-events-none absolute inset-x-3 top-17 z-10 sm:inset-x-4 *:pointer-events-auto pointer-coarse:top-19">
-              <ModeStrip
-                modes={view.statistics.modes.map(({ mode }) => mode)}
-                hiddenModes={hiddenModes}
-              />
-            </div>
-          )}
+          {!isWide &&
+            !isFocusMode &&
+            !isSheetExpanded &&
+            !(isMapSheetOpen && isMapSheetExpanded) &&
+            view.statistics.modes.length > 0 && (
+              <div className="pointer-events-none absolute inset-x-3 top-17 z-10 sm:inset-x-4 *:pointer-events-auto pointer-coarse:top-19">
+                <ModeStrip
+                  modes={view.statistics.modes.map(({ mode }) => mode)}
+                  hiddenModes={hiddenModes}
+                />
+              </div>
+            )}
 
           {isWide && !isFocusMode && (
             <DetailsColumn
@@ -338,12 +355,22 @@ export function App() {
             className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex max-h-[calc(100dvh-15rem)] flex-col justify-end gap-2 pb-[env(safe-area-inset-bottom)] *:pointer-events-auto sm:inset-x-4 sm:bottom-4"
           >
             <div className="pointer-events-none! flex shrink-0 items-center justify-between *:pointer-events-auto">
-              {isFocusMode ? <FollowButton /> : <MapControls view={view} />}
+              {isFocusMode ? (
+                <FollowButton />
+              ) : (
+                <MapControls
+                  view={view}
+                  isWide={isWide}
+                  isPanelOpen={isMapPanelOpen}
+                  showsDownloads={isMapPanelOpen && (isWide || isMapSheetExpanded)}
+                  onPanelOpenChange={setMapPanelOpen}
+                />
+              )}
               {!isWide && !isFocusMode && (
                 <Button
                   size="sm"
                   variant="secondary"
-                  aria-expanded={isSummaryOpen && !selection}
+                  aria-expanded={isSummaryOpen && !selection && !isMapPanelOpen}
                   onClick={toggleSummary}
                 >
                   <ChartNoAxesColumn />
@@ -351,6 +378,13 @@ export function App() {
                 </Button>
               )}
             </div>
+            {isMapSheetOpen && (
+              <MapSheet
+                isExpanded={isMapSheetExpanded}
+                onExpandedChange={setIsMapSheetExpanded}
+                onClose={() => setMapPanelOpen(false)}
+              />
+            )}
             {isSheetOpen && (
               <DetailsSheet
                 ref={details}

@@ -3,54 +3,20 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { copy } from '@/copy';
 import { setFollowing, showCap, useCameraStore, zoomBy } from '@/globe/camera-store';
-import { MAP_LAYER_NAMES, setMapLayer, useMapLayerStore } from '@/globe/map-layers';
-import { MAP_STYLE_NAMES, setMapStyle, useMapStyleStore } from '@/globe/map-styles';
-import { setPoi, usePoiStore } from '@/globe/poi-store';
-import { STREET_CHOICES, setStreets, useStreetsStore } from '@/globe/street-store';
-import { cn } from '@/lib/utils';
 import type { JourneyView } from '@/view/types';
-import { PackStatus } from './pack-status';
-import { Switch } from './switch';
+import { MapPanel, ResetMapButton } from './map-panel';
+import { PackDownloads } from './pack-status';
 
-function Choices<Name extends string>({
-  title,
-  names,
-  texts,
-  current,
-  onChoose,
+/** In a wide window the panel opens next to its button. */
+function MapPopover({
+  isOpen,
+  onOpenChange,
 }: {
-  title: string;
-  names: readonly Name[];
-  texts: Record<Name, { name: string; hint: string }>;
-  current: Name;
-  onChoose: (name: Name) => void;
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
 }) {
   return (
-    <div role="group" aria-label={title} className="flex flex-col gap-1">
-      <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
-      {names.map((name) => (
-        <button
-          key={name}
-          type="button"
-          aria-pressed={name === current}
-          onClick={() => onChoose(name)}
-          className={cn('row-button mx-0 w-full text-left', name === current && 'bg-white/8')}
-        >
-          <span className="block font-medium">{texts[name].name}</span>
-          <span className="block text-xs text-muted-foreground">{texts[name].hint}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function MapPicker() {
-  const style = useMapStyleStore((state) => state.name);
-  const layer = useMapLayerStore((state) => state.name);
-  const streets = useStreetsStore((state) => state.name);
-  const hasPoi = usePoiStore((state) => state.name) === 'on';
-  return (
-    <Popover>
+    <Popover open={isOpen} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <Button size="icon-sm" variant="ghost" aria-label={copy.map.label}>
           <Layers />
@@ -59,34 +25,14 @@ function MapPicker() {
       <PopoverContent
         side="top"
         align="start"
-        className="max-h-(--radix-popover-content-available-height) w-64 gap-4 overflow-y-auto p-3 text-sm"
+        aria-label={copy.map.label}
+        className="max-h-(--radix-popover-content-available-height) w-80 gap-1 overflow-y-auto p-3"
       >
-        <Choices
-          title={copy.map.style}
-          names={MAP_STYLE_NAMES}
-          texts={copy.map.styles}
-          current={style}
-          onChoose={setMapStyle}
-        />
-        <Choices
-          title={copy.map.roads}
-          names={STREET_CHOICES}
-          texts={copy.map.streets}
-          current={streets}
-          onChoose={setStreets}
-        />
-        <Switch
-          text={copy.map.poi}
-          isOn={hasPoi}
-          onChange={(isOn) => setPoi(isOn ? 'on' : 'off')}
-        />
-        <Choices
-          title={copy.map.layer}
-          names={MAP_LAYER_NAMES}
-          texts={copy.map.layers}
-          current={layer}
-          onChoose={setMapLayer}
-        />
+        <div className="flex items-center justify-between">
+          <h2 className="font-medium">{copy.map.title}</h2>
+          <ResetMapButton />
+        </div>
+        <MapPanel />
       </PopoverContent>
     </Popover>
   );
@@ -104,12 +50,28 @@ export function FollowButton() {
   );
 }
 
-export function MapControls({ view }: { view: JourneyView }) {
+export function MapControls({
+  view,
+  isWide,
+  isPanelOpen,
+  showsDownloads,
+  onPanelOpenChange,
+}: {
+  view: JourneyView;
+  isWide: boolean;
+  /** In a small window the panel is a sheet that the app shows below these buttons. */
+  isPanelOpen: boolean;
+  /** The panel is open and not collapsed, so it shows the downloads itself. */
+  showsDownloads: boolean;
+  onPanelOpenChange: (isOpen: boolean) => void;
+}) {
   const { bounds } = view;
   return (
     <div className="relative flex items-center gap-2">
       {/* Above the scale bar. Out of the flow, so that the globe does not move for it. */}
-      <PackStatus className="absolute bottom-full left-0 mb-12" />
+      {!showsDownloads && (
+        <PackDownloads className="absolute bottom-full left-0 mb-12" itemClassName="panel w-64" />
+      )}
       <div className="panel flex p-1">
         <Button
           size="icon-sm"
@@ -140,7 +102,19 @@ export function MapControls({ view }: { view: JourneyView }) {
             <Globe2 />
           </Button>
         )}
-        <MapPicker />
+        {isWide ? (
+          <MapPopover isOpen={isPanelOpen} onOpenChange={onPanelOpenChange} />
+        ) : (
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label={copy.map.label}
+            aria-expanded={isPanelOpen}
+            onClick={() => onPanelOpenChange(!isPanelOpen)}
+          >
+            <Layers />
+          </Button>
+        )}
       </div>
       <FollowButton />
     </div>

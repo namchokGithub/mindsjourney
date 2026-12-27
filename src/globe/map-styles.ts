@@ -1,3 +1,4 @@
+import { create } from 'zustand';
 import type { DetailLayerName } from './detail-layers';
 import { createSavedChoice } from './saved-choice';
 
@@ -84,9 +85,14 @@ export const MAP_STYLES = {
   },
 } satisfies Record<MapStyleName, MapStyle>;
 
-export const { useChoice: useMapStyleStore, choose: setMapStyle } = createSavedChoice(
-  'mindsjourney.map-style',
-  MAP_STYLE_NAMES,
-);
+export const mapStyleChoice = createSavedChoice('mindsjourney.map-style', MAP_STYLE_NAMES);
+/** What the user chose. */
+export const { useChoice: useMapStyleStore, choose: setMapStyle } = mapStyleChoice;
 
-export const useMapStyle = (): MapStyle => MAP_STYLES[useMapStyleStore((state) => state.name)];
+/**
+ * What the globe draws. It follows the choice as soon as the surface is loaded, so that the ground,
+ * the lines, and the names change together.
+ */
+export const useDrawnStyleStore = create(() => useMapStyleStore.getState());
+
+export const useMapStyle = (): MapStyle => MAP_STYLES[useDrawnStyleStore((state) => state.name)];

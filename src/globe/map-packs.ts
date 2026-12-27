@@ -16,6 +16,8 @@ export const PACK_BYTES: Record<string, number> = {
   'streets-thailand-local-1.pack': 33_996_134,
   'places-thailand-1.pack': 2_899_005,
 };
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+export const bytesOf = (group: PackGroup) => sum(PACKS[group].map((name) => PACK_BYTES[name]));
 const urlOf = (name: string) => `${import.meta.env.BASE_URL}map/${name}`;
 const CACHE_NAME = 'mindsjourney-satellite';
 
@@ -52,6 +54,16 @@ async function loadPack(url: string, signal: AbortSignal, onBytes: OnBytes): Pro
   return pack;
 }
 
+/** The groups that work without a network. */
+export async function findSavedGroups(): Promise<PackGroup[]> {
+  if (!('caches' in globalThis)) return [];
+  const cache = await caches.open(CACHE_NAME);
+  const saved = new Set((await cache.keys()).map(({ url }) => new URL(url).pathname));
+  return (Object.keys(PACKS) as PackGroup[]).filter((group) =>
+    PACKS[group].every((name) => saved.has(urlOf(name))),
+  );
+}
+
 async function deleteOldPacks() {
   if (!('caches' in globalThis)) return;
   const cache = await caches.open(CACHE_NAME);
@@ -76,8 +88,7 @@ export async function loadPacks(
 ): Promise<boolean> {
   const { signal, onLoad, onProgress } = options;
   const names = PACKS[group];
-  const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
-  const totalBytes = sum(names.map((name) => PACK_BYTES[name]));
+  const totalBytes = bytesOf(group);
   const loaded = names.map(() => 0);
   // One missing pack must not stop the others.
   const results = await Promise.allSettled(

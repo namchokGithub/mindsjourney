@@ -8,7 +8,10 @@ export function createSavedChoice<Name extends string>(key: string, names: reado
   }));
   const choose = (name: Name) => {
     localStorage.setItem(key, name);
-    useChoice.setState({ name });
+    // Listeners start a fade, so tell them only about a real change.
+    if (useChoice.getState().name !== name) useChoice.setState({ name });
   };
-  return { useChoice, choose };
+  const reset = () => choose(names[0]);
+  const useIsDefault = () => useChoice((state) => state.name === names[0]);
+  return { useChoice, choose, reset, useIsDefault };
 }
