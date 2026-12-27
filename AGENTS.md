@@ -88,6 +88,7 @@ pnpm satellite     # Download the pictures for the Satellite style, about 2 GB (
 pnpm streets       # Download the OpenStreetMap extract of Thailand, about 0.3 GB, and rebuild the roads (Node 24)
 pnpm places        # Rebuild the places of interest from the same extract (Node 24)
 pnpm sample-data   # Rebuild the synthetic sample in public/sample/
+pnpm sample-routes # Find the routes of the sample again after a change in scripts/sample-places.mjs (network, Node 24)
 ```
 
 - `/vehicle-preview.html` in `pnpm dev` shows all 3D vehicle models. Drag to turn them. Add `?turn=130`, `?span=200` (real size), or `?ground=geo`.

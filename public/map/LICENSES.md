@@ -18,6 +18,8 @@ The MIT License of MindsJourney covers the code. The files in this folder come f
 
 The data is available under the Open Database License. The two `streets-` packs and `places-thailand-1.pack` are databases derived from it. The first two have roads only, with simplified lines. The third has names, kinds, and positions of places. All are cut into squares. The files are available under the same license. `scripts/build-streets.mjs` and `scripts/build-places.mjs` make them from the public extract. Whoever passes them on must keep this notice and the license. The app shows the credit on the map while the roads or the places of interest are on.
 
+The routes of the synthetic sample, `public/sample/Timeline.json` and `scripts/sample-routes.json`, also come from OpenStreetMap and have the same license. `scripts/build-sample-routes.mjs` finds them with the public servers of [OSRM](https://project-osrm.org/), [FOSSGIS](https://routing.openstreetmap.de/), and [Overpass](https://overpass-api.de/), and with the extract of Thailand. The person, the places they call home and work, and the dates are made up.
+
 ## Copernicus DEM
 
 Produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.

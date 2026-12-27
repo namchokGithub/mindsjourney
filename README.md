@@ -2,6 +2,12 @@
 
 MindsJourney is a local-first web app that replays your Google Maps Timeline on an interactive 3D globe. Your file stays in your browser. The app has no server, no account, and no analytics.
 
+> ทุกการเดินทางล้วนทิ้งร่องรอยไว้บนโลก แม้กาลเวลาจะพรากความทรงจำเหล่านั้นไป
+>
+> บัดนี้ ถึงเวลาเปิดเผยเส้นทางที่ถูกหลงลืม และจารึกเรื่องราวของเจ้าลงบนผืนพิภพอีกครั้ง
+>
+> ในนามของผู้สร้างระบบ ข้าขอเชื้อเชิญเจ้าเข้าสู่โลกใบนี้ ในฐานะ **Beta Tester Player** แห่งยุคแรกเริ่ม
+
 ## Run the app
 
 You need Node 22.12 or later and pnpm.

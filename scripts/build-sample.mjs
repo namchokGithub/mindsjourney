@@ -1,11 +1,13 @@
-// Writes synthetic Timeline exports. No real location history is involved.
+// Writes synthetic Timeline exports. No real location history is involved. The routes follow real
+// roads, rails, and ferry lines from sample-routes.json, which build-sample-routes.mjs makes.
 //   node scripts/build-sample.mjs                                   public/sample/Timeline.json
 //   node scripts/build-sample.mjs --out FILE --format ios           the same trips as an iOS export
 //   node scripts/build-sample.mjs --out FILE --mb 100               a large file for load tests
 import { createWriteStream } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
+import { PLACES } from './sample-places.mjs';
 
 const { values: options } = parseArgs({
   options: {
@@ -16,6 +18,8 @@ const { values: options } = parseArgs({
 });
 const isIos = options.format === 'ios';
 const MINUTE = 60_000;
+const DAYS = 182;
+const routes = JSON.parse(await readFile(new URL('sample-routes.json', import.meta.url), 'utf8'));
 
 let seed = 20240401;
 function random() {
@@ -25,39 +29,130 @@ function random() {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
-const P = {
-  home: ['sample-home', 13.7367, 100.5608, 'INFERRED_HOME', 420],
-  work: ['sample-work', 13.7246, 100.5293, 'INFERRED_WORK', 420],
-  cafe: ['sample-cafe', 13.7305, 100.5697, 'UNKNOWN', 420],
-  park: ['sample-park', 13.7307, 100.5418, 'UNKNOWN', 420],
-  gym: ['sample-gym', 13.7449, 100.5344, 'UNKNOWN', 420],
-  ayutthaya: ['sample-ayutthaya', 14.3532, 100.5689, 'UNKNOWN', 420],
-  bkk: ['sample-bkk', 13.69, 100.7501, 'UNKNOWN', 420],
-  hkt: ['sample-hkt', 8.1132, 98.3169, 'UNKNOWN', 420],
-  phuket: ['sample-phuket', 7.8843, 98.3923, 'UNKNOWN', 420],
-  phiphi: ['sample-phiphi', 7.7407, 98.7784, 'UNKNOWN', 420],
-  nrt: ['sample-nrt', 35.772, 140.3929, 'UNKNOWN', 540],
-  tokyo: ['sample-tokyo', 35.6938, 139.7034, 'UNKNOWN', 540],
-  asakusa: ['sample-asakusa', 35.7148, 139.7967, 'UNKNOWN', 540],
-  hakone: ['sample-hakone', 35.2324, 139.1069, 'UNKNOWN', 540],
-  kyoto: ['sample-kyoto', 35.0116, 135.7681, 'UNKNOWN', 540],
-  nara: ['sample-nara', 34.6851, 135.8048, 'UNKNOWN', 540],
-  kix: ['sample-kix', 34.432, 135.2304, 'UNKNOWN', 540],
-};
-const KMH = {
-  WALKING: 4.5,
-  RUNNING: 10,
-  CYCLING: 16,
-  MOTORCYCLING: 32,
-  IN_PASSENGER_VEHICLE: 45,
-  IN_BUS: 30,
-  IN_TRAIN: 140,
-  IN_SUBWAY: 33,
-  IN_FERRY: 35,
-  FLYING: 760,
+/** Trips away from home by their first day, a Monday being day 0: day, hour, minute, place, mode. */
+const JOURNEYS = {
+  24: [
+    [24, 19, 30, 'bkk', 'IN_PASSENGER_VEHICLE'],
+    [24, 23, 10, 'icn', 'FLYING'],
+    [25, 8, 0, 'seoulStation', 'IN_TRAIN'],
+    [25, 9, 30, 'seoul', 'WALKING'],
+    [25, 14, 0, 'bukchon', 'WALKING'],
+    [25, 17, 0, 'seoul', 'WALKING'],
+    [26, 11, 0, 'gangnam', 'IN_SUBWAY'],
+    [26, 20, 0, 'seoul', 'IN_SUBWAY'],
+    [27, 9, 0, 'seoulStation', 'WALKING'],
+    [27, 10, 0, 'busan', 'IN_TRAIN'],
+    [27, 13, 30, 'haeundae', 'IN_BUS'],
+    [29, 9, 0, 'pus', 'IN_PASSENGER_VEHICLE'],
+    [29, 12, 0, 'bkk', 'FLYING'],
+    [29, 18, 0, 'home', 'IN_PASSENGER_VEHICLE'],
+  ],
+  78: [
+    [78, 19, 30, 'bkk', 'IN_PASSENGER_VEHICLE'],
+    [78, 23, 0, 'nrt', 'FLYING'],
+    [79, 9, 0, 'shibuya', 'IN_TRAIN'],
+    [80, 10, 0, 'asakusa', 'IN_SUBWAY'],
+    [80, 15, 0, 'shibuya', 'IN_SUBWAY'],
+    [81, 9, 0, 'hakone', 'IN_BUS'],
+    [82, 11, 0, 'odawara', 'IN_BUS'],
+    [82, 12, 0, 'kyoto', 'IN_TRAIN'],
+    [84, 9, 0, 'nara', 'IN_TRAIN'],
+    [84, 16, 0, 'kyoto', 'IN_TRAIN'],
+    [86, 8, 0, 'kix', 'IN_BUS'],
+    [86, 11, 30, 'bkk', 'FLYING'],
+    [86, 18, 0, 'home', 'IN_PASSENGER_VEHICLE'],
+  ],
+  113: [
+    [113, 21, 0, 'bkk', 'IN_PASSENGER_VEHICLE'],
+    [114, 0, 30, 'lhr', 'FLYING'],
+    [114, 9, 0, 'london', 'IN_SUBWAY'],
+    [115, 9, 30, 'westminster', 'WALKING'],
+    [115, 12, 0, 'towerBridge', 'WALKING'],
+    [115, 16, 0, 'london', 'IN_BUS'],
+    [116, 9, 0, 'oxford', 'IN_BUS'],
+    [116, 17, 0, 'london', 'IN_BUS'],
+    [117, 9, 30, 'kingsCross', 'WALKING'],
+    [117, 10, 30, 'edinburgh', 'IN_TRAIN'],
+    [118, 10, 0, 'edinburghCastle', 'WALKING'],
+    [118, 14, 0, 'edinburgh', 'WALKING'],
+    [120, 8, 0, 'edi', 'IN_TRAM'],
+    [120, 11, 0, 'lhr', 'FLYING'],
+    [120, 16, 0, 'bkk', 'FLYING'],
+    [121, 12, 0, 'home', 'IN_PASSENGER_VEHICLE'],
+  ],
+  136: [
+    [136, 7, 0, 'bkk', 'IN_PASSENGER_VEHICLE'],
+    [136, 10, 0, 'icn', 'FLYING'],
+    [136, 20, 0, 'sfo', 'FLYING'],
+    [136, 16, 0, 'sanFrancisco', 'IN_PASSENGER_VEHICLE'],
+    [137, 9, 30, 'sausalito', 'CYCLING'],
+    [137, 14, 0, 'sfFerry', 'IN_FERRY'],
+    [137, 16, 0, 'sanFrancisco', 'WALKING'],
+    [138, 9, 0, 'monterey', 'IN_PASSENGER_VEHICLE'],
+    [139, 8, 0, 'losAngeles', 'IN_PASSENGER_VEHICLE'],
+    [140, 14, 0, 'santaMonica', 'IN_PASSENGER_VEHICLE'],
+    [140, 20, 0, 'losAngeles', 'IN_PASSENGER_VEHICLE'],
+    [141, 9, 0, 'lasVegas', 'IN_PASSENGER_VEHICLE'],
+    [142, 8, 0, 'grandCanyon', 'IN_PASSENGER_VEHICLE'],
+    [143, 11, 0, 'lasVegas', 'IN_PASSENGER_VEHICLE'],
+    [144, 8, 0, 'las', 'IN_PASSENGER_VEHICLE'],
+    [144, 10, 30, 'jfk', 'FLYING'],
+    [144, 19, 30, 'newYork', 'IN_PASSENGER_VEHICLE'],
+    [145, 10, 0, 'centralPark', 'WALKING'],
+    [145, 14, 0, 'newYork', 'WALKING'],
+    [146, 11, 0, 'brooklynBridge', 'IN_PASSENGER_VEHICLE'],
+    [146, 16, 0, 'newYork', 'IN_PASSENGER_VEHICLE'],
+    [148, 9, 0, 'jfk', 'IN_PASSENGER_VEHICLE'],
+    [148, 13, 0, 'icn', 'FLYING'],
+    [149, 19, 0, 'bkk', 'FLYING'],
+    [150, 0, 30, 'home', 'IN_PASSENGER_VEHICLE'],
+  ],
+  159: [
+    [159, 8, 0, 'rayong', 'IN_PASSENGER_VEHICLE'],
+    [159, 13, 0, 'maePhim', 'IN_PASSENGER_VEHICLE'],
+    [160, 11, 0, 'rayong', 'IN_PASSENGER_VEHICLE'],
+    [160, 13, 30, 'home', 'IN_PASSENGER_VEHICLE'],
+  ],
+  163: [
+    [163, 7, 0, 'nakhonSawan', 'IN_PASSENGER_VEHICLE'],
+    [163, 11, 30, 'chiangMai', 'IN_PASSENGER_VEHICLE'],
+    [164, 9, 0, 'doiSuthep', 'MOTORCYCLING'],
+    [164, 13, 0, 'chiangMai', 'MOTORCYCLING'],
+    [166, 9, 0, 'phitsanulok', 'IN_PASSENGER_VEHICLE'],
+    [167, 10, 0, 'home', 'IN_PASSENGER_VEHICLE'],
+  ],
+  170: [
+    [170, 8, 0, 'chumphon', 'IN_PASSENGER_VEHICLE'],
+    [171, 9, 0, 'phuket', 'IN_PASSENGER_VEHICLE'],
+    [172, 7, 30, 'rassada', 'IN_BUS'],
+    [172, 8, 30, 'phiPhi', 'IN_FERRY'],
+    [173, 14, 0, 'rassada', 'IN_FERRY'],
+    [173, 16, 0, 'phuket', 'IN_BUS'],
+    [173, 17, 0, 'phromthep', 'MOTORCYCLING'],
+    [173, 19, 30, 'phuket', 'MOTORCYCLING'],
+    [174, 9, 0, 'chumphon', 'IN_PASSENGER_VEHICLE'],
+    [175, 9, 0, 'home', 'IN_PASSENGER_VEHICLE'],
+  ],
 };
 
-function distanceKm([, lat1, lng1], [, lat2, lng2]) {
+/** Speeds in km/h, the second one for trips of more than 60 km. */
+const KMH = {
+  WALKING: [4.5],
+  RUNNING: [10],
+  CYCLING: [18],
+  MOTORCYCLING: [32],
+  IN_PASSENGER_VEHICLE: [35, 85],
+  IN_BUS: [25, 70],
+  IN_TRAIN: [60, 190],
+  IN_SUBWAY: [33],
+  IN_TRAM: [25],
+  IN_FERRY: [30],
+  FLYING: [760, 760],
+};
+/** Longest time between two recorded points. The app takes 30 minutes without a point for a gap. */
+const MAX_PAUSE = 5 * MINUTE;
+
+function distanceKm([lat1, lng1], [lat2, lng2]) {
   const r = Math.PI / 180;
   const h =
     Math.sin(((lat2 - lat1) * r) / 2) ** 2 +
@@ -65,10 +160,21 @@ function distanceKm([, lat1, lng1], [, lat2, lng2]) {
   return 12742 * Math.asin(Math.sqrt(h));
 }
 
+/** The points of a route. A route is stored once and serves the way back too. */
+function routeOf(from, to, name) {
+  const numbers = routes[name] ?? routes[`${to}-${from}`];
+  if (!numbers) throw new Error(`No route from ${from} to ${to}`);
+  const line = Array.from({ length: numbers.length / 2 }, (_, i) =>
+    numbers.slice(i * 2, i * 2 + 2),
+  );
+  return routes[name] ? line : line.reverse();
+}
+
 const pad = (n, w = 2) => String(n).padStart(w, '0');
 function stamp(time, offset) {
   const d = new Date(time + offset * MINUTE);
-  const zone = `+${pad(Math.floor(offset / 60))}:${pad(offset % 60)}`;
+  const ahead = Math.abs(offset);
+  const zone = `${offset < 0 ? '-' : '+'}${pad(Math.floor(ahead / 60))}:${pad(ahead % 60)}`;
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}.000${zone}`;
 }
 const at = (lat, lng) =>
@@ -76,12 +182,12 @@ const at = (lat, lng) =>
 const wrap = (lat, lng) => (isIos ? at(lat, lng) : { latLng: at(lat, lng) });
 const number = (n) => (isIos ? n.toFixed(6) : n);
 
-/** Yields the segments of one 42 day cycle that starts at `origin`. */
+/** The segments of one cycle that starts at `origin`, a Monday. */
 function buildCycle(origin) {
   const segments = [];
   const track = [];
   let now = origin;
-  let place = P.home;
+  let here = 'home';
 
   const span = (start, end, offset) => ({
     startTime: stamp(start, offset),
@@ -91,7 +197,7 @@ function buildCycle(origin) {
       : { startTimeTimezoneUtcOffsetMinutes: offset, endTimeTimezoneUtcOffsetMinutes: offset }),
   });
   const stayUntil = (day, hour, minute = 0) => {
-    const [id, lat, lng, kind, offset] = place;
+    const [lat, lng, offset, kind = 'UNKNOWN'] = PLACES[here];
     const local = origin + 420 * MINUTE - offset * MINUTE;
     const end = Math.max(
       now + 10 * MINUTE,
@@ -106,45 +212,46 @@ function buildCycle(origin) {
         hierarchyLevel: isIos ? '0' : 0,
         probability: number(0.9),
         topCandidate: {
-          [isIos ? 'placeID' : 'placeId']: id,
+          [isIos ? 'placeID' : 'placeId']: `sample-${here}`,
           semanticType: type,
           probability: number(0.7),
           placeLocation: wrap(lat, lng),
         },
       },
     });
-    for (let t = now; t < end; t += 25 * MINUTE)
+    for (let t = now; t < end; t += 60 * MINUTE)
       track.push([t, lat + (random() - 0.5) * 2e-4, lng + (random() - 0.5) * 2e-4, offset]);
     now = end;
   };
-  const go = (to, type) => {
-    const km = distanceKm(place, to) * (type === 'FLYING' ? 1 : 1.25);
-    const minutes = Math.max(4, Math.round((km / KMH[type]) * 60) + (type === 'FLYING' ? 25 : 2));
-    const end = now + minutes * MINUTE;
+  const go = (to, type, name = `${here}-${to}`) => {
+    const isFlight = type === 'FLYING';
+    const [from, end] = [PLACES[here], PLACES[to]];
+    const line = isFlight ? [from, end] : [from, ...routeOf(here, to, name), end];
+    const travelled = [0];
+    for (let i = 1; i < line.length; i++)
+      travelled.push(travelled[i - 1] + distanceKm(line[i - 1], line[i]));
+    const km = travelled.at(-1);
+    const [slow, fast = slow] = KMH[type];
+    const hours = km / (km > 60 ? fast : slow);
+    const arrival = now + Math.max(4, Math.round(hours * 60) + (isFlight ? 25 : 2)) * MINUTE;
     // Phones record no points in flight, so the app has to estimate that route.
-    if (type !== 'FLYING') {
-      const count = Math.max(3, Math.min(160, Math.round(km / (km > 60 ? 4 : 0.35))));
-      const bend = (random() - 0.5) * 0.35;
-      const wobble = random() * 6;
-      const [dLat, dLng] = [to[1] - place[1], to[2] - place[2]];
-      for (let i = 1; i < count; i++) {
-        const f = i / count;
-        const side =
-          Math.sin(Math.PI * f) * bend + Math.sin(f * 19 + wobble) * Math.sin(Math.PI * f) * 0.035;
-        const minute = Math.round((minutes * f * MINUTE) / MINUTE) * MINUTE;
-        track.push([
-          now + minute,
-          place[1] + dLat * f - dLng * side,
-          place[2] + dLng * f + dLat * side,
-          place[4],
-        ]);
+    for (let i = 1; !isFlight && i < line.length; i++) {
+      const [before, after] = [travelled[i - 1], travelled[i]].map(
+        (done) => now + ((arrival - now) * done) / km,
+      );
+      const steps = Math.max(1, Math.ceil((after - before) / MAX_PAUSE));
+      for (let k = 1; k <= steps; k++) {
+        const [lat, lng] = [0, 1].map(
+          (n) => line[i - 1][n] + ((line[i][n] - line[i - 1][n]) * k) / steps,
+        );
+        track.push([before + ((after - before) * k) / steps, lat, lng, from[2]]);
       }
     }
     segments.push({
-      ...span(now, end, place[4]),
+      ...span(now, arrival, from[2]),
       activity: {
-        start: wrap(place[1], place[2]),
-        end: wrap(to[1], to[2]),
+        start: wrap(from[0], from[1]),
+        end: wrap(end[0], end[1]),
         distanceMeters: number(Math.round(km * 1000)),
         probability: number(0.9),
         topCandidate: {
@@ -153,98 +260,88 @@ function buildCycle(origin) {
         },
       },
     });
-    now = end;
-    place = to;
+    now = arrival;
+    here = to;
+  };
+  /** Moves without a record, as when the phone was off. Real exports have such gaps too. */
+  const appear = (at) => {
+    now += 40 * MINUTE;
+    here = at;
+  };
+  /** The eyes, the nose, and the mouth of the bear. A recorded way there would cross the face. */
+  const draw = (part, type, end = part) => {
+    appear(part);
+    go(end, type, part);
+    appear('home');
   };
 
-  const modes = [
-    'IN_SUBWAY',
-    'IN_SUBWAY',
-    'MOTORCYCLING',
-    'IN_BUS',
-    'IN_PASSENGER_VEHICLE',
-    'CYCLING',
-  ];
+  // These four run along the outline of the bear.
+  const modes = ['MOTORCYCLING', 'IN_BUS', 'IN_PASSENGER_VEHICLE', 'CYCLING'];
   const workday = (day) => {
     const mode = modes[Math.floor(random() * modes.length)];
-    stayUntil(day, 8, 20);
-    go(P.work, mode);
+    stayUntil(day, 8, 0);
+    go('work', mode);
     stayUntil(day, 12, 10);
-    go(P.park, 'WALKING');
+    go('lunch', 'WALKING');
     stayUntil(day, 13, 0);
-    go(P.work, 'WALKING');
+    go('work', 'WALKING');
     stayUntil(day, 18, 10);
     if (random() < 0.4) {
-      go(P.gym, 'WALKING');
-      stayUntil(day, 19, 40);
+      go('gym', mode);
+      stayUntil(day, 20, 0);
     }
-    go(P.home, mode);
+    go('home', mode);
   };
-  const weekend = (day) => {
-    stayUntil(day, 7, 10);
-    go(P.park, 'RUNNING');
-    stayUntil(day, 8, 30);
-    go(P.home, 'WALKING');
-    stayUntil(day, 11, 0);
-    go(P.cafe, 'CYCLING');
-    stayUntil(day, 15, 0);
-    go(P.home, 'CYCLING');
-  };
-
-  for (let day = 0; day < 42; day++) {
-    if (day === 6) {
-      stayUntil(day, 7, 30);
-      go(P.ayutthaya, 'IN_TRAIN');
-      stayUntil(day, 16, 0);
-      go(P.home, 'IN_PASSENGER_VEHICLE');
-    } else if (day === 12) {
+  /** One of six days off, each a part of the bear or a trip that stays out of it. */
+  const dayOff = [
+    (day) => {
       stayUntil(day, 6, 30);
-      go(P.bkk, 'IN_PASSENGER_VEHICLE');
+      go('home', 'CYCLING', 'outline');
+    },
+    (day) => {
+      stayUntil(day, 6, 30);
+      draw('leftEye', 'RUNNING');
+      stayUntil(day, 16, 30);
+      draw('rightEye', 'RUNNING');
+    },
+    (day) => {
       stayUntil(day, 9, 0);
-      go(P.hkt, 'FLYING');
-      stayUntil(day, 11, 0);
-      go(P.phuket, 'IN_PASSENGER_VEHICLE');
-      stayUntil(13, 8, 30);
-      go(P.phiphi, 'IN_FERRY');
-      stayUntil(14, 14, 0);
-      go(P.phuket, 'IN_FERRY');
-      stayUntil(15, 10, 0);
-      go(P.hkt, 'IN_BUS');
-      stayUntil(15, 13, 0);
-      go(P.bkk, 'FLYING');
-      stayUntil(15, 15, 30);
-      go(P.home, 'IN_TRAIN');
-      day = 15;
-    } else if (day === 27) {
-      stayUntil(day, 19, 30);
-      go(P.bkk, 'IN_PASSENGER_VEHICLE');
-      stayUntil(day, 23, 0);
-      go(P.nrt, 'FLYING');
-      stayUntil(28, 9, 0);
-      go(P.tokyo, 'IN_TRAIN');
-      stayUntil(29, 10, 0);
-      go(P.asakusa, 'IN_SUBWAY');
-      stayUntil(29, 14, 0);
-      go(P.tokyo, 'IN_SUBWAY');
-      stayUntil(30, 9, 0);
-      go(P.hakone, 'IN_BUS');
-      stayUntil(31, 11, 0);
-      go(P.kyoto, 'IN_TRAIN');
-      stayUntil(33, 9, 0);
-      go(P.nara, 'IN_TRAIN');
-      stayUntil(33, 16, 0);
-      go(P.kyoto, 'IN_TRAIN');
-      stayUntil(35, 8, 0);
-      go(P.kix, 'IN_BUS');
-      stayUntil(35, 11, 30);
-      go(P.bkk, 'FLYING');
-      stayUntil(35, 18, 0);
-      go(P.home, 'IN_TRAIN');
-      day = 35;
-    } else if (day % 7 >= 5) weekend(day);
-    else workday(day);
+      go('cafe', 'CYCLING');
+      stayUntil(day, 13, 0);
+      go('home', 'CYCLING');
+    },
+    (day) => {
+      stayUntil(day, 6, 30);
+      draw('nose', 'RUNNING');
+      stayUntil(day, 16, 30);
+      draw('mouth', 'WALKING', 'mouthEnd');
+    },
+    (day) => {
+      stayUntil(day, 9, 0);
+      go('mrt', 'MOTORCYCLING');
+      go('watPho', 'IN_SUBWAY');
+      stayUntil(day, 13, 0);
+      go('sathorn', 'IN_FERRY');
+      stayUntil(day, 17, 0);
+      go('home', 'IN_BUS');
+    },
+    () => {},
+  ];
+
+  for (let day = 0; day < DAYS; day++) {
+    if (JOURNEYS[day]) {
+      for (const [on, hour, minute, to, type] of JOURNEYS[day]) {
+        stayUntil(on, hour, minute);
+        go(to, type);
+        day = on;
+      }
+    } else if (day % 7 >= 5) {
+      dayOff[(Math.floor(day / 7) % 3) * 2 + (day % 7) - 5](day);
+    } else {
+      workday(day);
+    }
   }
-  stayUntil(42, 0);
+  stayUntil(DAYS, 0);
 
   const blocks = [];
   const width = 120 * MINUTE;
@@ -278,13 +375,13 @@ const write = async (text) => {
 };
 await write(isIos ? '[' : '{"semanticSegments":[');
 const indent = Number(options.mb) > 0 ? 2 : 0;
-const cycle = 42 * 24 * 60 * MINUTE;
+const cycle = DAYS * 24 * 60 * MINUTE;
 let count = 0;
 // Large files repeat the cycle backwards in time so that they always end on the same day.
 const cycles = [];
 let size = 0;
 do {
-  const text = buildCycle(Date.parse('2025-03-03T00:00:00+07:00') - cycles.length * cycle)
+  const text = buildCycle(Date.parse('2026-01-05T00:00:00+07:00') - cycles.length * cycle)
     .map((segment) => (count++, JSON.stringify(segment, null, indent)))
     .join(',\n');
   size += Buffer.byteLength(text);
