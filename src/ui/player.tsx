@@ -19,6 +19,7 @@ import type { JourneyView, NameablePlace } from '@/view/types';
 import { formatMoment } from './format';
 import { Hint } from './hint';
 import { PeriodChart } from './period-chart';
+import { PlayheadModel, TrackMotion, usePlayheadPicture } from './playhead';
 import { PreviewCard } from './preview-card';
 import { seekTo } from './seek';
 
@@ -106,9 +107,11 @@ function TrackPreview({ preview, nameOf }: { preview: Preview; nameOf: PlayerPro
 
 function Scrubber({ view, nameOf }: PlayerProps) {
   const input = useRef<HTMLInputElement>(null);
+  const track = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const text = useRef<HTMLTimeElement>(null);
   const duration = usePlaybackStore((state) => state.duration);
+  const picture = usePlayheadPicture(view);
 
   const [preview, setPreviewItem] = useState<Preview | null>(null);
   const pointer = useRef<'mouse' | 'touch' | null>(null);
@@ -198,13 +201,8 @@ function Scrubber({ view, nameOf }: PlayerProps) {
     };
     const update = () => {
       const { seconds, duration } = usePlaybackStore.getState();
-      if (input.current) {
-        input.current.value = String(seconds);
-        input.current.style.setProperty(
-          '--played',
-          `${duration ? (seconds / duration) * 100 : 0}%`,
-        );
-      }
+      if (input.current) input.current.value = String(seconds);
+      track.current?.style.setProperty('--played', `${duration ? (seconds / duration) * 100 : 0}%`);
       if (pending) return;
       const wait = TEXT_INTERVAL_MS - (performance.now() - writtenAt);
       if (wait <= 0) writeText();
@@ -221,12 +219,13 @@ function Scrubber({ view, nameOf }: PlayerProps) {
   return (
     <div className="order-last flex min-w-0 basis-full flex-col gap-1.5 sm:order-none sm:flex-1 sm:basis-0">
       <time ref={text} className="text-sm tabular-nums" />
-      <div className="relative h-5 pointer-coarse:-my-3 pointer-coarse:h-11">
+      <div ref={track} className="relative h-5 pointer-coarse:-my-3 pointer-coarse:h-11">
         <canvas
           ref={canvas}
           aria-hidden
           className="absolute top-1/2 left-2 h-2 -translate-y-1/2 w-[calc(100%-1rem)] rounded-full bg-white/10"
         />
+        <TrackMotion />
         {/* Before the input, so that the thumb stays above the frame. */}
         {preview?.view === view && <TrackPreview preview={preview} nameOf={nameOf} />}
         <input
@@ -238,7 +237,7 @@ function Scrubber({ view, nameOf }: PlayerProps) {
           step="any"
           defaultValue={0}
           aria-label={copy.player.position}
-          className="scrubber absolute inset-0 w-full"
+          className={`scrubber peer absolute inset-0 w-full ${picture ? 'has-model' : ''}`}
           onInput={(event) => handleInput(Number(event.currentTarget.value))}
           onPointerDown={(event) => {
             if (event.pointerType === 'touch') pointer.current = 'touch';
@@ -248,6 +247,7 @@ function Scrubber({ view, nameOf }: PlayerProps) {
           onPointerCancel={handlePointerEnd}
           onBlur={hidePreview}
         />
+        {picture && <PlayheadModel picture={picture} />}
       </div>
     </div>
   );

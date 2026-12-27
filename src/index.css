@@ -209,9 +209,11 @@
 }
 .scrubber::-webkit-slider-thumb {
   @apply mt-0.5 size-4 appearance-none rounded-full border-2 border-background bg-foreground;
+  opacity: var(--thumb-opacity, 1);
 }
 .scrubber::-moz-range-thumb {
   @apply size-3.5 rounded-full border-2 border-background bg-foreground;
+  opacity: var(--thumb-opacity, 1);
 }
 /* A finger needs a taller target than the track that it sees. */
 @media (pointer: coarse) {
@@ -227,4 +229,37 @@
 }
 .scrubber:focus-visible::-moz-range-thumb {
   @apply ring-2 ring-ring;
+}
+/* The model is the thumb then. */
+.scrubber.has-model {
+  --thumb-opacity: 0;
+}
+/* The scrubber sets --played on every frame. A percentage of the own width is one of the track. */
+.at-playhead {
+  transform: translateX(var(--played, 0%));
+}
+.playhead-model {
+  /* A dark edge, because the model and its part of the track have the same color. */
+  filter: drop-shadow(0 0 1px var(--background)) drop-shadow(0 1px 2px var(--background));
+}
+@keyframes track-light {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+.track-light {
+  animation: track-light 2.4s ease-in-out infinite;
+}
+@keyframes playhead-bob {
+  to {
+    translate: 0 -1.5px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .playhead-model.is-moving {
+    animation: playhead-bob 0.5s ease-in-out infinite alternate;
+  }
 }
