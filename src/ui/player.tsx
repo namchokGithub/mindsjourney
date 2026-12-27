@@ -27,6 +27,8 @@ const TEXT_INTERVAL_MS = 100;
 const THUMB_RADIUS = 8;
 const VISIT_REACH_PIXELS = 4;
 const KEYBOARD_PREVIEW_MS = 2500;
+/** A mouse that only crosses the track on its way does not open the preview. */
+const HOVER_DELAY_MS = 150;
 
 /** Paints each trip in the color of its transport mode, so the track shows what comes next. */
 function paintTrack(canvas: HTMLCanvasElement, view: JourneyView) {
@@ -51,6 +53,57 @@ function paintTrack(canvas: HTMLCanvasElement, view: JourneyView) {
 type PlayerProps = { view: JourneyView; nameOf: (place: NameablePlace) => string };
 type Preview = { view: JourneyView; index: number; seconds: number };
 
+/** Where a part of the track is, as CSS lengths. The track ends at the center of the thumb. */
+function placeOnTrack({ schedule }: JourneyView, index: number, duration: number) {
+  const [start, end] = [schedule.seconds[index], schedule.seconds[index + 1]];
+  const share = (seconds: number) => `(100% - ${2 * THUMB_RADIUS}px) * ${seconds / duration}`;
+  return {
+    middle: `${THUMB_RADIUS}px + ${share((start + end) / 2)}`,
+    width: `calc(${share(end - start)})`,
+  };
+}
+
+/** Frames the pointed part of the track, and shows the card above it with an arrow to that part. */
+function TrackPreview({ preview, nameOf }: { preview: Preview; nameOf: PlayerProps['nameOf'] }) {
+  const { view, index } = preview;
+  const duration = usePlaybackStore((state) => state.duration);
+  const { middle, width } = placeOnTrack(view, index, duration);
+  const item = view.items[index];
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0">
+      <span
+        className="absolute top-1/2 h-3.5 min-w-2 -translate-1/2 rounded-sm ring-2 ring-foreground"
+        style={{
+          left: `calc(${middle})`,
+          width,
+          background: item.kind === 'leg' ? MODE_COLORS[item.mode] : 'var(--muted-foreground)',
+        }}
+      />
+      {/* The space below the card is the rest of the player above the track. */}
+      <div className="absolute inset-x-0 bottom-full mb-25 animate-in duration-140 ease-out fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none sm:mb-12 pointer-coarse:mb-23 pointer-coarse:sm:mb-10">
+        {/* It may reach into the padding of the player, so that the arrow stays clear of its corners. */}
+        <div
+          className="panel relative w-72 max-w-[calc(100%+1.5rem)] -translate-x-1/2 bg-card p-3 text-sm"
+          style={{
+            left: `clamp(min(8.25rem, 50%), ${middle}, 100% - min(8.25rem, 50%))`,
+          }}
+        >
+          <PreviewCard {...preview} nameOf={nameOf} />
+        </div>
+        <span
+          className="absolute -bottom-1.25 size-2.5 -translate-x-1/2 rotate-45 border-r border-b border-border bg-card"
+          style={{ left: `calc(${middle})` }}
+        />
+        {/* On a small window the buttons are in the way. */}
+        <span
+          className="absolute top-full mt-1.5 h-10 w-px bg-linear-to-b from-foreground/15 to-foreground/60 max-sm:hidden"
+          style={{ left: `calc(${middle})` }}
+        />
+      </div>
+    </div>
+  );
+}
+
 function Scrubber({ view, nameOf }: PlayerProps) {
   const input = useRef<HTMLInputElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -60,9 +113,14 @@ function Scrubber({ view, nameOf }: PlayerProps) {
   const [preview, setPreviewItem] = useState<Preview | null>(null);
   const pointer = useRef<'mouse' | 'touch' | null>(null);
   const hideTimer = useRef(0);
+  /** What the mouse points at while the preview waits to open. Null once it is open. */
+  const waiting = useRef<[seconds: number, reach: number] | null>(null);
+  const showTimer = useRef(0);
 
   const hidePreview = () => {
     window.clearTimeout(hideTimer.current);
+    window.clearTimeout(showTimer.current);
+    showTimer.current = 0;
     setPreviewItem(null);
     setPreview(null);
   };
@@ -72,6 +130,15 @@ function Scrubber({ view, nameOf }: PlayerProps) {
     setPreviewItem(picked && { view, ...picked });
     setPreview(picked && picked.seconds);
   };
+  const showAfterDelay = (seconds: number, reach: number) => {
+    if (showTimer.current && !waiting.current) return showPreview(seconds, reach);
+    waiting.current = [seconds, reach];
+    showTimer.current ||= window.setTimeout(() => {
+      const target = waiting.current;
+      waiting.current = null;
+      if (target) showPreview(...target);
+    }, HOVER_DELAY_MS);
+  };
   const handlePointerMove = (event: PointerEvent<HTMLInputElement>) => {
     // A finger moves the playhead, so the input event shows the preview.
     if (event.pointerType === 'touch') return;
@@ -79,7 +146,7 @@ function Scrubber({ view, nameOf }: PlayerProps) {
     const box = event.currentTarget.getBoundingClientRect();
     const secondsPerPixel = duration / (box.width - 2 * THUMB_RADIUS);
     const seconds = (event.clientX - box.left - THUMB_RADIUS) * secondsPerPixel;
-    showPreview(Math.min(duration, Math.max(0, seconds)), VISIT_REACH_PIXELS * secondsPerPixel);
+    showAfterDelay(Math.min(duration, Math.max(0, seconds)), VISIT_REACH_PIXELS * secondsPerPixel);
   };
   const handleInput = (seconds: number) => {
     if (pointer.current === 'mouse') {
@@ -101,6 +168,8 @@ function Scrubber({ view, nameOf }: PlayerProps) {
   useEffect(
     () => () => {
       window.clearTimeout(hideTimer.current);
+      window.clearTimeout(showTimer.current);
+      showTimer.current = 0;
       setPreview(null);
     },
     [view],
@@ -158,6 +227,8 @@ function Scrubber({ view, nameOf }: PlayerProps) {
           aria-hidden
           className="absolute top-1/2 left-2 h-2 -translate-y-1/2 w-[calc(100%-1rem)] rounded-full bg-white/10"
         />
+        {/* Before the input, so that the thumb stays above the frame. */}
+        {preview?.view === view && <TrackPreview preview={preview} nameOf={nameOf} />}
         <input
           ref={input}
           type="range"
@@ -176,17 +247,6 @@ function Scrubber({ view, nameOf }: PlayerProps) {
           onPointerCancel={handlePointerEnd}
           onBlur={hidePreview}
         />
-        {preview?.view === view && (
-          <div
-            aria-hidden
-            className="panel pointer-events-none absolute bottom-full mb-24 flex w-64 -translate-x-1/2 flex-col gap-0.5 bg-card px-3 py-2 text-xs text-balance sm:mb-11"
-            style={{
-              left: `clamp(8rem, ${THUMB_RADIUS}px + (100% - ${2 * THUMB_RADIUS}px) * ${preview.seconds / duration}, 100% - 8rem)`,
-            }}
-          >
-            <PreviewCard {...preview} nameOf={nameOf} />
-          </div>
-        )}
       </div>
     </div>
   );

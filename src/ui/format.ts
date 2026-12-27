@@ -75,6 +75,10 @@ const clockFormat = utcFormat({ hour: '2-digit', minute: '2-digit' });
 export const formatClock = (time: number, utcOffsetMinutes: number): string =>
   clockFormat.format(time + utcOffsetMinutes * MINUTE_MS);
 
+/** Such as "Thu, 27 Mar 2025 · 18:19". */
+export const formatDayAndClock = (time: number, utcOffsetMinutes: number): string =>
+  `${periodFormats.day.format(time + utcOffsetMinutes * MINUTE_MS)} · ${formatClock(time, utcOffsetMinutes)}`;
+
 /** Short, such as "2 h 14 min". Without minutes from 100 hours on. */
 export function formatHours(milliseconds: number): string {
   const minutes = Math.round(milliseconds / MINUTE_MS);

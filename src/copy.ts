@@ -122,7 +122,7 @@ export const copy = {
     restart: 'Restart',
     speed: 'Playback speed',
     position: 'Position in the journey',
-    trip: (mode: string, distance: string, time: string) => `${mode} · ${distance} · ${time}`,
+    visit: 'Visit',
     route: (from: string, to: string) => (from === to ? from : `${from} → ${to}`),
     noData: 'No visits or trips in this date range.',
   },
