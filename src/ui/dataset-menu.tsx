@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { FolderOpen, Plus, Trash2 } from 'lucide-react';
+import { CircleHelp, FolderOpen, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import {
   AlertDialog,
@@ -21,7 +21,13 @@ import { deleteDataset } from '@/storage/repository';
 import { reloadView } from '@/view/store';
 import { formatCount, formatRange } from './format';
 
-export function DatasetMenu({ onChooseFile }: { onChooseFile: () => void }) {
+export function DatasetMenu({
+  onChooseFile,
+  onShowTour,
+}: {
+  onChooseFile: () => void;
+  onShowTour: () => void;
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const [doomed, setDoomed] = useState<Dataset | null>(null);
   const datasets = useLiveQuery(() => database.datasets.orderBy('importedAt').reverse().toArray());
@@ -40,7 +46,14 @@ export function DatasetMenu({ onChooseFile }: { onChooseFile: () => void }) {
             <span className="max-sm:hidden">{copy.datasets.menu}</span>
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)]">
+        <PopoverContent
+          align="start"
+          className="w-80 max-w-[calc(100vw-2rem)]"
+          // The tour takes the focus.
+          onCloseAutoFocus={(event) =>
+            document.activeElement !== document.body && event.preventDefault()
+          }
+        >
           <ul className="flex max-h-72 flex-col gap-3 overflow-y-auto">
             {datasets?.map((dataset) => (
               <li key={dataset.id} className="flex items-start gap-2">
@@ -79,6 +92,16 @@ export function DatasetMenu({ onChooseFile }: { onChooseFile: () => void }) {
           >
             <Plus />
             {copy.datasets.add}
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setIsOpen(false);
+              onShowTour();
+            }}
+          >
+            <CircleHelp />
+            {copy.tour.open}
           </Button>
         </PopoverContent>
       </Popover>

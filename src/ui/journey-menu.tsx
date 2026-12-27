@@ -32,7 +32,12 @@ type JourneyMenuProps = {
 /** The tools in a row, from the width of a tablet. A smaller window shows only their icons. */
 export function JourneyBar({ active, canShare, onOpen }: JourneyMenuProps) {
   return (
-    <div role="group" aria-label={copy.journeyMenu} className="panel flex p-1 max-md:hidden">
+    <div
+      role="group"
+      data-tour="journey"
+      aria-label={copy.journeyMenu}
+      className="panel flex p-1 max-md:hidden"
+    >
       {TOOLS.map(({ name, icon: Icon, short, label }) => (
         <Hint key={name} text={label}>
           <Button
@@ -62,6 +67,7 @@ export function JourneyMenu({ canShare, onOpen }: Omit<JourneyMenuProps, 'active
         <Button
           size="icon-sm"
           variant="ghost"
+          data-tour="journey"
           aria-label={copy.journeyMenu}
           className="shrink-0 md:hidden"
         >

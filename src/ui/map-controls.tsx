@@ -22,7 +22,7 @@ function MapPopover({
   return (
     <Popover open={isOpen} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
-        <Button size="icon-sm" variant="ghost" aria-label={copy.map.label}>
+        <Button size="icon-sm" variant="ghost" data-tour="map" aria-label={copy.map.label}>
           <Layers />
         </Button>
       </PopoverTrigger>
@@ -116,6 +116,7 @@ export function MapControls({
           <Button
             size="icon-sm"
             variant="ghost"
+            data-tour="map"
             aria-label={copy.map.label}
             aria-expanded={isPanelOpen}
             onClick={() => onPanelOpenChange(!isPanelOpen)}

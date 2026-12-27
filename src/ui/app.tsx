@@ -40,6 +40,8 @@ import { RangePicker } from './range-picker';
 import { Records } from './records';
 import { frameTrip } from './show-trip';
 import { Summary } from './summary';
+import { Tour } from './tour';
+import { startTour, startTourOnFirstJourney, useTourStore } from './tour-store';
 import { TripInspector } from './trip-inspector';
 import { UpdatePrompt } from './update-prompt';
 import { useEndNames } from './use-end-names';
@@ -108,7 +110,8 @@ export function App() {
   const { isDragging, chooseFile, input, onInputChange } = useFileImport();
   const [isFocusMode, setIsFocusMode] = useState(false);
   const setFocusMode = useCallback((isOn: boolean) => {
-    // Without a journey there is nothing to focus on.
+    // Without a journey there is nothing to focus on, and the tour needs the controls.
+    if (useTourStore.getState().step !== null) return;
     setIsFocusMode(isOn && useViewStore.getState().view !== null);
   }, []);
   /** The open Journey Recap. Without a trip it shows the whole date range. */
@@ -117,6 +120,8 @@ export function App() {
   const closeCalendar = useCallback(() => setIsCalendarOpen(false), []);
   useShortcuts(isFocusMode, setFocusMode);
 
+  // First, so that it sees the first journey arrive.
+  useEffect(startTourOnFirstJourney, []);
   useEffect(reloadView, []);
 
   const range = view?.range;
@@ -207,6 +212,11 @@ export function App() {
     else if (tool === 'compare') compareRange('previous');
     else if (tool === 'records') showRecords();
     else showProgress(null);
+  };
+  const showTour = () => {
+    setMapPanelOpen(false);
+    setIsSummaryOpen(false);
+    startTour();
   };
   const closeSheet = () => {
     clearSelection();
@@ -362,7 +372,7 @@ export function App() {
               <div className="panel flex shrink-0 items-center gap-1 p-1 pl-2 sm:gap-2 sm:pl-3">
                 <Logo className="size-7" />
                 <h1 className="hidden text-sm font-semibold sm:block">{copy.appName}</h1>
-                <DatasetMenu onChooseFile={chooseFile} />
+                <DatasetMenu onChooseFile={chooseFile} onShowTour={showTour} />
               </div>
             )}
             {!isFocusMode && (
@@ -389,6 +399,7 @@ export function App() {
                     <Button
                       size="icon-sm"
                       variant="ghost"
+                      data-tour="dates"
                       aria-label={copy.calendar.title}
                       onClick={() => setIsCalendarOpen(true)}
                       className="max-sm:hidden"
@@ -514,6 +525,8 @@ export function App() {
           />
         </Suspense>
       )}
+
+      {view && extent && <Tour />}
 
       {view && isUpdating && (
         <div

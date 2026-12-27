@@ -28,6 +28,7 @@ export function RangePicker({
           variant="ghost"
           size="sm"
           className="min-w-0 shrink"
+          data-tour="dates"
           aria-label={`${copy.range.label}: ${formatRange(range)}`}
         >
           <CalendarDays className="max-sm:hidden" />

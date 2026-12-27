@@ -32,6 +32,35 @@ export const copy = {
     drop: 'or drop it anywhere on this page',
     sample: 'Try sample data',
   },
+  tour: {
+    open: 'Show the tour',
+    skip: 'Skip',
+    next: 'Next',
+    done: 'Start exploring',
+    position: (step: number, count: number) => `Step ${step} of ${count}`,
+    steps: {
+      play: {
+        title: 'Play your journey',
+        body: 'Press play and follow your route on the globe. Drag the timeline to jump to any moment.',
+      },
+      globe: {
+        title: 'Look around',
+        body: 'Drag the globe to turn it, and scroll or pinch to zoom. Click a dot or a route to see its details.',
+      },
+      dates: {
+        title: 'Choose your days',
+        body: 'At first you see the last 30 days with data. Open the dates to choose others, or your whole timeline.',
+      },
+      map: {
+        title: 'Change the map',
+        body: 'Switch the map style, and turn on the Heatmap, Exploration, or Flow map. The car button changes what moves along your route.',
+      },
+      journey: {
+        title: 'Do more with it',
+        body: 'Make a Journey Recap to share, compare two periods, and find your records and the places you have explored.',
+      },
+    },
+  },
   exportGuide: {
     title: 'How to export your Timeline',
     body: 'Do this on the phone that records your Timeline. It does not work on a computer.',

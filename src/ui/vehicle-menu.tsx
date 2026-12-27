@@ -17,7 +17,7 @@ export function VehicleMenu() {
   return (
     <Popover onOpenChange={(isOpen) => isOpen && requestModelPictures()}>
       <PopoverTrigger asChild>
-        <Button size="icon-sm" variant="ghost" aria-label={copy.vehicle.label}>
+        <Button size="icon-sm" variant="ghost" data-tour="map" aria-label={copy.vehicle.label}>
           <VehicleIcon />
         </Button>
       </PopoverTrigger>

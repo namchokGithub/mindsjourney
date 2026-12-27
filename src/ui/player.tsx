@@ -232,6 +232,7 @@ function Scrubber({ view, nameOf }: PlayerProps) {
         <input
           ref={input}
           type="range"
+          data-tour-open
           min={0}
           max={duration}
           step="any"
@@ -260,15 +261,23 @@ export function Player({ view, nameOf }: PlayerProps) {
   const { fromDay, toDay } = view.range;
 
   if (view.items.length === 0) {
-    return <div className="panel shrink-0 px-4 py-5 text-sm">{copy.player.noData}</div>;
+    return (
+      <div data-tour="play" className="panel shrink-0 px-4 py-5 text-sm">
+        {copy.player.noData}
+      </div>
+    );
   }
   return (
-    <div className="panel flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 px-3 py-3 sm:gap-x-3 sm:px-4">
+    <div
+      data-tour="play"
+      className="panel flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 px-3 py-3 sm:gap-x-3 sm:px-4"
+    >
       {/* A new date range starts with all of its periods again. */}
       {isChartOpen && <PeriodChart key={`${fromDay}-${toDay}`} view={view} />}
       <Button
         size="icon-lg"
         className="rounded-full"
+        data-tour-open
         aria-label={isPlaying ? copy.player.pause : copy.player.play}
         onClick={() => sendPlayback({ type: 'toggle' })}
       >
