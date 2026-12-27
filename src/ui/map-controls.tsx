@@ -5,6 +5,7 @@ import { copy } from '@/copy';
 import { setFollowing, showCap, useCameraStore, zoomBy } from '@/globe/camera-store';
 import { MAP_LAYER_NAMES, setMapLayer, useMapLayerStore } from '@/globe/map-layers';
 import { MAP_STYLE_NAMES, setMapStyle, useMapStyleStore } from '@/globe/map-styles';
+import { setPoi, usePoiStore } from '@/globe/poi-store';
 import { STREET_CHOICES, setStreets, useStreetsStore } from '@/globe/street-store';
 import { cn } from '@/lib/utils';
 import type { JourneyView } from '@/view/types';
@@ -42,10 +43,51 @@ function Choices<Name extends string>({
   );
 }
 
+function Switch({
+  text,
+  isOn,
+  onChange,
+}: {
+  text: { name: string; hint: string };
+  isOn: boolean;
+  onChange: (isOn: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={isOn}
+      aria-label={text.name}
+      onClick={() => onChange(!isOn)}
+      className="row-button mx-0 flex w-full items-center gap-3 text-left"
+    >
+      <span className="flex-1">
+        <span className="block font-medium">{text.name}</span>
+        <span className="block text-xs text-muted-foreground">{text.hint}</span>
+      </span>
+      <span
+        aria-hidden
+        className={cn(
+          'flex h-5 w-9 shrink-0 rounded-full p-0.5 transition-colors',
+          isOn ? 'bg-ring' : 'bg-white/15',
+        )}
+      >
+        <span
+          className={cn(
+            'size-4 rounded-full bg-foreground transition-transform motion-reduce:transition-none',
+            isOn && 'translate-x-4',
+          )}
+        />
+      </span>
+    </button>
+  );
+}
+
 function MapPicker() {
   const style = useMapStyleStore((state) => state.name);
   const layer = useMapLayerStore((state) => state.name);
   const streets = useStreetsStore((state) => state.name);
+  const hasPoi = usePoiStore((state) => state.name) === 'on';
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -71,6 +113,11 @@ function MapPicker() {
           texts={copy.map.streets}
           current={streets}
           onChoose={setStreets}
+        />
+        <Switch
+          text={copy.map.poi}
+          isOn={hasPoi}
+          onChange={(isOn) => setPoi(isOn ? 'on' : 'off')}
         />
         <Choices
           title={copy.map.layer}

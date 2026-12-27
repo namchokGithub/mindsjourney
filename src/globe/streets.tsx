@@ -2,34 +2,22 @@ import { useThree } from '@react-three/fiber';
 import { type RefObject, useEffect, useMemo, useRef } from 'react';
 import {
   Color,
-  Frustum,
   Group,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   InstancedInterleavedBuffer,
   InterleavedBufferAttribute,
-  Matrix4,
   Mesh,
   type PerspectiveCamera,
   PlaneGeometry,
   ShaderMaterial,
-  Sphere,
   Vector2,
-  Vector3,
 } from 'three';
-import { EARTH_RADIUS_KM, GLOBE_RADIUS, toLatLng } from '@/domain/geo';
+import { type CellPack, type Square, centerOf, readCellPack } from './cell-pack';
+import { cellAt, cellsInView } from './cells-in-view';
 import { useMapStyle } from './map-styles';
 import { startPacks, usePackStore } from './pack-store';
-import {
-  STEPS_PER_DEGREE,
-  STREET_LEVELS,
-  type Square,
-  type StreetLines,
-  type StreetName,
-  type StreetPack,
-  centerOf,
-  readStreetPack,
-} from './street-cells';
+import { STREET_LEVELS, type StreetLines, type StreetName } from './street-cells';
 import { StreetNames } from './street-names';
 import { streetCover } from './street-store';
 import type { StreetRequest, StreetResponse } from './streets.worker';
@@ -43,7 +31,6 @@ const TIERS = {
   streets: { maxSpanKm: MAX_SPAN_KM[4], renderOrder: 2.2 },
 };
 type Tier = keyof typeof TIERS;
-const KM_PER_DEGREE = (EARTH_RADIUS_KM * Math.PI) / 180;
 /** Width in pixels when a level appears, and at 2 km of visible ground. */
 const FAR_WIDTHS = [1.6, 1.3, 1.1, 1, 0.8, 0.7];
 const NEAR_WIDTHS = [6, 5, 4.2, 3.4, 2.4, 1.6];
@@ -107,18 +94,10 @@ void main() {
 }`;
 
 type Cell = {
-  sphere: Sphere;
   mesh: Mesh<InstancedBufferGeometry, ShaderMaterial> | null;
   names: StreetName[];
   seenAt: number;
 };
-
-function makeCell(square: Square): Cell {
-  const halfKm = ((square.size / STEPS_PER_DEGREE) * KM_PER_DEGREE) / 2;
-  const radius = (halfKm * Math.SQRT2 * GLOBE_RADIUS) / EARTH_RADIUS_KM;
-  const sphere = new Sphere(new Vector3(...centerOf(square)), radius);
-  return { sphere, mesh: null, names: [], seenAt: 0 };
-}
 
 function buildScene() {
   const plane = new PlaneGeometry();
@@ -142,7 +121,7 @@ type Scene = ReturnType<typeof buildScene>;
 
 function buildMesh(
   { plane, material }: Scene,
-  { sphere }: Cell,
+  square: Square,
   { positions, levels }: StreetLines,
   tier: Tier,
 ) {
@@ -155,7 +134,7 @@ function buildMesh(
   geometry.setAttribute('to', new InterleavedBufferAttribute(ends, 3, 3));
   geometry.setAttribute('level', new InstancedBufferAttribute(levels, 1));
   const mesh = new Mesh(geometry, material);
-  mesh.position.copy(sphere.center);
+  mesh.position.set(...centerOf(square));
   mesh.frustumCulled = false;
   // Above the lines of the map and below the fog and the routes.
   mesh.renderOrder = TIERS[tier].renderOrder;
@@ -179,15 +158,15 @@ function StreetTier({ tier, names }: { tier: Tier; names: RefObject<Record<Tier,
   const size = useThree((state) => state.size);
   const attempt = usePackStore((state) => state.attempts[tier]);
   const scene = useMemo(() => buildScene(), []);
-  const source = useRef<{ pack: StreetPack; worker: Worker } | null>(null);
+  const source = useRef<{ pack: CellPack; worker: Worker } | null>(null);
   const { street } = useMapStyle();
 
   useEffect(() => {
     const worker = new Worker(new URL('./streets.worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = ({ data: { key, lines } }: MessageEvent<StreetResponse>) => {
+    worker.onmessage = ({ data: { key, square, lines } }: MessageEvent<StreetResponse>) => {
       const cell = scene.cells.get(key);
       if (!cell || cell.mesh) return;
-      cell.mesh = buildMesh(scene, cell, lines, tier);
+      cell.mesh = buildMesh(scene, square, lines, tier);
       cell.names = lines.names;
       scene.group.add(cell.mesh);
       invalidate();
@@ -195,7 +174,7 @@ function StreetTier({ tier, names }: { tier: Tier; names: RefObject<Record<Tier,
     const shared = names.current;
     let isStale = false;
     const stop = startPacks(tier, async (blob) => {
-      const pack = await readStreetPack(blob);
+      const pack = await readCellPack(blob);
       if (isStale) return;
       source.current = { pack, worker };
       invalidate();
@@ -226,17 +205,15 @@ function StreetTier({ tier, names }: { tier: Tier; names: RefObject<Record<Tier,
     invalidate();
   }, [scene, street, invalidate]);
 
-  useShotFrame(({ center, spanKm }) => {
+  useShotFrame((shot) => {
+    const { spanKm } = shot;
     names.current[tier] = [];
     if (!source.current) return;
     const { pack, worker } = source.current;
-    const { lat, lng } = toLatLng(center);
-    const cellDegrees = pack.size / STEPS_PER_DEGREE;
-    const [column, row] = [Math.floor(lng / cellDegrees), Math.floor(lat / cellDegrees)];
     if (tier === 'roads') {
       const [covered, open] = COVER_SPAN_KM;
       const share = Math.min(1, Math.max(0, (open - spanKm) / (open - covered)));
-      streetCover.share = pack.find(column, row) ? share : 0;
+      streetCover.share = pack.has(...cellAt(pack, shot.center)) ? share : 0;
     }
     scene.group.visible = spanKm < TIERS[tier].maxSpanKm;
     if (!scene.group.visible) return;
@@ -253,32 +230,17 @@ function StreetTier({ tier, names }: { tier: Tier; names: RefObject<Record<Tier,
       uniforms.alphas.value[level] = fadeAt(spanKm, MAX_SPAN_KM[level]);
     }
 
-    camera.updateMatrixWorld();
-    const frustum = new Frustum().setFromProjectionMatrix(
-      new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
-    );
-    // No part of the view is further away than this, also when the camera leans back.
-    const aspect = Math.max(size.width, size.height) / Math.min(size.width, size.height);
-    const rows = Math.ceil((spanKm * aspect) / KM_PER_DEGREE / cellDegrees) + 1;
-    const columns = Math.ceil(rows / Math.max(0.1, Math.cos((lat * Math.PI) / 180)));
     const now = performance.now();
-    for (let c = column - columns; c <= column + columns; c++)
-      for (let r = row - rows; r <= row + rows; r++) {
-        const key = `${c} ${r}`;
-        let cell = scene.cells.get(key);
-        const square = { x: c * pack.size, y: r * pack.size, size: pack.size };
-        if (!cell) {
-          const data = pack.find(c, r);
-          if (!data) continue;
-          cell = makeCell(square);
-          if (!frustum.intersectsSphere(cell.sphere)) continue;
-          scene.cells.set(key, cell);
-          worker.postMessage({ key, square, data } satisfies StreetRequest);
-        }
-        if (!frustum.intersectsSphere(cell.sphere)) continue;
-        cell.seenAt = now;
-        for (const name of cell.names) names.current[tier].push(name);
+    for (const { key, column, row, square } of cellsInView(pack, camera, shot, size)) {
+      let cell = scene.cells.get(key);
+      if (!cell) {
+        cell = { mesh: null, names: [], seenAt: now };
+        scene.cells.set(key, cell);
+        worker.postMessage({ key, square, data: pack.find(column, row)! } satisfies StreetRequest);
       }
+      cell.seenAt = now;
+      for (const name of cell.names) names.current[tier].push(name);
+    }
 
     for (const { mesh, seenAt } of scene.cells.values()) if (mesh) mesh.visible = seenAt === now;
     if (scene.cells.size <= MAX_CELLS) return;

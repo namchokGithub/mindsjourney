@@ -10,13 +10,13 @@ The MIT License of MindsJourney covers the code. The files in this folder come f
 | `satellite.webp` | [Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/), July 2004 | [NASA media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/), see below |
 | `satellite-thailand-1.pack` | Blue Marble Next Generation, July 2004, and [Copernicus Sentinel-2 L2A](https://registry.opendata.aws/sentinel-2-l2a-cogs/), November and December 2025 | NASA media guidelines and Sentinel data terms, see below |
 | `satellite-east-1.pack` | Copernicus Sentinel-2 L2A, November 2025 to February 2026, with the outline of Thailand from Natural Earth | Sentinel data terms, see below |
-| `streets-thailand-main-1.pack`, `streets-thailand-local-1.pack` | [OpenStreetMap](https://www.openstreetmap.org/), from the [Thailand extract by Geofabrik](https://download.geofabrik.de/asia/thailand.html) of 26 December 2026 | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), see below |
+| `streets-thailand-main-1.pack`, `streets-thailand-local-1.pack`, `places-thailand-1.pack` | [OpenStreetMap](https://www.openstreetmap.org/), from the [Thailand extract by Geofabrik](https://download.geofabrik.de/asia/thailand.html) of 26 December 2026 | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), see below |
 
 ## OpenStreetMap
 
 © OpenStreetMap contributors.
 
-The data is available under the Open Database License. `streets-thailand-main-1.pack` and `streets-thailand-local-1.pack` are databases derived from it: roads only, with simplified lines, cut into squares. The files are available under the same license. `scripts/build-streets.mjs` makes them from the public extract. Whoever passes them on must keep this notice and the license. The app shows the credit on the map while the roads are on.
+The data is available under the Open Database License. The two `streets-` packs and `places-thailand-1.pack` are databases derived from it. The first two have roads only, with simplified lines. The third has names, kinds, and positions of places. All are cut into squares. The files are available under the same license. `scripts/build-streets.mjs` and `scripts/build-places.mjs` make them from the public extract. Whoever passes them on must keep this notice and the license. The app shows the credit on the map while the roads or the places of interest are on.
 
 ## Copernicus DEM
 

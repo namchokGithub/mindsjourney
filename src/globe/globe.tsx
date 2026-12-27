@@ -25,6 +25,9 @@ import { Heatmap } from './heatmap';
 import { Markers } from './markers';
 import { type NamedPlace, Overlay } from './overlay';
 import { GLOBE_COLORS } from './palette';
+import { PointsOfInterest } from './poi';
+import { usePoiStore } from './poi-store';
+import { PoiSymbols } from './poi-symbols';
 import { Routes } from './routes';
 import { SharpGround } from './sharp-ground';
 import { useStreetsStore } from './street-store';
@@ -48,6 +51,7 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
   const { label, street } = useMapStyle();
   const streets = useStreetsStore((state) => state.name);
   const hasStreets = streets !== 'off';
+  const hasPoi = usePoiStore((state) => state.name) === 'on';
   const style = useMapStyleStore((state) => state.name);
   const layer = useMapLayerStore((state) => state.name);
   const selection = useViewStore((state) => state.selection);
@@ -127,6 +131,7 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
           {(style === 'geo' || style === 'satellite') && <SharpGround key={style} style={style} />}
           {/* The first screen shows only the whole globe, so it needs no roads yet. */}
           {view && hasStreets && <Streets hasSmall={streets === 'all'} labels={labels} />}
+          {view && hasPoi && <PointsOfInterest container={labels} />}
           <Detail onReady={() => (hasDetail.current = true)} />
           {view && layer === 'heatmap' && <Heatmap view={view} />}
           {view && layer === 'exploration' && <Fog view={view} />}
@@ -140,6 +145,7 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
           <Overlay refs={refs} places={namedPlaces} selected={selected} />
         </Canvas>
       </ShotContext>
+      {hasPoi && <PoiSymbols />}
       <div ref={labels} aria-hidden className="pointer-events-none absolute inset-0" />
       <div ref={anchor} aria-hidden className="pointer-events-none absolute top-0 left-0 size-0">
         {selected && (
@@ -156,7 +162,7 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
             <span ref={scaleText} className="tabular-nums" />
             <div ref={scaleBar} className="mt-1 h-1 border border-t-0 border-current opacity-70" />
           </div>
-          {hasStreets && (
+          {(hasStreets || hasPoi) && (
             // The license asks for this credit on the map.
             <a
               href="https://www.openstreetmap.org/copyright"

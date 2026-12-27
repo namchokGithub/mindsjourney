@@ -114,6 +114,7 @@ export const copy = {
       satellite: { name: 'Satellite', failed: 'Sharp Satellite pictures did not load.' },
       roads: { name: 'main roads', failed: 'The main roads did not load.' },
       streets: { name: 'streets', failed: 'The small streets did not load.' },
+      poi: { name: 'places', failed: 'The places of interest did not load.' },
     } satisfies Record<PackGroup, { name: string; failed: string }>,
     roads: 'Roads in Thailand',
     streets: {
@@ -121,6 +122,10 @@ export const copy = {
       all: { name: 'All streets', hint: 'Sois too, loads another 34 MB once' },
       off: { name: 'Off', hint: 'Only the coarse roads of the world map' },
     } satisfies Record<StreetChoice, { name: string; hint: string }>,
+    poi: {
+      name: 'Places of interest',
+      hint: 'Sights, stations, shops, food in Thailand, loads 3 MB once',
+    },
     credit: '© OpenStreetMap contributors',
     retry: 'Try again',
     layer: 'Show',

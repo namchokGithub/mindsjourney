@@ -1,5 +1,14 @@
 /** A name on the screen, in pixels. `y` is its middle and `x` its left side. */
 export type LabelBox = { x: number; y: number; width: number };
 
-/** Space that city and place names take. Street names stay out of it. */
-export const labelSpace: { boxes: LabelBox[] } = { boxes: [] };
+/**
+ * Space that is taken on the screen. City and place names choose first, then street names, then
+ * points of interest. The versions go up when the names change.
+ */
+export const labelSpace = {
+  boxes: [] as LabelBox[],
+  boxesVersion: 0,
+  /** Points along the street names. */
+  streets: [] as { x: number; y: number }[],
+  streetsVersion: 0,
+};

@@ -1,27 +1,13 @@
-import { type Vec3, EARTH_RADIUS_KM, GLOBE_RADIUS, toUnit } from '@/domain/geo';
+import { type Vec3, EARTH_RADIUS_KM, GLOBE_RADIUS } from '@/domain/geo';
+import { STEPS_PER_DEGREE, type Square, centerOf, unitAt } from './cell-pack';
 
 /** From large to small: motorway, primary, secondary, tertiary, residential, and service road. */
 export const STREET_LEVELS = 6;
-/** Steps of the integer coordinates in one degree. */
-export const STEPS_PER_DEGREE = 1e5;
 const RAD = Math.PI / 180;
 /** Long roads repeat their name after this distance. */
 const NAME_EVERY_METERS = 1500;
 /** The direction of a name comes from this much road to each side. */
 const NAME_REACH_METERS = 60;
-
-/** The corner and the side of a square of the map, in integer coordinates. */
-export type Square = { x: number; y: number; size: number };
-
-/** One pack of roads. `find` gives the zipped data of a cell, or null where there are no roads. */
-export type StreetPack = {
-  size: number;
-  count: number;
-  find: (column: number, row: number) => Blob | null;
-};
-
-/** More than any row number. */
-const KEY_BASE = 100_000;
 
 export type StreetName = {
   text: string;
@@ -38,41 +24,6 @@ export type StreetLines = {
   levels: Uint8Array<ArrayBuffer>;
   names: StreetName[];
 };
-
-const unitAt = (x: number, y: number) => toUnit(y / STEPS_PER_DEGREE, x / STEPS_PER_DEGREE);
-
-/** The center of a cell in scene units. */
-export const centerOf = ({ x, y, size }: Square): Vec3 => {
-  const [a, b, c] = unitAt(x + size / 2, y + size / 2);
-  return [a * GLOBE_RADIUS, b * GLOBE_RADIUS, c * GLOBE_RADIUS];
-};
-
-export async function unzip(data: Blob): Promise<Uint8Array> {
-  const unzipped = data.stream().pipeThrough(new DecompressionStream('gzip'));
-  return new Uint8Array(await new Response(unzipped).arrayBuffer());
-}
-
-/** Reads the format that scripts/build-streets.mjs writes. */
-export async function readStreetPack(pack: Blob): Promise<StreetPack> {
-  const indexLength = new DataView(await pack.slice(0, 4).arrayBuffer()).getUint32(0, true);
-  let offset = 4 + indexLength;
-  const json = new TextDecoder().decode(await unzip(pack.slice(4, offset)));
-  const { size, cells } = JSON.parse(json) as { size: number; cells: number[] };
-  const ranges = new Map<number, [start: number, end: number]>();
-  for (let i = 0; i < cells.length; i += 3) {
-    const [column, row, length] = cells.slice(i, i + 3);
-    ranges.set(column * KEY_BASE + row, [offset, offset + length]);
-    offset += length;
-  }
-  return {
-    size,
-    count: ranges.size,
-    find: (column, row) => {
-      const range = ranges.get(column * KEY_BASE + row);
-      return range ? pack.slice(...range) : null;
-    },
-  };
-}
 
 function placeNames(text: string, level: number, points: number[][]): StreetName[] {
   const meterX =

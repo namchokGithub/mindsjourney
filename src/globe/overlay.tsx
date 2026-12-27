@@ -111,6 +111,10 @@ export function Overlay({
       picked.push(label);
     }
     labelSpace.boxes = taken;
+    const isSame =
+      picked.length === shown.current.length &&
+      picked.every((label, i) => label === shown.current[i].label);
+    if (!isSame) labelSpace.boxesVersion++;
     const previous = new Map(shown.current.map((entry) => [entry.label, entry]));
     shown.current = picked.map((label) => {
       const existing = previous.get(label);

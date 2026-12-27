@@ -101,6 +101,18 @@
       0 0 3px #04070f,
       0 0 2px #04070f;
   }
+  .globe-poi {
+    @apply absolute top-0 left-0 -mt-2.25 -ml-2.25 flex items-center gap-1 text-[0.6875rem] leading-4.5 whitespace-nowrap text-(--map-label) will-change-transform;
+    text-shadow:
+      0 0 3px #04070f,
+      0 0 2px #04070f;
+  }
+  .globe-poi > svg {
+    @apply size-4.5 shrink-0 rounded-full bg-background/80 p-0.75;
+  }
+  .globe-poi > span {
+    @apply max-w-37.5 truncate;
+  }
   .globe-label-place::before {
     content: none;
   }

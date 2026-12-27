@@ -5,6 +5,7 @@ import type { Shot } from './camera-model';
 import { project } from './camera-rig';
 import { labelSpace } from './label-space';
 import type { StreetName } from './street-cells';
+import { useSettledPick } from './use-settled-pick';
 import { useShotFrame } from './use-shot-frame';
 
 const MAX_NAMES = 40;
@@ -17,11 +18,6 @@ const HEIGHT = 16;
 const REPEAT_PIXELS = 260;
 /** A name may be a little longer than its road. */
 const MIN_ROAD_SHARE = 0.75;
-/** Picking names takes longer than moving them, so it waits for the camera to rest. */
-const REST_MS = 120;
-/** During playback the camera never rests. */
-const MOVING_PICK_MS = 700;
-
 type Spot = { x: number; y: number; angle: number };
 type Shown = { name: StreetName; element: HTMLSpanElement };
 
@@ -47,22 +43,15 @@ export function StreetNames({
   /** The names of all cells in view, for each pack. */
   names: RefObject<Record<string, StreetName[]>>;
 }) {
-  const { invalidate } = useThree();
   const { width, height } = useThree((state) => state.size);
   const shown = useRef<Shown[]>([]);
-  const last = useRef<{ shot: Shot | null; count: number; pickedAt: number; isStale: boolean }>({
-    shot: null,
-    count: 0,
-    pickedAt: 0,
-    isStale: true,
-  });
-  const timer = useRef(0);
 
   useEffect(
     () => () => {
-      window.clearTimeout(timer.current);
       for (const { element } of shown.current) element.remove();
       shown.current = [];
+      labelSpace.streets = [];
+      labelSpace.streetsVersion++;
     },
     [],
   );
@@ -80,7 +69,11 @@ export function StreetNames({
     };
   };
 
-  const pick = (spanKm: number) => {
+  const versionOf = () => {
+    const count = Object.values(names.current).reduce((sum, { length }) => sum + length, 0);
+    return `${count} ${labelSpace.boxesVersion}`;
+  };
+  const pick = ({ spanKm }: Shot) => {
     const metersPerPixel = (spanKm * 1000) / Math.min(width, height);
     const candidates = Object.values(names.current)
       .flat()
@@ -112,6 +105,8 @@ export function StreetNames({
       picked.push(name);
       places.set(name.text, [...same, spot]);
     }
+    labelSpace.streets = taken;
+    labelSpace.streetsVersion++;
     const previous = new Map(shown.current.map((entry) => [entry.name, entry]));
     shown.current = picked.map((name) => {
       const existing = previous.get(name);
@@ -126,24 +121,8 @@ export function StreetNames({
     for (const { element } of previous.values()) element.remove();
   };
 
-  useShotFrame((shot) => {
-    const state = last.current;
-    const now = performance.now();
-    const count = Object.values(names.current).reduce((sum, { length }) => sum + length, 0);
-    const isMoving = state.shot?.center !== shot.center || state.shot.spanKm !== shot.spanKm;
-    if (isMoving || state.count !== count) state.isStale = true;
-    state.shot = { ...shot };
-    state.count = count;
-    if (state.isStale && now - state.pickedAt > (isMoving ? MOVING_PICK_MS : REST_MS)) {
-      pick(shot.spanKm);
-      state.pickedAt = now;
-      state.isStale = isMoving;
-    }
-    if (state.isStale) {
-      // One more frame after the last movement.
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(invalidate, REST_MS + 20);
-    }
+  useSettledPick(versionOf, pick);
+  useShotFrame(() => {
     for (const { name, element } of shown.current) {
       const spot = spotOf(name);
       element.style.visibility = spot ? 'visible' : 'hidden';

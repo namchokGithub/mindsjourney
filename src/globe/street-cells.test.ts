@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { GLOBE_RADIUS, haversineKm, toLatLng } from '@/domain/geo';
-import { centerOf, decodeStreets, readStreetPack, unzip } from './street-cells';
+import { centerOf, readCellPack, unzip } from './cell-pack';
+import { decodeStreets } from './street-cells';
 
 const CELL = { x: 10_050_000, y: 1_375_000, size: 2000 };
 
@@ -47,7 +48,7 @@ it('finds the cells of the packs that the app ships', async () => {
   ];
   for (const tier of ['main', 'local']) {
     const file = readFileSync(`public/map/streets-thailand-${tier}-1.pack`);
-    const { size, find } = await readStreetPack(new Blob([file]));
+    const { size, find } = await readCellPack(new Blob([file]));
     for (const { lat, lng, hasRoads } of squares) {
       const [column, row] = [lng, lat].map((value) => Math.floor((value * 1e5) / size));
       const data = find(column, row);
