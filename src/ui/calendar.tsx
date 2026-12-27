@@ -110,7 +110,7 @@ export function Calendar({
         </Button>
       </div>
       {isChoosingMonth ? (
-        <div className="grid w-56 grid-cols-3 gap-1 pointer-coarse:w-77">
+        <div className="grid w-56 grid-cols-3 gap-1 pointer-coarse:w-77 max-[350px]:pointer-coarse:w-70">
           {Array.from({ length: 12 }, (_, i) => addMonths(january, i)).map((first, i) => (
             <button
               key={first}
@@ -159,7 +159,7 @@ export function Calendar({
                         onClick={() => onChoose(day)}
                         className={cn(
                           CELL,
-                          'size-8 pointer-coarse:size-11',
+                          'size-8 pointer-coarse:size-11 max-[350px]:pointer-coarse:size-10',
                           day === value && CHOSEN,
                         )}
                         {...(day === current && { [CURRENT_DAY]: '' })}

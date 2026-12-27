@@ -310,7 +310,7 @@ export default function ShareEditor({
         >
           <StageGlow look={look} />
 
-          <header className="relative flex shrink-0 items-center justify-between gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-4">
+          <header className="relative flex shrink-0 items-center justify-between gap-2 pt-[max(0.75rem,env(safe-area-inset-top))] pr-(--edge-right) pl-(--edge-left)">
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <Dialog.Close asChild>
                 <Button
@@ -336,7 +336,7 @@ export default function ShareEditor({
               )}
             >
               <PrivacyIcon aria-hidden className="size-4 shrink-0" />
-              <span className="truncate">{copy.share.privacy[privacy]}</span>
+              <span className="truncate max-[350px]:sr-only">{copy.share.privacy[privacy]}</span>
             </button>
             <div className="flex flex-1 justify-end">
               <ShareMenu
@@ -386,7 +386,7 @@ export default function ShareEditor({
             <Tabs.Root
               value={tool}
               onValueChange={(name) => setTool(name as ToolName)}
-              className="relative mx-auto flex w-full max-w-2xl shrink-0 flex-col rounded-t-2xl border-t border-border bg-card/85 pb-[env(safe-area-inset-bottom)] lg:mb-4 lg:rounded-2xl lg:border short:mt-3 short:mr-[env(safe-area-inset-right)] short:mb-0 short:w-3/5"
+              className="relative mx-auto flex w-full max-w-2xl shrink-0 flex-col rounded-t-2xl border-t border-border bg-card/85 pb-[env(safe-area-inset-bottom)] lg:mb-4 lg:rounded-2xl lg:border short:mt-3 short:mr-(--edge-right) short:mb-0 short:w-3/5"
             >
               {outlinesFailed && (
                 <p role="alert" className="px-4 pt-3 text-center text-xs text-destructive">
@@ -410,7 +410,7 @@ export default function ShareEditor({
                   <Tabs.Trigger
                     key={name}
                     value={name}
-                    className="flex h-13 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-[0.6875rem] text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-white/10 data-[state=active]:font-medium data-[state=active]:text-foreground"
+                    className="flex h-13 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-xs text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-white/10 data-[state=active]:font-medium data-[state=active]:text-foreground"
                   >
                     <ToolLabel tool={name} isTrip={isTrip} />
                   </Tabs.Trigger>

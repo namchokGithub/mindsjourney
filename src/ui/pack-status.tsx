@@ -113,7 +113,7 @@ export function PackBadge({ group, className }: { group: PackGroup; className?: 
   return (
     <span
       className={cn(
-        'flex items-center gap-1 text-[0.6875rem] leading-none text-muted-foreground tabular-nums',
+        'flex items-center gap-1 text-xs leading-none whitespace-nowrap text-muted-foreground tabular-nums',
         className,
       )}
     >

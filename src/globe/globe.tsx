@@ -170,7 +170,8 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
       </div>
       <div
         hidden={!view}
-        className="pointer-events-none absolute right-20 left-4 text-xs text-(--map-label)"
+        // On a phone on its side the row above the controls belongs to the transport modes.
+        className="pointer-events-none absolute right-20 left-[max(1rem,env(safe-area-inset-left))] text-xs text-(--map-label) sideways:top-[calc(var(--edge-top)+3.5rem)] sideways:bottom-auto!"
         style={{ bottom: coveredBottom + SCALE_BAR_GAP }}
       >
         <div className="flex items-end gap-4">

@@ -29,8 +29,8 @@ export function ModeStrip({
       role="group"
       aria-label={copy.stats.transport}
       // The rest of the height belongs to the top bar and the space around the panels.
-      style={{ maxHeight: `calc(100dvh - ${coveredBottom}px - 6.25rem)` }}
-      className="panel absolute right-0 bottom-full mb-2 flex max-w-full flex-col p-1 short:flex-row"
+      style={{ maxHeight: `calc(100dvh - ${coveredBottom}px - 5.25rem - var(--edge-top))` }}
+      className="panel absolute right-0 bottom-full mb-2 flex max-w-full flex-col p-1 short:flex-row short:group-has-data-periods/stack:hidden"
     >
       {isOpen && (
         <div className="fade-more flex min-h-0 min-w-0 flex-col overflow-auto overscroll-contain [scrollbar-width:none] short:flex-row">

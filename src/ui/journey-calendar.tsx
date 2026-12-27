@@ -88,7 +88,7 @@ function YearSummary({
   const runDays = longestRun.toDay - longestRun.fromDay + 1;
   const button = cn(LABEL, 'underline decoration-foreground/25 underline-offset-3');
   return (
-    <p className="flex flex-wrap gap-x-3 px-1 text-xs text-muted-foreground tabular-nums pointer-coarse:[&>*]:py-1.5">
+    <p className="flex flex-wrap gap-x-3 px-1 text-xs text-muted-foreground tabular-nums pointer-coarse:[&>*]:flex pointer-coarse:[&>*]:min-h-11 pointer-coarse:[&>*]:items-center">
       <span>{formatKm(meters)}</span>
       <span>{copy.calendar.travelDays(travelDays)}</span>
       {runDays > 1 && (
@@ -152,7 +152,12 @@ const Year = memo(function Year({
   return (
     <section
       aria-label={String(year)}
-      className="shrink-0 [contain-intrinsic-size:auto_96rem] [content-visibility:auto] lg:[contain-intrinsic-size:auto_11rem]"
+      className={cn(
+        'shrink-0 [content-visibility:auto]',
+        isWide
+          ? '[contain-intrinsic-size:auto_11rem]'
+          : '[contain-intrinsic-size:auto_96rem] pointer-coarse:[contain-intrinsic-size:auto_153rem]',
+      )}
     >
       <div className="mb-1 flex flex-wrap items-baseline gap-x-3">
         <h3 className="text-base font-semibold tabular-nums">
@@ -185,7 +190,7 @@ const Year = memo(function Year({
               key={weekday}
               aria-hidden
               style={placeAt(-1, weekday, true)}
-              className="self-center text-[0.6875rem] leading-none text-muted-foreground"
+              className="self-center text-xs leading-none text-muted-foreground"
             >
               {formatWeekday(A_MONDAY + weekday)}
             </span>
@@ -207,7 +212,12 @@ const Year = memo(function Year({
                   ? { gridRow: 1, gridColumn: `${week + 2} / span 4` }
                   : { gridColumn: 1, gridRow: `${week + 1} / span 2` }
               }
-              className={cn(LABEL, 'text-xs text-muted-foreground', !isWide && 'self-start py-1.5')}
+              className={cn(
+                LABEL,
+                'text-xs text-muted-foreground',
+                !isWide &&
+                  'self-start py-1.5 pointer-coarse:-ml-2 pointer-coarse:min-h-11 pointer-coarse:pl-2',
+              )}
             >
               {formatShortMonth(month)}
             </button>
@@ -237,7 +247,8 @@ const Year = memo(function Year({
                   backgroundColor: data && DAY_COLORS[levelOf(data[metric], limits)],
                 }}
                 className={cn(
-                  'h-7 cursor-pointer rounded-[4px] outline-none hover:ring-2 hover:ring-foreground/70 focus-visible:ring-2 focus-visible:ring-ring aria-disabled:cursor-default in-[[data-choosing]]:not-data-chosen:opacity-30 lg:aspect-square lg:h-auto lg:rounded-[3px]',
+                  'cursor-pointer outline-none hover:ring-2 hover:ring-foreground/70 focus-visible:ring-2 focus-visible:ring-ring aria-disabled:cursor-default in-[[data-choosing]]:not-data-chosen:opacity-30',
+                  isWide ? 'aspect-square rounded-[3px]' : 'h-7 rounded-[4px] pointer-coarse:h-11',
                   !data && NO_DATA,
                   day === current && 'ring-2 ring-foreground',
                 )}
@@ -445,7 +456,10 @@ export default function JourneyCalendar({
             event.preventDefault();
             content.current?.focus();
           }}
-          className="panel fixed inset-x-0 bottom-0 z-50 flex h-[88dvh] animate-in flex-col gap-3 rounded-b-none bg-card pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-sm outline-none slide-in-from-bottom-8 fade-in-0 motion-reduce:animate-none lg:inset-x-8 lg:top-1/2 lg:bottom-auto lg:mx-auto lg:h-auto lg:max-h-[84dvh] lg:max-w-5xl lg:-translate-y-1/2 lg:rounded-xl lg:pb-4 short:h-dvh"
+          className={cn(
+            'panel fixed inset-x-0 bottom-0 z-50 flex h-[88dvh] animate-in flex-col gap-3 rounded-b-none bg-card pt-3 pr-[env(safe-area-inset-right)] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] text-sm outline-none slide-in-from-bottom-8 fade-in-0 motion-reduce:animate-none lg:inset-x-8 lg:top-1/2 lg:bottom-auto lg:mx-auto lg:h-auto lg:max-h-[84dvh] lg:-translate-y-1/2 lg:rounded-xl lg:pb-4 short:h-dvh',
+            isWide ? 'lg:max-w-5xl' : 'lg:max-w-2xl',
+          )}
         >
           <div className="flex flex-wrap items-center gap-3 px-4">
             <Dialog.Title className="flex-1 text-base font-semibold">
@@ -522,10 +536,10 @@ export default function JourneyCalendar({
             {days && (
               <>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">
+                  <p className="line-clamp-2 font-medium">
                     {chosen ? formatRange(chosen) : formatLongDate(shown)}
                   </p>
-                  <p className="truncate text-xs text-muted-foreground">
+                  <p className="line-clamp-2 text-xs text-muted-foreground">
                     {chosen
                       ? chosenDays === 1
                         ? copy.calendar.addDaysHint

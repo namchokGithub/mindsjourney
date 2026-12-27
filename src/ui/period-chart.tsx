@@ -54,7 +54,11 @@ export function PeriodChart({ view }: { view: JourneyView }) {
   const shown = pointed ?? periods[current];
 
   return (
-    <section aria-label={copy.periods.title} className="flex min-w-0 basis-full flex-col gap-1">
+    <section
+      aria-label={copy.periods.title}
+      data-periods
+      className="flex min-w-0 basis-full flex-col gap-1 short:@max-md:hidden"
+    >
       <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-3 text-xs">
         <nav aria-label={copy.periods.path} className="-ml-2 flex items-center">
           {[null, ...path].map((period, i) => {
@@ -94,7 +98,7 @@ export function PeriodChart({ view }: { view: JourneyView }) {
           const isEmpty = period.itemIndex === null;
           const [tick, group] = formatTick(period, i === 0 && !open);
           return (
-            <li key={period.fromDay} className="min-w-7 flex-1 pointer-coarse:min-w-9">
+            <li key={period.fromDay} className="min-w-7 flex-1 pointer-coarse:min-w-11">
               <button
                 type="button"
                 disabled={isEmpty}
@@ -109,7 +113,7 @@ export function PeriodChart({ view }: { view: JourneyView }) {
                 onBlur={() => setPointed(null)}
                 className="group flex w-full cursor-pointer flex-col items-center gap-1 rounded-md px-0.5 pt-1 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-default"
               >
-                <span className="flex h-12 w-full max-w-12 items-end border-b border-border">
+                <span className="flex h-12 short:h-8 w-full max-w-12 items-end border-b border-border">
                   {!isEmpty && (
                     <span
                       className={cn(
@@ -127,7 +131,7 @@ export function PeriodChart({ view }: { view: JourneyView }) {
                 </span>
                 <span
                   className={cn(
-                    'text-[0.6875rem] leading-3.5 whitespace-nowrap tabular-nums',
+                    'text-xs leading-3.5 whitespace-nowrap tabular-nums',
                     i === current ? 'font-medium text-foreground' : 'text-muted-foreground',
                     isEmpty && 'opacity-50',
                   )}

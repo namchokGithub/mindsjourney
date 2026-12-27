@@ -6,6 +6,8 @@
 @custom-variant dark (&:is(.dark *));
 /* A phone on its side. */
 @custom-variant short (@media (max-height: 31rem));
+/* A phone on its side, where the panels stand at the right. Must match `useIsSideways`. */
+@custom-variant sideways (@media (max-height: 31rem) and (min-width: 35rem) and (width < 64rem));
 
 @theme inline {
   --font-heading: var(--font-sans);
@@ -58,6 +60,16 @@
   --input: rgb(148 178 226 / 22%);
   --ring: #7fb2ff;
   --radius: 0.625rem;
+  /* Space between the controls and the window, clear of the notch and rounded corners. */
+  --edge: 0.75rem;
+  --edge-top: max(var(--edge), env(safe-area-inset-top));
+  --edge-right: max(var(--edge), env(safe-area-inset-right));
+  --edge-left: max(var(--edge), env(safe-area-inset-left));
+}
+@media (min-width: 40rem) {
+  :root {
+    --edge: 1rem;
+  }
 }
 
 @layer base {

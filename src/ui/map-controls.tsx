@@ -49,7 +49,9 @@ export function FollowButton() {
   return (
     <Button data-follow size="sm" variant="secondary" onClick={() => setFollowing(true)}>
       <LocateFixed />
-      <span className="max-sm:sr-only">{copy.camera.follow}</span>
+      <span className="max-sm:sr-only max-md:group-data-side/stack:sr-only">
+        {copy.camera.follow}
+      </span>
     </Button>
   );
 }
@@ -80,7 +82,8 @@ export function MapControls({
           itemClassName="panel w-64"
         />
       )}
-      <div className="panel flex p-1">
+      {/* The narrowest phones need the space for the follow and the summary button. */}
+      <div className="panel flex p-1 max-[350px]:*:w-9! max-[350px]:*:min-w-0! sideways:max-[36rem]:*:w-9! sideways:max-[36rem]:*:min-w-0!">
         <Button
           size="icon-sm"
           variant="ghost"

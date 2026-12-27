@@ -62,7 +62,7 @@ export function ImportStatus() {
   return (
     <div
       role="status"
-      className="pointer-events-none absolute inset-x-4 top-20 z-30 flex justify-center"
+      className="pointer-events-none absolute top-[calc(var(--edge-top)+4rem)] right-(--edge-right) left-(--edge-left) z-30 flex justify-center"
     >
       {state.status !== 'idle' && (
         <div className="panel pointer-events-auto flex w-full max-w-sm items-start gap-3 p-3 text-sm">

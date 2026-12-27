@@ -71,7 +71,7 @@ const toGradient = (colors: readonly string[], angle = 90) =>
   `linear-gradient(${angle}deg, ${colors.join(', ')})`;
 
 const PILL =
-  'flex h-9 min-w-0 items-center justify-center gap-1.5 rounded-full px-3 font-medium text-foreground/75 transition-colors hover:text-foreground data-[state=on]:bg-foreground data-[state=on]:text-background pointer-coarse:h-11';
+  'flex h-9 min-w-0 items-center justify-center gap-1.5 rounded-full px-3 max-[350px]:px-2 font-medium text-foreground/75 transition-colors hover:text-foreground data-[state=on]:bg-foreground data-[state=on]:text-background pointer-coarse:h-11';
 const PILLS = 'flex rounded-full bg-white/8 p-0.5';
 const SWATCH =
   'size-8 rounded-full border border-white/25 data-[state=on]:ring-2 data-[state=on]:ring-foreground data-[state=on]:ring-offset-2 data-[state=on]:ring-offset-card pointer-coarse:size-11';
@@ -192,7 +192,7 @@ export function RouteTool({
         current={coloring}
         onChoose={(coloring) => onChange({ coloring })}
         className={cn(PILLS, 'max-w-full')}
-        itemClassName={cn(PILL, 'px-2.5')}
+        itemClassName={cn(PILL, 'px-2.5 max-[350px]:px-1.5')}
       >
         {(name) => (
           <>
@@ -214,7 +214,7 @@ export function RouteTool({
             onChoose={(lineColor) => onChange({ lineColor })}
             labelOf={(name) => copy.share.lineColors[name]}
             styleOf={(name) => ({ background: LINE_COLORS[name] ?? inkColor })}
-            className="flex gap-3"
+            className="flex gap-3 max-[350px]:gap-1"
             itemClassName={SWATCH}
           />
         )}
@@ -226,7 +226,7 @@ export function RouteTool({
             onChoose={(gradient) => onChange({ gradient })}
             labelOf={(name) => copy.share.gradients[name]}
             styleOf={(name) => ({ background: toGradient(GRADIENTS[name], 45) })}
-            className="flex gap-3"
+            className="flex gap-3 max-[350px]:gap-1"
             itemClassName={cn(SWATCH, 'w-14 pointer-coarse:w-16')}
           />
         )}
@@ -286,7 +286,7 @@ export function BackgroundTool({
         names={TONE_NAMES}
         current={look.tone}
         onChoose={(tone) => onChange({ tone })}
-        className="flex gap-2 sm:gap-4"
+        className="flex gap-2 max-[350px]:gap-0.5 sm:gap-4"
         itemClassName="group flex min-w-14 flex-col items-center gap-1.5 rounded-lg p-1 text-muted-foreground transition-colors hover:text-foreground data-[state=on]:font-medium data-[state=on]:text-foreground"
       >
         {(name) => (
@@ -359,7 +359,7 @@ export function NumbersTool({
               onClick={() =>
                 onChange(isOn ? chosen.filter((each) => each !== name) : [...chosen, name])
               }
-              className="min-w-0 cursor-pointer rounded-xl bg-white/8 px-2 py-1.5 text-center text-muted-foreground transition-colors outline-none hover:bg-white/12 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-45 aria-pressed:bg-foreground aria-pressed:text-background/75"
+              className="min-w-0 cursor-pointer rounded-xl bg-white/8 px-2 max-[350px]:px-1 py-1.5 text-center text-muted-foreground transition-colors outline-none hover:bg-white/12 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-45 aria-pressed:bg-foreground aria-pressed:text-background/75"
             >
               <span
                 className={cn(
@@ -369,7 +369,7 @@ export function NumbersTool({
               >
                 {value}
               </span>
-              <span className="block truncate text-xs">{label}</span>
+              <span className="block text-xs leading-tight text-balance">{label}</span>
             </button>
           );
         })}

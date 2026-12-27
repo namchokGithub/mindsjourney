@@ -6,7 +6,7 @@ import { copy } from '@/copy';
 import type { DayRange } from '@/domain/types';
 import { setRange } from '@/view/store';
 import { DayInput } from './day-input';
-import { formatRange } from './format';
+import { formatRange, formatShortRange } from './format';
 
 export function RangePicker({
   range,
@@ -27,12 +27,15 @@ export function RangePicker({
         <Button
           variant="ghost"
           size="sm"
-          className="min-w-0 shrink"
+          className="min-w-0 shrink max-[350px]:px-0.5 max-[350px]:text-xs"
           data-tour="dates"
           aria-label={`${copy.range.label}: ${formatRange(range)}`}
         >
           <CalendarDays className="max-sm:hidden" />
-          <span className="truncate tabular-nums">{formatRange(range)}</span>
+          <span className="truncate tabular-nums max-[380px]:hidden">{formatRange(range)}</span>
+          <span className="truncate tabular-nums min-[380px]:hidden">
+            {formatShortRange(range)}
+          </span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 max-w-[calc(100vw-2rem)]">

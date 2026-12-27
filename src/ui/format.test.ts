@@ -6,6 +6,7 @@ import {
   formatMoment,
   formatMoments,
   formatPercentChange,
+  formatShortRange,
   formatTime,
   placeName,
 } from './format';
@@ -59,4 +60,11 @@ it('describes a change, also when there is nothing to compare with', () => {
   expect(formatPercentChange(5, 0)).toBeNull();
   expect(formatChange(3, 5)).toBe('-2');
   expect(formatChange(5, 5)).toBe('same');
+});
+it('leaves the year out of a short range only when both days are in the same year', () => {
+  const day = (text: string) => Date.parse(text) / 86_400_000;
+  const short = (from: string, to: string) =>
+    formatShortRange({ fromDay: day(from), toDay: day(to) });
+  expect(short('2025-03-15', '2025-04-13')).not.toContain('2025');
+  expect(short('2024-12-30', '2025-01-02')).toMatch(/2024.*2025/);
 });

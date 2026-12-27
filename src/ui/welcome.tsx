@@ -27,14 +27,16 @@ export function Welcome({
     setIsFetching(false);
   };
   return (
-    <main className="pointer-events-none absolute inset-0 z-10 flex items-end-safe justify-center overflow-y-auto p-4 sm:items-center-safe sm:justify-start sm:p-12 lg:p-20">
+    <main className="pointer-events-none absolute inset-0 z-10 flex items-end-safe justify-center overflow-y-auto pt-(--page) pr-[max(var(--page),env(safe-area-inset-right))] pb-[max(var(--page),env(safe-area-inset-bottom))] pl-[max(var(--page),env(safe-area-inset-left),50vw-44rem)] [--page:1rem] sm:items-center-safe sm:justify-start sm:[--page:3rem] lg:[--page:5rem] short:[--page:1rem]">
       <div className="pointer-events-auto flex w-full max-w-md flex-col gap-5">
         {/* The figure has space around it for the vehicles, so pull it to the edge of the text. */}
-        <Mascot className="-mb-5 -ml-4 size-32 sm:-mb-8 sm:-ml-7 sm:size-56 short:-mt-4 short:-mb-5 short:-ml-4 short:size-32" />
+        <Mascot className="-mb-5 -ml-4 size-32 sm:-mb-8 sm:-ml-7 sm:size-56 short:-mt-4 short:-mb-5 short:-ml-4 short:size-28" />
         <h1 className="text-4xl leading-[1.05] font-semibold tracking-tight text-balance sm:text-6xl short:text-4xl">
           {copy.empty.title}
         </h1>
-        <p className="text-base text-pretty text-foreground/80 sm:text-lg">{copy.empty.body}</p>
+        <p className="text-base text-pretty text-foreground/80 sm:text-lg short:text-base">
+          {copy.empty.body}
+        </p>
         <div className="flex flex-wrap items-center gap-3">
           <Button size="lg" onClick={onChooseFile}>
             <FileUp />

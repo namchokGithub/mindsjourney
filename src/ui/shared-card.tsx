@@ -41,7 +41,7 @@ export default function SharedCard({ data, onOpenApp }: { data: string; onOpenAp
     };
   }, [data]);
   return (
-    <main className="fixed inset-0 flex flex-col items-center gap-4 bg-background p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-8">
+    <main className="fixed inset-0 flex flex-col items-center gap-4 bg-background pt-[max(var(--page),env(safe-area-inset-top))] pr-[max(var(--page),env(safe-area-inset-right))] pb-[max(var(--page),env(safe-area-inset-bottom))] pl-[max(var(--page),env(safe-area-inset-left))] [--page:1rem] sm:[--page:2rem]">
       <div className="flex shrink-0 items-center gap-2">
         <Logo className="size-9" />
         <h1 className="font-semibold">{copy.shared.title}</h1>

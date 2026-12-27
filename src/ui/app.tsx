@@ -47,7 +47,7 @@ import { TripInspector } from './trip-inspector';
 import { UpdatePrompt } from './update-prompt';
 import { useEndNames } from './use-end-names';
 import { importSample, useFileImport } from './use-file-import';
-import { useIsWide } from './use-is-wide';
+import { useIsSideways, useIsTouch, useIsWide } from './use-is-wide';
 import { useShortcuts } from './use-shortcuts';
 import { Welcome } from './welcome';
 
@@ -104,6 +104,8 @@ export function App() {
   /** What the user expanded or collapsed. Most details open collapsed, so that the globe stays in view. */
   const [toggledKey, setToggledKey] = useState<string | null>(null);
   const isWide = useIsWide();
+  const isSideways = useIsSideways();
+  const isTouch = useIsTouch();
   /** What the details showed when the map panel opened. The panel closes when that changes. */
   const [mapPanelKey, setMapPanelKey] = useState<string | null>(null);
   const [isMapSheetExpanded, setIsMapSheetExpanded] = useState(true);
@@ -189,9 +191,6 @@ export function App() {
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-
-  const coveredRight = isWide && !isFocusMode ? DETAILS_PIXELS : 0;
-  useEffect(() => setCovered({ right: coveredRight }), [coveredRight]);
 
   const isInCountry = selection?.kind === 'progress' && selection.countryCode !== null;
   const leaveSelection = () => {
@@ -318,10 +317,16 @@ export function App() {
     selection?.kind === 'compare' ||
     selection?.kind === 'records' ||
     selection?.kind === 'progress';
-  const isSheetExpanded = isSheetOpen && (toggledKey === detailsKey) !== opensExpanded;
+  // At the side the sheet has the whole height and leaves the globe in view, so it never collapses.
+  const isSheetExpanded =
+    isSheetOpen && (isSideways || (toggledKey === detailsKey) !== opensExpanded);
+  const isMapExpanded = isSideways || isMapSheetExpanded;
+  const isSideOpen = isSideways && (isSheetOpen || isMapSheetOpen);
+  const coveredRight = (isWide && !isFocusMode) || isSideOpen ? DETAILS_PIXELS : 0;
+  useEffect(() => setCovered({ right: coveredRight }), [coveredRight]);
   /** In a small window nothing large covers the space above the summary button. */
   const hasSideSpace =
-    !isWide && !isFocusMode && !isSheetExpanded && !(isMapSheetOpen && isMapSheetExpanded);
+    !isWide && !isFocusMode && !isSheetExpanded && !(isMapSheetOpen && isMapExpanded);
   const { body, ...heading } = view ? describe(view) : { title: '', subtitle: '', body: null };
 
   return (
@@ -371,7 +376,7 @@ export function App() {
 
       {view && extent && (
         <>
-          <header className="pointer-events-none absolute inset-x-3 top-3 z-20 flex items-start justify-between gap-2 sm:inset-x-4 sm:top-4 *:pointer-events-auto">
+          <header className="pointer-events-none absolute top-(--edge-top) right-(--edge-right) left-(--edge-left) z-20 flex items-start justify-between gap-2 max-[350px]:gap-1 *:pointer-events-auto">
             {!isFocusMode && (
               <div className="panel flex shrink-0 items-center gap-1 p-1 pl-2 sm:gap-2 sm:pl-3">
                 <Logo className="size-7" />
@@ -441,7 +446,11 @@ export function App() {
 
           <div
             ref={measureBottom}
-            className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex max-h-[calc(100dvh-15rem)] flex-col justify-end gap-2 pb-[env(safe-area-inset-bottom)] *:pointer-events-auto sm:inset-x-4 sm:bottom-4"
+            data-side={isSideOpen || undefined}
+            // A tall window keeps the globe in view. In a low one the open sheet needs the space.
+            className={cn(
+              'group/stack pointer-events-none absolute right-(--edge-right) bottom-(--edge) left-(--edge-left) z-10 flex max-h-[calc(100dvh-clamp(var(--edge-top)+7.25rem,100dvh-34rem,15rem))] flex-col justify-end gap-2 pb-[env(safe-area-inset-bottom)] [--side:min(18rem,42vw)] data-side:pr-[calc(var(--side)+0.5rem)] *:pointer-events-auto',
+            )}
           >
             <div className="group/controls pointer-events-none! relative flex shrink-0 items-center justify-between *:pointer-events-auto">
               {isFocusMode ? (
@@ -451,7 +460,7 @@ export function App() {
                   view={view}
                   isWide={isWide}
                   isPanelOpen={isMapPanelOpen}
-                  showsDownloads={isMapPanelOpen && (isWide || isMapSheetExpanded)}
+                  showsDownloads={isMapPanelOpen && (isWide || isMapExpanded)}
                   onPanelOpenChange={setMapPanelOpen}
                 />
               )}
@@ -468,7 +477,7 @@ export function App() {
               {hasSideSpace && (
                 <TourGuide
                   onAccept={showTour}
-                  className="absolute right-13 bottom-full mb-1 size-15 max-[430px]:mb-12 short:right-0 short:mb-15"
+                  className="absolute right-13 bottom-full mb-1 size-15 max-[480px]:mb-14 short:right-0 short:mb-15 short:group-has-data-periods/stack:hidden [@media(max-height:21rem)]:hidden"
                 />
               )}
               {!isWide && !isFocusMode && (
@@ -480,7 +489,7 @@ export function App() {
                 >
                   <ChartNoAxesColumn />
                   {/* The follow button needs the space of the text. */}
-                  <span className="max-[380px]:sr-only max-[430px]:group-has-data-follow/controls:sr-only">
+                  <span className="max-[380px]:sr-only max-[431px]:group-has-data-follow/controls:sr-only max-md:group-data-side/stack:sr-only">
                     {copy.stats.open}
                   </span>
                 </Button>
@@ -488,7 +497,7 @@ export function App() {
             </div>
             {isMapSheetOpen && (
               <MapSheet
-                isExpanded={isMapSheetExpanded}
+                isExpanded={isMapExpanded}
                 onExpandedChange={setIsMapSheetExpanded}
                 onClose={() => setMapPanelOpen(false)}
               />
@@ -519,7 +528,8 @@ export function App() {
           <JourneyCalendar
             range={view.range}
             extent={extent}
-            isWide={isWide}
+            // The weeks of a whole year side by side are too small for a finger.
+            isWide={isWide && !isTouch}
             onClose={closeCalendar}
           />
         </Suspense>

@@ -21,8 +21,6 @@ const LIGHT_PADDING = 6;
 const CARD_WIDTH = 352;
 const CARD_GAP = 12;
 const WINDOW_GAP = 12;
-/** Height of the bar at the top, with the space around it. */
-const HEADER_PIXELS = 72;
 
 const boxesOf = (selector: string): Box[] =>
   [...document.querySelectorAll(selector)]
@@ -31,12 +29,21 @@ const boxesOf = (selector: string): Box[] =>
     .filter(({ width }) => width > 0)
     .map(({ left, top, right, bottom }) => ({ left, top, right, bottom }));
 
+/** The bar at the top stays clear of the notch, so its sides are the limits for the card too. */
+const headerBox = (): Box =>
+  boxesOf('header')[0] ?? {
+    left: WINDOW_GAP,
+    top: WINDOW_GAP,
+    right: innerWidth - WINDOW_GAP,
+    bottom: WINDOW_GAP,
+  };
+
 /** What the panels leave free. */
 function globeBox(): Box {
   const { covered } = useCameraStore.getState();
   return {
     left: LIGHT_PADDING,
-    top: HEADER_PIXELS,
+    top: headerBox().bottom + WINDOW_GAP,
     right: innerWidth - covered.right - LIGHT_PADDING,
     bottom: innerHeight - covered.bottom - 2 * WINDOW_GAP,
   };
@@ -58,10 +65,11 @@ function lightOf(step: TourStep): Box {
   };
 }
 
-type Layout = { light: Box; open: Box[]; width: number; height: number };
+type Layout = { light: Box; header: Box; open: Box[]; width: number; height: number };
 
 const measure = (step: TourStep): Layout => ({
   light: lightOf(step),
+  header: headerBox(),
   open: step === 'play' ? boxesOf('[data-tour-open]') : [],
   width: innerWidth,
   height: innerHeight,
@@ -95,8 +103,8 @@ function closedArea({ open, width, height }: Layout): string {
 }
 
 /** Next to the light, on the side with more space. The globe is so large that the card is on it. */
-function cardStyle(step: TourStep, { light, width, height }: Layout): CSSProperties {
-  const cardWidth = Math.min(CARD_WIDTH, width - 2 * WINDOW_GAP);
+function cardStyle(step: TourStep, { light, header, height }: Layout): CSSProperties {
+  const cardWidth = Math.min(CARD_WIDTH, header.right - header.left);
   const isInside = step === 'globe';
   const isBelow = !isInside && light.top + light.bottom < height;
   const edge = isInside ? light.bottom - CARD_GAP : light.top - CARD_GAP;
@@ -104,7 +112,7 @@ function cardStyle(step: TourStep, { light, width, height }: Layout): CSSPropert
   const top = isBelow ? light.bottom + CARD_GAP : edge;
   return {
     width: cardWidth,
-    left: Math.max(WINDOW_GAP, Math.min(width - cardWidth - WINDOW_GAP, wanted)),
+    left: Math.max(header.left, Math.min(header.right - cardWidth, wanted)),
     top,
     translate: isBelow ? '0 0' : '0 -100%',
     maxHeight: (isBelow ? height - top : top) - WINDOW_GAP,

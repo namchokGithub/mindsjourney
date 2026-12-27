@@ -107,6 +107,14 @@ export function formatRange({ fromDay, toDay }: DayRange): string {
   return dateFormat.formatRange(fromDay * DAY_MS, toDay * DAY_MS);
 }
 
+const dayAndMonth = utcFormat({ day: 'numeric', month: 'short' });
+/** Without the year, for narrow windows. Two different years stay, because they would mislead. */
+export function formatShortRange(range: DayRange): string {
+  const [from, to] = [range.fromDay * DAY_MS, range.toDay * DAY_MS];
+  const isOneYear = new Date(from).getUTCFullYear() === new Date(to).getUTCFullYear();
+  return isOneYear ? dayAndMonth.formatRange(from, to) : formatRange(range);
+}
+
 export const formatPeriod = ({ level, fromDay }: Period): string =>
   periodFormats[level].format(fromDay * DAY_MS);
 

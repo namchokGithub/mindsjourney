@@ -11,7 +11,7 @@ export function UpdatePrompt() {
   return (
     <div
       role="status"
-      className="panel absolute inset-x-4 top-20 z-30 mx-auto flex max-w-sm items-center gap-2 p-3 text-sm"
+      className="panel absolute top-[calc(var(--edge-top)+4rem)] right-(--edge-right) left-(--edge-left) z-30 mx-auto flex max-w-sm items-center gap-2 p-3 text-sm"
     >
       <span className="flex-1">{copy.update.ready}</span>
       <Button size="sm" variant="ghost" onClick={() => setIsReady(false)}>

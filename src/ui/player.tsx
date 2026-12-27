@@ -81,7 +81,7 @@ function TrackPreview({ preview, nameOf }: { preview: Preview; nameOf: PlayerPro
         }}
       />
       {/* The space below the card is the rest of the player above the track. */}
-      <div className="absolute inset-x-0 bottom-full mb-25 animate-in duration-140 ease-out fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none sm:mb-12 pointer-coarse:mb-23 pointer-coarse:sm:mb-10">
+      <div className="absolute inset-x-0 bottom-full mb-25 animate-in duration-140 ease-out fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none @md:mb-12 pointer-coarse:mb-23 pointer-coarse:@md:mb-10">
         {/* It may reach into the padding of the player, so that the arrow stays clear of its corners. */}
         <div
           className="panel relative w-72 max-w-[calc(100%+1.5rem)] -translate-x-1/2 bg-card p-3 text-sm"
@@ -95,9 +95,9 @@ function TrackPreview({ preview, nameOf }: { preview: Preview; nameOf: PlayerPro
           className="absolute -bottom-1.25 size-2.5 -translate-x-1/2 rotate-45 border-r border-b border-border bg-card"
           style={{ left: `calc(${middle})` }}
         />
-        {/* On a small window the buttons are in the way. */}
+        {/* In a narrow player the buttons are in the way. */}
         <span
-          className="absolute top-full mt-1.5 h-10 w-px bg-linear-to-b from-foreground/15 to-foreground/60 max-sm:hidden"
+          className="absolute top-full mt-1.5 h-10 w-px bg-linear-to-b from-foreground/15 to-foreground/60 @max-md:hidden"
           style={{ left: `calc(${middle})` }}
         />
       </div>
@@ -217,7 +217,7 @@ function Scrubber({ view, nameOf }: PlayerProps) {
   }, [view, duration]);
 
   return (
-    <div className="order-last flex min-w-0 basis-full flex-col gap-1.5 sm:order-none sm:flex-1 sm:basis-0">
+    <div className="order-last flex min-w-0 basis-full flex-col gap-1.5 @md:order-none @md:flex-1 @md:basis-0">
       <time ref={text} className="text-sm tabular-nums" />
       <div ref={track} className="relative h-5 pointer-coarse:-my-3 pointer-coarse:h-11">
         <canvas
@@ -268,57 +268,61 @@ export function Player({ view, nameOf }: PlayerProps) {
     );
   }
   return (
-    <div
-      data-tour="play"
-      className="panel flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 px-3 py-3 sm:gap-x-3 sm:px-4"
-    >
-      {/* A new date range starts with all of its periods again. */}
-      {isChartOpen && <PeriodChart key={`${fromDay}-${toDay}`} view={view} />}
-      <Button
-        size="icon-lg"
-        className="rounded-full"
-        data-tour-open
-        aria-label={isPlaying ? copy.player.pause : copy.player.play}
-        onClick={() => sendPlayback({ type: 'toggle' })}
+    // The width of the player itself counts, because a panel can stand next to it.
+    <div className="@container shrink-0">
+      <div
+        data-tour="play"
+        className="panel flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-3 short:py-2 @md:gap-x-3 @md:px-4"
       >
-        {isPlaying ? <Pause className="fill-current" /> : <Play className="fill-current" />}
-      </Button>
-      <Button
-        size="icon-lg"
-        variant="ghost"
-        aria-label={copy.player.restart}
-        onClick={() => sendPlayback({ type: 'restart' })}
-      >
-        <RotateCcw />
-      </Button>
-      <Scrubber view={view} nameOf={nameOf} />
-      <Hint text={copy.periods.open}>
+        {/* A new date range starts with all of its periods again. */}
+        {isChartOpen && <PeriodChart key={`${fromDay}-${toDay}`} view={view} />}
+        <Button
+          size="icon-lg"
+          className="rounded-full"
+          data-tour-open
+          aria-label={isPlaying ? copy.player.pause : copy.player.play}
+          onClick={() => sendPlayback({ type: 'toggle' })}
+        >
+          {isPlaying ? <Pause className="fill-current" /> : <Play className="fill-current" />}
+        </Button>
         <Button
           size="icon-lg"
           variant="ghost"
-          className="ml-auto"
-          aria-expanded={isChartOpen}
-          aria-label={copy.periods.open}
-          onClick={() => setIsChartOpen(!isChartOpen)}
+          aria-label={copy.player.restart}
+          onClick={() => sendPlayback({ type: 'restart' })}
         >
-          <CalendarSearch />
+          <RotateCcw />
         </Button>
-      </Hint>
-      <Select
-        value={String(speed)}
-        onValueChange={(value) => sendPlayback({ type: 'speed', speed: Number(value) as Speed })}
-      >
-        <SelectTrigger aria-label={copy.player.speed} className="tabular-nums">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {SPEEDS.map((value) => (
-            <SelectItem key={value} value={String(value)}>
-              {value}x
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        <Scrubber view={view} nameOf={nameOf} />
+        <Hint text={copy.periods.open}>
+          <Button
+            size="icon-lg"
+            variant="ghost"
+            // A low player next to a panel has no space for the chart either.
+            className="ml-auto short:@max-md:hidden"
+            aria-expanded={isChartOpen}
+            aria-label={copy.periods.open}
+            onClick={() => setIsChartOpen(!isChartOpen)}
+          >
+            <CalendarSearch />
+          </Button>
+        </Hint>
+        <Select
+          value={String(speed)}
+          onValueChange={(value) => sendPlayback({ type: 'speed', speed: Number(value) as Speed })}
+        >
+          <SelectTrigger aria-label={copy.player.speed} className="tabular-nums">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper" side="top" align="end">
+            {SPEEDS.map((value) => (
+              <SelectItem key={value} value={String(value)}>
+                {value}x
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
     </div>
   );
 }

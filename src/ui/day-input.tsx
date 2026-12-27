@@ -38,7 +38,6 @@ export function DayInput({
         </PopoverTrigger>
         <PopoverContent
           align="start"
-          collisionPadding={8}
           aria-labelledby={id}
           className="max-h-(--radix-popover-content-available-height) w-auto overflow-y-auto"
           onOpenAutoFocus={(event) => {
