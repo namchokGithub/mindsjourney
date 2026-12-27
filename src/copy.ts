@@ -220,6 +220,8 @@ export const copy = {
     visits: 'Visits',
     countries: 'Countries',
     transport: 'Transport',
+    showAllModes: 'Show all',
+    hideAllModes: 'Hide all',
     showMode: (mode: string) => `Show ${mode} routes`,
     filter: (hidden: number) =>
       hidden === 0 ? 'Filter by transport' : `Filter by transport, ${hidden} hidden`,

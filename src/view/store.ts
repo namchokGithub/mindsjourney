@@ -196,12 +196,18 @@ export function openRange(range: DayRange, select: (view: JourneyView) => Select
 }
 
 export function toggleMode(mode: TransportMode) {
-  const { hiddenModes, view } = useViewStore.getState();
-  useViewStore.setState({
-    hiddenModes: hiddenModes.includes(mode)
+  const { hiddenModes } = useViewStore.getState();
+  hideModes(
+    hiddenModes.includes(mode)
       ? hiddenModes.filter((hidden) => hidden !== mode)
       : [...hiddenModes, mode],
-  });
+  );
+}
+
+/** Shows all other modes. */
+export function hideModes(hiddenModes: TransportMode[]) {
+  const { view } = useViewStore.getState();
+  useViewStore.setState({ hiddenModes });
   if (view) request({ reload: false, range: view.range });
 }
 

@@ -1,12 +1,13 @@
+import { Button } from '@/components/ui/button';
 import { useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { copy } from '@/copy';
 import { DAY_MS } from '@/domain/time';
-import type { TransportMode } from '@/domain/types';
+import { TRANSPORT_MODES, type TransportMode } from '@/domain/types';
 import { showPlace } from '@/globe/camera-store';
 import { useMapLayerStore } from '@/globe/map-layers';
 import { HEAT_COLORS, MODE_COLORS, TRIP_COLORS } from '@/globe/palette';
-import { requestNewGround, selectPlace, toggleMode, useViewStore } from '@/view/store';
+import { hideModes, requestNewGround, selectPlace, toggleMode, useViewStore } from '@/view/store';
 import { sameTrips } from '@/view/trips';
 import type { JourneyView, PlaceSummary } from '@/view/types';
 import { Figure } from './figure';
@@ -81,7 +82,9 @@ export function Summary({
 }) {
   const { statistics, places } = view;
   const layer = useMapLayerStore((state) => state.name);
-  const longest = statistics.modes[0]?.meters || 1;
+  const { modes } = statistics;
+  const shownModes = modes.filter(({ mode }) => !hiddenModes.includes(mode)).length;
+  const longest = modes[0]?.meters || 1;
   const topPlaces = [...places].sort((a, b) => b.visits - a.visits).slice(0, TOP_PLACES);
 
   return (
@@ -166,7 +169,30 @@ export function Summary({
 
       {statistics.modes.length > 0 && (
         <section>
-          <h3 className="mb-1.5 font-medium">{copy.stats.transport}</h3>
+          <div className="mb-1 flex items-center">
+            <h3 className="flex-1 font-medium">{copy.stats.transport}</h3>
+            {[
+              { text: copy.stats.showAllModes, hidden: [], isDone: shownModes === modes.length },
+              // Also the modes that only another date range has, so that it does not bring one back.
+              {
+                text: copy.stats.hideAllModes,
+                hidden: [...TRANSPORT_MODES],
+                isDone: shownModes === 0,
+              },
+            ].map(({ text, hidden, isDone }) => (
+              <Button
+                key={text}
+                size="xs"
+                variant="ghost"
+                // A disabled button would lose the keyboard focus after its own click.
+                aria-disabled={isDone}
+                onClick={() => !isDone && hideModes(hidden)}
+                className="text-muted-foreground last:-mr-2 aria-disabled:cursor-default aria-disabled:opacity-45 pointer-coarse:min-h-11"
+              >
+                {text}
+              </Button>
+            ))}
+          </div>
           <ul className="flex flex-col">
             {statistics.modes.map(({ mode, meters, milliseconds }) => {
               const Icon = MODE_ICONS[mode];
