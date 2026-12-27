@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useModelPictures } from '@/globe/model-pictures';
 import { MODE_ICONS } from '@/globe/mode-icons';
 import { MODE_COLORS } from '@/globe/palette';
 import type { VehicleStyleName } from '@/globe/vehicle-styles';
@@ -36,10 +37,15 @@ const PICTURES: Record<VehicleStyleName, ReactNode> = {
 
 /** The same car on the same route in every picture. */
 export function VehiclePicture({ style }: { style: VehicleStyleName }) {
+  const car = useModelPictures((state) => state.car);
   return (
     <svg aria-hidden viewBox="0 0 80 44" className="block w-full">
       <path d="M4 37 76 7" stroke={CAR} strokeWidth={2} strokeLinecap="round" opacity={0.6} />
-      {PICTURES[style]}
+      {style === 'model' && car ? (
+        <image href={car} x={22} y={4} width={36} height={36} />
+      ) : (
+        PICTURES[style]
+      )}
     </svg>
   );
 }

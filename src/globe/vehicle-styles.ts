@@ -1,7 +1,7 @@
 import { createSavedChoice } from './saved-choice';
 
-/** What moves along the route during playback. */
-export const VEHICLE_STYLE_NAMES = ['dot', 'icon', 'model'] as const;
+/** What moves along the route during playback. The first one is the default. */
+export const VEHICLE_STYLE_NAMES = ['model', 'dot', 'icon'] as const;
 export type VehicleStyleName = (typeof VEHICLE_STYLE_NAMES)[number];
 
 export const vehicleStyleChoice = createSavedChoice(

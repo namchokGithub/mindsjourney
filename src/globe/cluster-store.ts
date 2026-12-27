@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 import { capOf, toUnit } from '@/domain/geo';
 import { type Cluster, clusterPlaces } from '@/view/cluster-places';
 import { MIN_SPAN_KM } from './camera-model';
@@ -16,6 +17,13 @@ export const drawn: {
   waiting: [],
   windowPixels: 1,
 };
+
+/**
+ * The ground under the 3D vehicle, and how many pixels around it the vehicle covers. The numbers of
+ * the clusters are above the canvas, so the one under the vehicle has to hide. Written in the render
+ * loop too.
+ */
+export const covered: { at: Vector3; pixels: number } = { at: new Vector3(), pixels: 0 };
 
 /** The zoom moves in steps, so that clusters do not change in every frame of a zoom. */
 export const stepOf = (spanKm: number) => 2 ** (Math.round(Math.log2(spanKm) * 2) / 2);

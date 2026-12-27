@@ -1,9 +1,8 @@
-import type { LucideIcon } from 'lucide-react';
+import type { TransportMode } from '@/domain/types';
 import { useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { copy } from '@/copy';
 import type { DayRange } from '@/domain/types';
-import { MODE_COLORS } from '@/globe/palette';
 import { cn } from '@/lib/utils';
 import type { Statistics } from '@/statistics/compute-statistics';
 import { type CompareWith, rangeFor } from '@/view/compare-ranges';
@@ -11,7 +10,7 @@ import { compareRange, requestTotals, useViewStore } from '@/view/store';
 import type { JourneyView } from '@/view/types';
 import { DayInput } from './day-input';
 import { formatChange, formatCount, formatKm, formatPercentChange, formatRange } from './format';
-import { MODE_ICONS } from '@/globe/mode-icons';
+import { ModeIcon } from './mode-icon';
 
 const PRESETS = ['previous', 'last-year'] as const;
 const SERIES = ['bg-foreground', 'bg-ring/60'];
@@ -22,15 +21,15 @@ type Row = {
   values: [number, number];
   format: (value: number) => string;
   change: string | null;
-  icon?: { Icon: LucideIcon; color: string };
+  mode?: TransportMode;
 };
 
-const distanceRow = (label: string, now: number, before: number, icon?: Row['icon']): Row => ({
+const distanceRow = (label: string, now: number, before: number, mode?: TransportMode): Row => ({
   label,
   values: [now, before],
   format: formatKm,
   change: formatPercentChange(now, before),
-  icon,
+  mode,
 });
 
 const countRow = (label: string, now: number, before: number): Row => ({
@@ -59,10 +58,7 @@ function modeRows(now: Statistics, before: Statistics): Row[] {
   const [current, other] = [metersOf(now), metersOf(before)];
   return [...new Set([...current.keys(), ...other.keys()])]
     .map((mode) =>
-      distanceRow(copy.modes[mode], current.get(mode) ?? 0, other.get(mode) ?? 0, {
-        Icon: MODE_ICONS[mode],
-        color: MODE_COLORS[mode],
-      }),
+      distanceRow(copy.modes[mode], current.get(mode) ?? 0, other.get(mode) ?? 0, mode),
     )
     .sort((a, b) => Math.max(...b.values) - Math.max(...a.values));
 }
@@ -70,10 +66,10 @@ function modeRows(now: Statistics, before: Statistics): Row[] {
 function Rows({ rows, ranges }: { rows: Row[]; ranges: string[] }) {
   return (
     <ul className="flex flex-col gap-3">
-      {rows.map(({ label, values, format, change, icon }) => (
+      {rows.map(({ label, values, format, change, mode }) => (
         <li key={label}>
           <p className="flex items-center gap-2">
-            {icon && <icon.Icon aria-hidden className="size-4" style={{ color: icon.color }} />}
+            {mode && <ModeIcon mode={mode} className="size-4" />}
             <span className="flex-1">{label}</span>
             <span className="text-xs text-muted-foreground tabular-nums">
               {change ?? (values[0] > 0 && copy.compare.only)}

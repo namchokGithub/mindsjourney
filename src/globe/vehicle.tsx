@@ -15,6 +15,7 @@ import type { JourneyView } from '@/view/types';
 import { type VehicleState, vehicleAt } from '@/view/vehicle-at';
 import { MODE_ICONS } from './mode-icons';
 import { MODE_COLORS } from './palette';
+import { covered } from './cluster-store';
 import { useShotFrame } from './use-shot-frame';
 import { makeVehicleMaterial, makeVehicleShadow } from './vehicle-material';
 import { modelOf } from './vehicle-models';
@@ -30,11 +31,14 @@ const VIEW_ANGLE = (55 * Math.PI) / 180;
 /** How fast a vehicle turns into a new direction. */
 const TURN_RATE = 12;
 
-/** The vehicle of the current frame, or null while the map shows the whole journey. */
-function currentVehicle(view: JourneyView): VehicleState | null {
+/** The vehicle of the current frame. Before the start it waits there, and after the end it stays. */
+const currentVehicle = (view: JourneyView): VehicleState | null =>
+  vehicleAt(view, usePlaybackStore.getState().seconds);
+
+/** The map shows the whole journey, and no part of it is the current one. */
+function isAtRest(): boolean {
   const { status, seconds } = usePlaybackStore.getState();
-  const showsAll = status === 'ended' || (status === 'paused' && seconds === 0);
-  return showsAll ? null : vehicleAt(view, seconds);
+  return status === 'ended' || (status === 'paused' && seconds === 0);
 }
 
 const isBehindGlobe = (at: Vector3, camera: PerspectiveCamera) =>
@@ -91,6 +95,7 @@ function VehicleModel({ view }: { view: JourneyView }) {
       mesh.material.dispose();
       shadow.mesh.material.dispose();
       shadow.mesh.geometry.dispose();
+      covered.pixels = 0;
     },
     [mesh, shadow],
   );
@@ -101,6 +106,7 @@ function VehicleModel({ view }: { view: JourneyView }) {
     const vehicle = currentVehicle(view);
     const wasVisible = group.visible;
     group.visible = false;
+    covered.pixels = 0;
     if (!vehicle) return;
     const { at, up, toCamera, shownUp, forward, left, lean, goal, basis } = scratch.current;
     at.set(...vehicle.position);
@@ -130,10 +136,14 @@ function VehicleModel({ view }: { view: JourneyView }) {
     }
 
     group.position.copy(at);
+    covered.at.copy(at);
     const depth = -at.applyMatrix4(camera.matrixWorldInverse).z;
     const unitsPerPixel = (2 * Math.tan((camera.fov * Math.PI) / 360) * depth) / size.height;
     const pixels = vehiclePixels(vehicle.mode, spanKm, Math.min(size.width, size.height));
     group.scale.setScalar(pixels * unitsPerPixel);
+    covered.pixels = pixels * 0.7;
+    // The numbers of the clusters may have had their turn in this frame already.
+    if (!wasVisible) invalidate();
   });
 
   return <primitive object={group} />;
@@ -153,7 +163,7 @@ function BadgePlacer({
   useShotFrame(() => {
     const element = badge.current;
     if (!element) return;
-    const vehicle = currentVehicle(view);
+    const vehicle = isAtRest() ? null : currentVehicle(view);
     const at = vehicle && new Vector3(...vehicle.position);
     const isShown = at !== null && !isBehindGlobe(at, camera);
     element.style.visibility = isShown ? 'visible' : 'hidden';

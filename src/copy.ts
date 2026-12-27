@@ -143,11 +143,16 @@ export const copy = {
   vehicle: {
     label: 'Vehicle style',
     title: 'Vehicle',
-    when: 'Shows during playback.',
     styles: {
-      dot: { name: 'Minimal Dot', hint: 'A glowing dot at the end of the route' },
-      icon: { name: '2D Icon', hint: 'The transport icon, with a tip that shows the direction' },
-      model: { name: '3D Model', hint: 'A low-poly model that turns with the route' },
+      dot: { name: 'Minimal Dot', hint: 'A glowing dot at the end of the route during playback.' },
+      icon: {
+        name: '2D Icon',
+        hint: 'The transport icon during playback, with a tip that shows the direction.',
+      },
+      model: {
+        name: '3D Model',
+        hint: 'A low-poly model that turns with the route. The panels show the models too.',
+      },
     } satisfies Record<VehicleStyleName, { name: string; hint: string }>,
   },
   map: {

@@ -1,9 +1,8 @@
 import { copy } from '@/copy';
-import { MODE_COLORS } from '@/globe/palette';
 import { toTimelineTime } from '@/timeline/build-schedule';
 import type { JourneyView, NameablePlace } from '@/view/types';
 import { formatKm, formatMoment, formatMoments, formatTime } from './format';
-import { MODE_ICONS } from '@/globe/mode-icons';
+import { ModeIcon } from './mode-icon';
 import { useEndNames } from './use-end-names';
 
 /** Says when and where the pointed part of the journey took place. */
@@ -33,14 +32,13 @@ export function PreviewCard({
     );
   }
 
-  const Icon = MODE_ICONS[item.mode];
   return (
     <>
       <p className="text-muted-foreground tabular-nums">
         {formatMoment(toTimelineTime(view.schedule, seconds), item.utcOffsetMinutes)}
       </p>
       <p className="flex items-center gap-1.5">
-        <Icon aria-hidden className="size-3.5 shrink-0" style={{ color: MODE_COLORS[item.mode] }} />
+        <ModeIcon mode={item.mode} className="size-3.5" />
         {copy.player.trip(
           copy.modes[item.mode],
           formatKm(item.distanceMeters),

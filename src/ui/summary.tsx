@@ -12,7 +12,7 @@ import { sameTrips } from '@/view/trips';
 import type { JourneyView, PlaceSummary } from '@/view/types';
 import { Figure } from './figure';
 import { formatCount, formatDay, formatKm, formatKm2, formatTime } from './format';
-import { MODE_ICONS } from '@/globe/mode-icons';
+import { ModeIcon } from './mode-icon';
 import { showTrip } from './show-trip';
 
 const TOP_PLACES = 5;
@@ -195,7 +195,6 @@ export function Summary({
           </div>
           <ul className="flex flex-col">
             {statistics.modes.map(({ mode, meters, milliseconds }) => {
-              const Icon = MODE_ICONS[mode];
               const isShown = !hiddenModes.includes(mode);
               return (
                 <li key={mode}>
@@ -209,7 +208,7 @@ export function Summary({
                       !isShown && 'opacity-45',
                     )}
                   >
-                    <Icon aria-hidden className="size-4" style={{ color: MODE_COLORS[mode] }} />
+                    <ModeIcon mode={mode} className="size-4" />
                     <span className={cn('text-left', !isShown && 'line-through')}>
                       {copy.modes[mode]}
                     </span>

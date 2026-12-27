@@ -2,14 +2,13 @@ import { Play, Share2 } from 'lucide-react';
 import { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { copy } from '@/copy';
-import { MODE_COLORS } from '@/globe/palette';
 import { cn } from '@/lib/utils';
 import { sendPlayback, usePlaybackStore } from '@/playback/store';
 import { type Trip, pairOf, sameTrips } from '@/view/trips';
 import type { JourneyView, NameablePlace } from '@/view/types';
 import { Figure } from './figure';
 import { formatCount, formatKm, formatMoment, formatTime } from './format';
-import { MODE_ICONS } from '@/globe/mode-icons';
+import { ModeIcon } from './mode-icon';
 import { PagedList } from './paged-list';
 import { seekTo } from './seek';
 import { showTrip } from './show-trip';
@@ -68,14 +67,9 @@ export function TripInspector({
         <h3 className="mb-1.5 font-medium">{copy.stats.transport}</h3>
         <ul className="flex flex-col gap-1.5">
           {legs.map((leg, i) => {
-            const Icon = MODE_ICONS[leg.mode];
             return (
               <li key={i} className="flex items-center gap-2">
-                <Icon
-                  aria-hidden
-                  className="size-4 shrink-0"
-                  style={{ color: MODE_COLORS[leg.mode] }}
-                />
+                <ModeIcon mode={leg.mode} className="size-4" />
                 <span className="flex-1">{copy.modes[leg.mode]}</span>
                 <span className="text-xs text-muted-foreground tabular-nums">
                   {copy.trip.amounts(formatKm(leg.distanceMeters), formatTime(leg.end - leg.start))}
