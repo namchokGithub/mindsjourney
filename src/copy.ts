@@ -37,6 +37,13 @@ export const copy = {
     skip: 'Skip',
     next: 'Next',
     done: 'Start exploring',
+    again: {
+      open: 'Ask for the tour',
+      title: 'Shall I show you around again?',
+      body: 'It takes five short steps. Your data stays as it is.',
+      cancel: 'Not now',
+      confirm: 'Show me',
+    },
     position: (step: number, count: number) => `Step ${step} of ${count}`,
     steps: {
       play: {

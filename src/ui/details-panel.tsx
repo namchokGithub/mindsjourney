@@ -52,7 +52,8 @@ export function DetailsColumn({ ref, onEscape, children, ...heading }: DetailsPr
       tabIndex={-1}
       aria-label={heading.title}
       onKeyDown={(event) => event.key === 'Escape' && onEscape()}
-      style={{ maxHeight: `calc(100dvh - 6rem - ${coveredBottom}px)` }}
+      // Ends above the logo that stands on the player.
+      style={{ maxHeight: `calc(100dvh - 7.75rem - ${coveredBottom}px)` }}
       className="panel absolute top-20 right-4 z-10 w-72 overflow-y-auto p-4 outline-none"
     >
       <div className="mb-4 flex items-center gap-2 text-sm">

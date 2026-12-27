@@ -41,6 +41,7 @@ import { Records } from './records';
 import { frameTrip } from './show-trip';
 import { Summary } from './summary';
 import { Tour } from './tour';
+import { TourGuide } from './tour-guide';
 import { startTour, startTourOnFirstJourney, useTourStore } from './tour-store';
 import { TripInspector } from './trip-inspector';
 import { UpdatePrompt } from './update-prompt';
@@ -318,6 +319,9 @@ export function App() {
     selection?.kind === 'records' ||
     selection?.kind === 'progress';
   const isSheetExpanded = isSheetOpen && (toggledKey === detailsKey) !== opensExpanded;
+  /** In a small window nothing large covers the space above the summary button. */
+  const hasSideSpace =
+    !isWide && !isFocusMode && !isSheetExpanded && !(isMapSheetOpen && isMapSheetExpanded);
   const { body, ...heading } = view ? describe(view) : { title: '', subtitle: '', body: null };
 
   return (
@@ -451,16 +455,22 @@ export function App() {
                   onPanelOpenChange={setMapPanelOpen}
                 />
               )}
-              {!isWide &&
-                !isFocusMode &&
-                !isSheetExpanded &&
-                !(isMapSheetOpen && isMapSheetExpanded) &&
-                view.statistics.modes.length > 0 && (
-                  <ModeStrip
-                    modes={view.statistics.modes.map(({ mode }) => mode)}
-                    hiddenModes={hiddenModes}
-                  />
-                )}
+              {hasSideSpace && view.statistics.modes.length > 0 && (
+                <ModeStrip
+                  modes={view.statistics.modes.map(({ mode }) => mode)}
+                  hiddenModes={hiddenModes}
+                />
+              )}
+              {isWide && !isFocusMode && (
+                <TourGuide onAccept={showTour} className="absolute right-0 -bottom-2 size-18" />
+              )}
+              {/* Left of the transport modes, or above them when they lie down. */}
+              {hasSideSpace && (
+                <TourGuide
+                  onAccept={showTour}
+                  className="absolute right-13 bottom-full mb-1 size-15 max-[430px]:mb-12 short:right-0 short:mb-15"
+                />
+              )}
               {!isWide && !isFocusMode && (
                 <Button
                   size="sm"
