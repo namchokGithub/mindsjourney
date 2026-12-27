@@ -45,6 +45,9 @@ export function startImport(file: File, onSaved: () => void) {
   worker.postMessage(file);
 }
 
+export const failImport = (fileName: string, reason: ImportFailure) =>
+  setState({ status: 'failed', fileName, reason });
+
 /** Terminating the worker aborts an open transaction, so nothing is half saved. */
 export function dismissImport() {
   stopWorker();

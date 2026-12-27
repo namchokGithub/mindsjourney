@@ -14,6 +14,7 @@ import {
 import { type Vec3, GLOBE_RADIUS, angleBetween, toUnit } from '@/domain/geo';
 import { MAP_STYLES } from './map-styles';
 import { type PackImage, type SharpStyleName, loadPacks } from './picture-pack';
+import { setPictureDownload, usePictureStore } from './picture-store';
 import { useShotFrame } from './use-shot-frame';
 
 /** Share of a picture over which its border fades into the ground around it. */
@@ -123,19 +124,34 @@ function release(patch: Patch) {
 export function SharpGround({ style }: { style: SharpStyleName }) {
   const { camera, gl, invalidate } = useThree();
   const size = useThree((state) => state.size);
+  const attempt = usePictureStore((state) => state.attempt);
   const scene = useMemo(() => ({ group: new Group(), patches: [] as Patch[], isGone: false }), []);
 
   useEffect(() => {
     scene.isGone = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     // Without any pack the picture of the world stays, for example when the first use is offline.
-    void loadPacks(style, (images) => {
-      if (scene.isGone) return;
-      const patches = images.map(makePatch);
-      scene.patches.push(...patches);
-      scene.group.add(...patches.map(({ mesh }) => mesh));
-      invalidate();
+    void loadPacks(style, {
+      signal,
+      onLoad: (images) => {
+        if (signal.aborted) return;
+        const patches = images.map(makePatch);
+        scene.patches.push(...patches);
+        scene.group.add(...patches.map(({ mesh }) => mesh));
+        invalidate();
+      },
+      onProgress: (loadedBytes, totalBytes) => {
+        if (signal.aborted) return;
+        setPictureDownload({ status: 'loading', style, loadedBytes, totalBytes });
+      },
+    }).then((isComplete) => {
+      if (signal.aborted) return;
+      setPictureDownload(isComplete ? { status: 'idle' } : { status: 'failed', style });
     });
     return () => {
+      controller.abort();
+      setPictureDownload({ status: 'idle' });
       scene.isGone = true;
       for (const patch of scene.patches) {
         release(patch);
@@ -145,7 +161,7 @@ export function SharpGround({ style }: { style: SharpStyleName }) {
       scene.group.clear();
       scene.patches = [];
     };
-  }, [scene, style, invalidate]);
+  }, [scene, style, attempt, invalidate]);
 
   const load = async (patch: Patch) => {
     patch.state = 'loading';

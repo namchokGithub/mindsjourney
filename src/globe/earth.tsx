@@ -114,7 +114,16 @@ function buildEarth(countries: Country[]) {
   return { countries, material, globe, borders, dispose };
 }
 
-export function Earth({ hasDetail, onError }: { hasDetail: () => boolean; onError: () => void }) {
+export function Earth({
+  hasDetail,
+  onReady,
+  onError,
+}: {
+  hasDetail: () => boolean;
+  /** The globe has its surface. Runs again when the map style changes. */
+  onReady: () => void;
+  onError: () => void;
+}) {
   const [earth, setEarth] = useState<ReturnType<typeof buildEarth> | null>(null);
   const invalidate = useThree((state) => state.invalidate);
 
@@ -147,11 +156,12 @@ export function Earth({ hasDetail, onError }: { hasDetail: () => boolean; onErro
       borders.material.color.set(style.border.color);
       borders.material.opacity = style.border.opacity;
       invalidate();
+      onReady();
     });
     return () => {
       isStale = true;
     };
-  }, [earth, style, invalidate]);
+  }, [earth, style, invalidate, onReady]);
 
   useShotFrame(({ spanKm }) => {
     // The detailed coastline replaces this simplified one near the ground.

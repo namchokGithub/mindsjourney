@@ -26,6 +26,8 @@ type ViewState = {
   /** `empty` means that the database has no records. */
   status: 'loading' | 'empty' | 'ready' | 'failed';
   view: JourneyView | null;
+  /** The worker is making a new view. The old one stays until then. */
+  isUpdating: boolean;
   extent: DayRange | null;
   hiddenModes: TransportMode[];
   selection: Selection | null;
@@ -36,6 +38,7 @@ type ViewState = {
 export const useViewStore = create<ViewState>(() => ({
   status: 'loading',
   view: null,
+  isUpdating: false,
   extent: null,
   hiddenModes: [],
   selection: null,
@@ -52,6 +55,7 @@ function handleView({ id, view, extent }: ViewResponse) {
   useViewStore.setState({
     status: view ? 'ready' : 'empty',
     view,
+    isUpdating: false,
     extent,
     // Places and trips belong to the old view. A comparison goes on with the new date range.
     selection: view && selection?.kind === 'compare' ? selection : null,
@@ -69,13 +73,14 @@ function post(message: ViewRequest | TotalsRequest) {
   if (!worker) {
     worker = new Worker(new URL('./view.worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = handleResponse;
-    worker.onerror = () => useViewStore.setState({ status: 'failed' });
+    worker.onerror = () => useViewStore.setState({ status: 'failed', isUpdating: false });
   }
   worker.postMessage(message);
 }
 
 function request(message: Pick<ViewRequest, 'reload' | 'range'>) {
   const { hiddenModes } = useViewStore.getState();
+  useViewStore.setState({ isUpdating: true });
   post({ kind: 'view', ...message, id: ++latestId, hiddenModes });
 }
 

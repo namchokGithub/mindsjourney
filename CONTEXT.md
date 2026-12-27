@@ -331,6 +331,7 @@ After an import, select the last 30 days that have data and fit the camera to th
 - The globe fills the window. Controls float above it.
 - **Top left:** the app name and the dataset menu, which lists, adds, and deletes datasets.
 - **Top right:** the date range and the button for the focus mode.
+- **Loading:** `index.html` draws a ring where the globe will be, before any script runs, and the globe fades in over it. The first screen never waits for the globe. A small panel above the map controls shows how much of the sharp map pictures has arrived, and offers to try again when they fail. Choosing another map style stops the download. A line at the top edge runs when a new date range takes longer than 0.3 seconds.
 - **Dates:** the app draws its own calendar instead of the native date input. The month name opens a list of months to jump to. The arrow keys move by day and week, Page Up and Page Down by month, Home and End to the ends of the week.
 - **Native controls:** hints, folding text, menus, and dialogs come from `radix-ui`, not from the browser. Two inputs stay native: the file chooser, which only the browser can open, and the range input under the playback track, which is styled and keeps keyboard and screen reader support.
 - **Focus mode:** hides everything except the globe, the player, and the button that ends it. F toggles it, Escape ends it. The Follow button still appears after the user moves the camera. A click on the globe selects nothing, but what was selected before stays marked.

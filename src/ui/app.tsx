@@ -3,6 +3,7 @@ import { ChartNoAxesColumn, Maximize2, Minimize2 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { copy } from '@/copy';
+import { removeBootRing } from '@/globe/boot-ring';
 import { setCovered, setFollowing, showCap } from '@/globe/camera-store';
 import { type CountryEntry } from '@/places/map-files';
 import { database } from '@/storage/database';
@@ -67,7 +68,7 @@ function useCountryNames(): ReadonlyMap<string, string> {
 }
 
 export function App() {
-  const { status, view, extent, hiddenModes, selection } = useViewStore();
+  const { status, view, isUpdating, extent, hiddenModes, selection } = useViewStore();
   const labelRows = useLiveQuery(() => database.placeLabels.toArray());
   const labels = useMemo(
     () => new Map(labelRows?.map(({ placeKey, label }) => [placeKey, label])),
@@ -124,7 +125,10 @@ export function App() {
     [view, selection],
   );
   const endNames = useEndNames(view, trip, nameOf);
-  const onGlobeError = useCallback(() => setHasGlobeFailed(true), []);
+  const onGlobeError = useCallback(() => {
+    setHasGlobeFailed(true);
+    removeBootRing();
+  }, []);
 
   const details = useRef<HTMLElement>(null);
   const focusedKey = useRef(SUMMARY);
@@ -263,9 +267,7 @@ export function App() {
           {copy.viewFailed}
         </p>
       )}
-      {status === 'empty' && (
-        <Welcome onChooseFile={chooseFile} onSample={() => void importSample()} />
-      )}
+      {status === 'empty' && <Welcome onChooseFile={chooseFile} onSample={importSample} />}
 
       {view && extent && (
         <>
@@ -347,6 +349,14 @@ export function App() {
             <Player key={view.items.length === 0 ? 'empty' : 'ready'} view={view} nameOf={nameOf} />
           </div>
         </>
+      )}
+
+      {view && isUpdating && (
+        <div
+          role="progressbar"
+          aria-label={copy.updating}
+          className="update-bar absolute inset-x-0 top-0 z-40 h-0.5 overflow-hidden"
+        />
       )}
 
       {isDragging && (

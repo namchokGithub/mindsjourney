@@ -1,15 +1,30 @@
-import { ChevronDown, FileUp, LockKeyhole } from 'lucide-react';
+import { ChevronDown, FileUp, LoaderCircle, LockKeyhole } from 'lucide-react';
 import { Collapsible } from 'radix-ui';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { copy } from '@/copy';
+import { useImportStore } from '@/import/store';
+import { useViewStore } from '@/view/store';
 
 export function Welcome({
   onChooseFile,
   onSample,
 }: {
   onChooseFile: () => void;
-  onSample: () => void;
+  onSample: () => Promise<void>;
 }) {
+  const importStatus = useImportStore(({ state }) => state.status);
+  const isUpdating = useViewStore((state) => state.isUpdating);
+  const [isFetching, setIsFetching] = useState(false);
+  const [hasChosenSample, setHasChosenSample] = useState(false);
+  const isBusy =
+    isFetching || isUpdating || importStatus === 'reading' || importStatus === 'saving';
+  const handleSample = async () => {
+    setHasChosenSample(true);
+    setIsFetching(true);
+    await onSample();
+    setIsFetching(false);
+  };
   return (
     <main className="pointer-events-none absolute inset-0 z-10 flex items-end justify-center overflow-y-auto p-4 sm:items-center sm:justify-start sm:p-12 lg:p-20">
       <div className="pointer-events-auto flex w-full max-w-md flex-col gap-5">
@@ -22,7 +37,16 @@ export function Welcome({
             <FileUp />
             {copy.empty.choose}
           </Button>
-          <Button size="lg" variant="secondary" onClick={onSample}>
+          <Button
+            size="lg"
+            variant="secondary"
+            disabled={isBusy}
+            aria-busy={isBusy && hasChosenSample}
+            onClick={() => void handleSample()}
+          >
+            {isBusy && hasChosenSample && (
+              <LoaderCircle className="animate-spin motion-reduce:animate-none" />
+            )}
             {copy.empty.sample}
           </Button>
           <span className="hidden text-sm text-muted-foreground sm:inline">{copy.empty.drop}</span>

@@ -3,8 +3,10 @@ import { type CSSProperties, useCallback, useMemo, useRef, useState } from 'reac
 import type { PerspectiveCamera } from 'three';
 import { toUnit } from '@/domain/geo';
 import type { LatLng } from '@/domain/types';
+import { cn } from '@/lib/utils';
 import { clearSelection, selectPlace, selectPlaces, selectTrip, useViewStore } from '@/view/store';
 import type { Cluster } from '@/view/cluster-places';
+import { removeBootRing } from './boot-ring';
 import { CameraRig, project } from './camera-rig';
 import { FIELD_OF_VIEW, type Shot } from './camera-model';
 import { openCluster, useCameraStore } from './camera-store';
@@ -49,6 +51,11 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
   const camera = useRef<PerspectiveCamera | null>(null);
   const container = useRef<HTMLDivElement>(null);
   const hasDetail = useRef(false);
+  const [isReady, setIsReady] = useState(false);
+  const handleReady = useCallback(() => {
+    setIsReady(true);
+    removeBootRing();
+  }, []);
   const [initialShot] = useState(() => useCameraStore.getState().goal);
 
   const labels = useRef<HTMLDivElement>(null);
@@ -90,7 +97,10 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
   return (
     <div
       ref={container}
-      className="absolute inset-0 overflow-hidden"
+      className={cn(
+        'absolute inset-0 overflow-hidden transition-opacity duration-700 motion-reduce:transition-none',
+        !isReady && 'opacity-0',
+      )}
       style={{ '--map-label': label } as CSSProperties}
     >
       <ShotContext value={shot}>
@@ -108,7 +118,7 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
           }}
         >
           <CameraRig onClick={handleClick} />
-          <Earth hasDetail={() => hasDetail.current} onError={onError} />
+          <Earth hasDetail={() => hasDetail.current} onReady={handleReady} onError={onError} />
           {(style === 'geo' || style === 'satellite') && <SharpGround key={style} style={style} />}
           <Detail onReady={() => (hasDetail.current = true)} />
           {view && layer === 'heatmap' && <Heatmap view={view} />}

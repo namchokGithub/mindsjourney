@@ -19,6 +19,12 @@ const PACKS = {
   geo: ['relief-thailand-1.pack'],
   satellite: ['satellite-thailand-1.pack', 'satellite-east-1.pack'],
 };
+/** A web host that compresses a file does not say how long it is, so the app knows the sizes. */
+export const PACK_BYTES: Record<string, number> = {
+  'relief-thailand-1.pack': 6_194_121,
+  'satellite-thailand-1.pack': 19_984_448,
+  'satellite-east-1.pack': 4_542_545,
+};
 export type SharpStyleName = keyof typeof PACKS;
 const urlOf = (name: string) => `${import.meta.env.BASE_URL}map/${name}`;
 const CACHE_NAME = 'mindsjourney-satellite';
@@ -39,23 +45,34 @@ export async function readPack(pack: Blob): Promise<PackImage[]> {
   }));
 }
 
-async function download(url: string): Promise<Response> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Map pictures are missing (${response.status})`);
-  return response;
+type OnBytes = (loadedBytes: number) => void;
+
+async function download(url: string, signal: AbortSignal, onBytes: OnBytes): Promise<Blob> {
+  onBytes(0);
+  const response = await fetch(url, { signal });
+  if (!response.ok || !response.body)
+    throw new Error(`Map pictures are missing (${response.status})`);
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let loadedBytes = 0;
+  const reader = response.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return new Blob(chunks);
+    chunks.push(value);
+    loadedBytes += value.length;
+    onBytes(loadedBytes);
+  }
 }
 
-async function loadPack(url: string): Promise<PackImage[]> {
+async function loadPack(url: string, signal: AbortSignal, onBytes: OnBytes): Promise<PackImage[]> {
   // Browsers offer the cache only over HTTPS and on localhost.
-  if (!('caches' in globalThis)) return readPack(await (await download(url)).blob());
+  if (!('caches' in globalThis)) return readPack(await download(url, signal, onBytes));
   const cache = await caches.open(CACHE_NAME);
   const saved = await cache.match(url);
   if (saved) return readPack(await saved.blob());
-  const response = await download(url);
-  const copy = response.clone();
-  const pack = await response.blob();
+  const pack = await download(url, signal, onBytes);
   try {
-    await cache.put(url, copy);
+    await cache.put(url, new Response(pack));
   } catch {
     // Without space for the copy the pictures still work until the page closes.
   }
@@ -73,13 +90,33 @@ async function deleteOldPacks() {
 /**
  * Loads all packs of a map style and keeps them for offline use. `onLoad` gets the pictures of each pack as soon
  * as it is there. Loading single tiles, or only the pack that is in view, would tell the web host
- * which places the user looks at.
+ * which places the user looks at. `onProgress` runs only when a pack comes from the network. Returns
+ * whether every pack is there.
  */
 export async function loadPacks(
   style: SharpStyleName,
-  onLoad: (images: PackImage[]) => void,
-): Promise<void> {
+  options: {
+    signal: AbortSignal;
+    onLoad: (images: PackImage[]) => void;
+    onProgress: (loadedBytes: number, totalBytes: number) => void;
+  },
+): Promise<boolean> {
+  const { signal, onLoad, onProgress } = options;
+  const names = PACKS[style];
+  const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+  const totalBytes = sum(names.map((name) => PACK_BYTES[name]));
+  const loaded = names.map(() => 0);
   // One missing pack must not stop the others.
-  await Promise.allSettled(PACKS[style].map(async (name) => onLoad(await loadPack(urlOf(name)))));
+  const results = await Promise.allSettled(
+    names.map(async (name, i) => {
+      const images = await loadPack(urlOf(name), signal, (bytes) => {
+        loaded[i] = bytes;
+        onProgress(sum(loaded), totalBytes);
+      });
+      loaded[i] = PACK_BYTES[name];
+      onLoad(images);
+    }),
+  );
   await deleteOldPacks().catch(() => undefined);
+  return results.every(({ status }) => status === 'fulfilled');
 }

@@ -7,6 +7,7 @@ import { MAP_LAYER_NAMES, setMapLayer, useMapLayerStore } from '@/globe/map-laye
 import { MAP_STYLE_NAMES, setMapStyle, useMapStyleStore } from '@/globe/map-styles';
 import { cn } from '@/lib/utils';
 import type { JourneyView } from '@/view/types';
+import { PictureStatus } from './picture-status';
 
 function Choices<Name extends string>({
   title,
@@ -89,7 +90,9 @@ export function FollowButton() {
 export function MapControls({ view }: { view: JourneyView }) {
   const { bounds } = view;
   return (
-    <div className="flex items-center gap-2">
+    <div className="relative flex items-center gap-2">
+      {/* Above the scale bar. Out of the flow, so that the globe does not move for it. */}
+      <PictureStatus className="absolute bottom-full left-0 mb-12" />
       <div className="panel flex p-1">
         <Button
           size="icon-sm"

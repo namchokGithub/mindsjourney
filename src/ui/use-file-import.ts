@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { startImport } from '@/import/store';
+import { failImport, startImport } from '@/import/store';
 import { reloadView } from '@/view/store';
 
 const importFile = (file: File) => startImport(file, reloadView);
 
+const SAMPLE_NAME = 'Sample Timeline.json';
+
 export async function importSample() {
-  const response = await fetch(`${import.meta.env.BASE_URL}sample/Timeline.json`);
-  importFile(new File([await response.blob()], 'Sample Timeline.json'));
+  try {
+    const response = await fetch(`${import.meta.env.BASE_URL}sample/Timeline.json`);
+    if (!response.ok) throw new Error(`The sample is missing (${response.status})`);
+    importFile(new File([await response.blob()], SAMPLE_NAME));
+  } catch {
+    failImport(SAMPLE_NAME, 'download');
+  }
 }
 
 /** Opens the file picker, and accepts a file dropped anywhere on the page. */

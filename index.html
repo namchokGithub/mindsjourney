@@ -10,9 +10,67 @@
     />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <title>MindsJourney</title>
+    <style>
+      /* Shows before any script or style file is there. Sits where the globe appears. */
+      body {
+        margin: 0;
+        background: #04070f;
+      }
+      #boot {
+        position: fixed;
+        z-index: -1;
+        top: 26%;
+        left: 50%;
+        display: grid;
+        width: 69vmin;
+        aspect-ratio: 1;
+        place-items: center;
+        transform: translate(-50%, -50%);
+        color: #93a4c0;
+        font:
+          500 14px system-ui,
+          sans-serif;
+      }
+      #boot::before {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        box-shadow:
+          inset 0 0 0 1px rgb(127 178 255 / 30%),
+          0 0 60px rgb(40 90 220 / 35%);
+        content: '';
+        animation: boot 1.8s ease-in-out infinite alternate;
+      }
+      /* The app shows its own text from here on. */
+      #root:not(:empty) + #boot span {
+        display: none;
+      }
+      @keyframes boot {
+        from {
+          opacity: 0.35;
+        }
+      }
+      @media (min-aspect-ratio: 1/1) {
+        #boot {
+          width: 62vmin;
+        }
+      }
+      @media (min-width: 1024px) {
+        #boot {
+          top: 50%;
+          left: 72%;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot::before {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="boot"><span>MindsJourney</span></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

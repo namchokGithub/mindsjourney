@@ -20,6 +20,7 @@ export const copy = {
   },
   dropHere: 'Drop your Timeline file to import it',
   loading: 'Loading your journey',
+  updating: 'Updating your journey',
   viewFailed: 'The app could not read its saved data. Reload the page to try again.',
   globeFailed: 'The globe could not start. Your browser may have WebGL turned off.',
   datasets: {
@@ -52,6 +53,7 @@ export const copy = {
       empty: 'This file has no Timeline records.',
       storage:
         'The import could not be saved. Your browser may be out of storage. Free some space and try again.',
+      download: 'The sample could not be downloaded. Check your connection and try again.',
     } satisfies Record<ImportFailure, string>,
   },
   range: {
@@ -103,6 +105,10 @@ export const copy = {
       },
       mono: { name: 'Mono', hint: 'Black and white, so routes stand out' },
     } satisfies Record<MapStyleName, { name: string; hint: string }>,
+    loading: (style: string) => `Loading ${style}`,
+    loaded: (done: number, total: number) => `${done} of ${total} MB`,
+    failed: (style: string) => `Sharp ${style} pictures did not load.`,
+    retry: 'Try again',
     layer: 'Show',
     layers: {
       routes: { name: 'Routes', hint: 'Colored by transport' },
