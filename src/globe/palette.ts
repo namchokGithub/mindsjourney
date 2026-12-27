@@ -24,6 +24,9 @@ export const TRIP_COLORS = ['#3ddc97', '#ffe14d', '#ff9a3d', '#ff4a3d'];
 /** From a short stay to the longest stay. Brighter is longer. */
 export const HEAT_COLORS = ['#3b1a8f', '#b0278f', '#ff6b3d', '#ffe08a'];
 
+/** The calendar, from a day without travel to the days with the most. Brighter is more. */
+export const DAY_COLORS = ['#182338', '#23477f', '#3570c6', '#6ba8fa', '#c4e0ff'];
+
 /** Ground without a visit in the exploration layer. */
 export const FOG_COLOR = '#020308';
 /** Routes over explored ground. */

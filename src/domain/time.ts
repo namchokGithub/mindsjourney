@@ -38,7 +38,11 @@ export const weekdayOf = (day: number): number => (((day + 3) % 7) + 7) % 7;
 /** The weeks of the month around `day`. Null fills the places before and after the month. */
 export function weeksOfMonth(day: number): (number | null)[][] {
   const first = firstOfMonth(day);
-  const next = addMonths(first, 1);
+  return weeksBetween(first, addMonths(first, 1));
+}
+
+/** The weeks from `first` until the day before `next`. Null fills the places outside. */
+export function weeksBetween(first: number, next: number): (number | null)[][] {
   const weeks: (number | null)[][] = [];
   for (let monday = first - weekdayOf(first); monday < next; monday += 7) {
     const week = Array.from({ length: 7 }, (_, i) => monday + i);

@@ -21,7 +21,7 @@ import { type StreetChoice, setStreets, useStreetsStore } from '@/globe/street-s
 import { cn } from '@/lib/utils';
 import { LayerPicture } from './layer-picture';
 import { PackBadge, PackDownloads } from './pack-status';
-import { Picker } from './picker';
+import { Picker, SEGMENT, SEGMENTS } from './picker';
 import { Switch } from './switch';
 import { useIsOnline } from './use-is-online';
 
@@ -88,10 +88,6 @@ const TILE =
   'group flex min-w-0 flex-col gap-1.5 rounded-lg p-1 text-center text-muted-foreground transition-colors hover:text-foreground data-[state=on]:font-medium data-[state=on]:text-foreground';
 const TILE_PICTURE =
   'relative block overflow-hidden rounded-md bg-background ring-1 ring-white/15 transition-shadow group-hover:ring-white/40 group-data-[state=on]:ring-2 group-data-[state=on]:ring-ring';
-
-const SEGMENTS = 'grid gap-0.5 rounded-lg bg-background/60 p-0.5 ring-1 ring-border';
-const SEGMENT =
-  'flex min-h-11 flex-col items-center justify-center gap-1 rounded-md text-muted-foreground transition-colors hover:text-foreground data-[state=on]:bg-secondary data-[state=on]:font-medium data-[state=on]:text-foreground';
 
 function StylePicker({ current }: { current: MapStyleName }) {
   const isDrawn = useDrawnStyleStore((state) => state.name === current);

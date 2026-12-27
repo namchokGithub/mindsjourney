@@ -3,8 +3,11 @@ import type { DayRange, TransportMode } from '@/domain/types';
 import { sendPlayback } from '@/playback/store';
 import { durationOf } from '@/timeline/build-schedule';
 import type { Statistics } from '@/statistics/compute-statistics';
+import type { JourneyDay } from '@/statistics/journey-days';
 import type { CompareWith } from './compare-ranges';
 import type {
+  DaysRequest,
+  DaysResponse,
   JourneyView,
   NewGroundRequest,
   NewGroundResponse,
@@ -37,6 +40,8 @@ type ViewState = {
   compared: { range: DayRange; totals: Statistics } | null;
   /** New ground in the view, or null while the worker measures it. */
   newGround: { km2: number | null } | null;
+  /** Every day with data, or null until the calendar asks for them. */
+  days: JourneyDay[] | null;
 };
 
 export const useViewStore = create<ViewState>(() => ({
@@ -48,12 +53,14 @@ export const useViewStore = create<ViewState>(() => ({
   selection: null,
   compared: null,
   newGround: null,
+  days: null,
 }));
 
 let worker: Worker | null = null;
 let latestId = 0;
 let latestTotalsId = 0;
 let latestNewGroundId = 0;
+let latestDaysId = 0;
 
 function handleView({ id, view, extent }: ViewResponse) {
   if (id !== latestId) return;
@@ -69,15 +76,19 @@ function handleView({ id, view, extent }: ViewResponse) {
   sendPlayback({ type: 'load', duration: view ? durationOf(view.schedule) : 0 });
 }
 
-function handleResponse({ data }: MessageEvent<ViewResponse | TotalsResponse | NewGroundResponse>) {
+function handleResponse({
+  data,
+}: MessageEvent<ViewResponse | TotalsResponse | NewGroundResponse | DaysResponse>) {
   if (data.kind === 'view') handleView(data);
   else if (data.kind === 'newGround') {
     if (data.id === latestNewGroundId) useViewStore.setState({ newGround: { km2: data.km2 } });
+  } else if (data.kind === 'days') {
+    if (data.id === latestDaysId) useViewStore.setState({ days: data.days });
   } else if (data.id === latestTotalsId)
     useViewStore.setState({ compared: { range: data.range, totals: data.totals } });
 }
 
-function post(message: ViewRequest | TotalsRequest | NewGroundRequest) {
+function post(message: ViewRequest | TotalsRequest | NewGroundRequest | DaysRequest) {
   if (!worker) {
     worker = new Worker(new URL('./view.worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = handleResponse;
@@ -104,8 +115,16 @@ export function requestNewGround(range: DayRange) {
   post({ kind: 'newGround', id: ++latestNewGroundId, range, hiddenModes });
 }
 
+/** The answer arrives in `days`. */
+export function requestDays() {
+  post({ kind: 'days', id: ++latestDaysId });
+}
+
 /** Call after the database changed. Selects the last 30 days of data. */
 export function reloadView() {
+  // The days belong to the old data, also those that are still on their way.
+  latestDaysId++;
+  useViewStore.setState({ days: null });
   request({ reload: true, range: null });
 }
 

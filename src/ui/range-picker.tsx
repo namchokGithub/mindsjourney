@@ -1,4 +1,5 @@
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays, Grid3x3 } from 'lucide-react';
+import { Popover as PopoverPrimitive } from 'radix-ui';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { copy } from '@/copy';
@@ -7,7 +8,15 @@ import { setRange } from '@/view/store';
 import { DayInput } from './day-input';
 import { formatRange } from './format';
 
-export function RangePicker({ range, extent }: { range: DayRange; extent: DayRange }) {
+export function RangePicker({
+  range,
+  extent,
+  onOpenCalendar,
+}: {
+  range: DayRange;
+  extent: DayRange;
+  onOpenCalendar?: () => void;
+}) {
   const presets = copy.range.presets.map(({ days, label }) => ({
     label,
     range: { fromDay: Math.max(extent.fromDay, extent.toDay - days + 1), toDay: extent.toDay },
@@ -59,6 +68,14 @@ export function RangePicker({ range, extent }: { range: DayRange; extent: DayRan
             onChange={(toDay) => setRange({ ...range, toDay })}
           />
         </div>
+        {onOpenCalendar && (
+          <PopoverPrimitive.Close asChild>
+            <Button size="sm" variant="secondary" onClick={onOpenCalendar}>
+              <Grid3x3 />
+              {copy.calendar.title}
+            </Button>
+          </PopoverPrimitive.Close>
+        )}
       </PopoverContent>
     </Popover>
   );

@@ -2,11 +2,14 @@ import type { Timeline } from '@/domain/types';
 import { database } from '@/storage/database';
 import { loadTimeline } from '@/storage/repository';
 import { computeStatistics } from '@/statistics/compute-statistics';
+import { computeDays } from '@/statistics/journey-days';
 import { type PointTrack, buildTrack } from '@/timeline/build-legs';
 import { resolveTimeline } from '@/timeline/resolve-timeline';
 import { DEFAULT_RANGE_DAYS, buildView, findExtent, lastDays } from './build-view';
 import { measureNewGround } from './measure-new-ground';
 import type {
+  DaysRequest,
+  DaysResponse,
   NewGroundRequest,
   NewGroundResponse,
   TotalsRequest,
@@ -59,18 +62,24 @@ async function respondWithNewGround(request: NewGroundRequest) {
   self.postMessage({ kind: 'newGround', id: request.id, km2 } satisfies NewGroundResponse);
 }
 
-type Request = ViewRequest | TotalsRequest | NewGroundRequest;
+async function respondWithDays({ id }: DaysRequest) {
+  cache ??= await readTimeline();
+  self.postMessage({ kind: 'days', id, days: computeDays(cache.timeline) } satisfies DaysResponse);
+}
+
+type Request = ViewRequest | TotalsRequest | NewGroundRequest | DaysRequest;
 
 function respond(request: Request) {
   if (request.kind === 'view') return respondWithView(request);
   if (request.kind === 'totals') return respondWithTotals(request);
+  if (request.kind === 'days') return respondWithDays(request);
   return respondWithNewGround(request);
 }
 
 // Requests run one after another, because a reload must finish before the next one reads the cache.
 let queue = Promise.resolve();
 self.onmessage = ({ data }: MessageEvent<Request>) => {
-  if (data.kind !== 'totals') newest = data;
+  if (data.kind === 'view' || data.kind === 'newGround') newest = data;
   queue = queue
     .then(() => respond(data))
     .catch((error: unknown) => {

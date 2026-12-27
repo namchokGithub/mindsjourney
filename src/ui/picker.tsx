@@ -2,6 +2,11 @@ import { ToggleGroup } from 'radix-ui';
 import type { CSSProperties, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
+/** A row of buttons that look like one switch. */
+export const SEGMENTS = 'grid gap-0.5 rounded-lg bg-background/60 p-0.5 ring-1 ring-border';
+export const SEGMENT =
+  'flex min-h-11 flex-col items-center justify-center gap-1 rounded-md text-muted-foreground transition-colors hover:text-foreground data-[state=on]:bg-secondary data-[state=on]:font-medium data-[state=on]:text-foreground';
+
 /**
  * One choice out of a few. The arrow keys only move the focus, because a choice can start a large
  * download.

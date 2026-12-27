@@ -1,5 +1,6 @@
 import type { PlaceKind, TransportMode } from '@/domain/types';
 import type { FogRouteChoice } from '@/globe/fog-routes';
+import type { DayMetric } from '@/statistics/journey-days';
 import type { MapLayerName } from '@/globe/map-layers';
 import type { PackGroup } from '@/globe/map-packs';
 import type { ToolName } from '@/ui/share-tools';
@@ -83,6 +84,28 @@ export const copy = {
       { days: 365, label: 'Last year' },
       { days: Infinity, label: 'All time' },
     ],
+  },
+  calendar: {
+    title: 'Journey calendar',
+    close: 'Close the calendar',
+    metric: 'Color by',
+    metrics: { meters: 'Distance', places: 'Places', newPlaces: 'New places' } satisfies Record<
+      DayMetric,
+      string
+    >,
+    less: 'Less',
+    more: 'More',
+    none: { meters: 'No travel', places: 'No places', newPlaces: 'Nothing new' } satisfies Record<
+      DayMetric,
+      string
+    >,
+    noData: 'No data',
+    places: (count: number) => (count === 1 ? '1 place' : `${count} places`),
+    newPlaces: (count: number) => `${count} new`,
+    longVisit: 'Inside a longer visit',
+    showDay: 'Show day',
+    showMonth: (month: string) => `Show ${month}`,
+    showYear: (year: string) => `Show ${year}`,
   },
   player: {
     play: 'Play',

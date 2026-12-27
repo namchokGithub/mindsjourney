@@ -1,6 +1,7 @@
 import type { Cap } from '@/domain/geo';
 import type { DayRange, EpochMs, LatLng, PlaceKind, TransportMode } from '@/domain/types';
 import type { Statistics } from '@/statistics/compute-statistics';
+import type { JourneyDay } from '@/statistics/journey-days';
 import type { Schedule } from '@/timeline/build-schedule';
 
 /** Straight pieces of routes in scene units, sorted by time. */
@@ -121,6 +122,11 @@ export type NewGroundRequest = {
 
 /** `km2` is null when there is no data before the date range. */
 export type NewGroundResponse = { kind: 'newGround'; id: number; km2: number | null };
+
+/** Asks for every day of the whole timeline. */
+export type DaysRequest = { kind: 'days'; id: number };
+
+export type DaysResponse = { kind: 'days'; id: number; days: JourneyDay[] };
 
 /** Asks for the totals of another date range, without a new view. */
 export type TotalsRequest = { kind: 'totals'; id: number; range: DayRange };

@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ChartNoAxesColumn, Maximize2, Minimize2 } from 'lucide-react';
+import { ChartNoAxesColumn, Grid3x3, Maximize2, Minimize2 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { copy } from '@/copy';
@@ -61,6 +61,7 @@ function keyOf(selection: Selection | null): string {
 }
 
 const Globe = lazy(() => import('@/globe/globe'));
+const JourneyCalendar = lazy(() => import('./journey-calendar'));
 const ShareEditor = lazy(() => import('./share-editor'));
 
 function useCountryNames(): ReadonlyMap<string, string> {
@@ -100,6 +101,8 @@ export function App() {
   }, []);
   /** The open share card. Without a trip it shows the whole date range. */
   const [share, setShare] = useState<{ trip: TripRange | null } | null>(null);
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const closeCalendar = useCallback(() => setIsCalendarOpen(false), []);
   useShortcuts(isFocusMode, setFocusMode);
 
   useEffect(reloadView, []);
@@ -312,7 +315,27 @@ export function App() {
               </div>
             )}
             <div className="panel ml-auto flex min-w-0 p-1">
-              {!isFocusMode && <RangePicker range={view.range} extent={extent} />}
+              {!isFocusMode && (
+                <>
+                  <RangePicker
+                    range={view.range}
+                    extent={extent}
+                    onOpenCalendar={() => setIsCalendarOpen(true)}
+                  />
+                  {/* On a phone the dates need the space. The same button is in their menu. */}
+                  <Hint text={copy.calendar.title}>
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label={copy.calendar.title}
+                      onClick={() => setIsCalendarOpen(true)}
+                      className="max-sm:hidden"
+                    >
+                      <Grid3x3 />
+                    </Button>
+                  </Hint>
+                </>
+              )}
               <Hint text={isFocusMode ? copy.focus.leave : copy.focus.enter}>
                 <Button
                   size="icon-sm"
@@ -400,6 +423,17 @@ export function App() {
             <Player key={view.items.length === 0 ? 'empty' : 'ready'} view={view} nameOf={nameOf} />
           </div>
         </>
+      )}
+
+      {view && extent && isCalendarOpen && (
+        <Suspense>
+          <JourneyCalendar
+            range={view.range}
+            extent={extent}
+            isWide={isWide}
+            onClose={closeCalendar}
+          />
+        </Suspense>
       )}
 
       {view && extent && share && (
