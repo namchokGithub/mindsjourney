@@ -19,13 +19,18 @@ import { TRANSPORT_MODES } from '@/domain/types';
 import { usePlaybackStore } from '@/playback/store';
 import { type Located, locate } from '@/view/locate';
 import type { JourneyView, SegmentSet } from '@/view/types';
+import { useFogRoutesStore } from './fog-routes';
 import { type MapLayerName, isOverview, useMapLayerStore } from './map-layers';
-import { MODE_COLORS, QUIET_ROUTE_COLOR } from './palette';
+import { FOG_ROUTE_COLOR, MODE_COLORS, QUIET_ROUTE_COLOR } from './palette';
 import { setTripColor } from './trip-color';
 import { useShotFrame } from './use-shot-frame';
 
 const MODE_RGB = TRANSPORT_MODES.map((mode) => new Color(MODE_COLORS[mode]));
+const FOG_ROUTE_RGB = new Color(FOG_ROUTE_COLOR);
 const QUIET_RGB = new Color(QUIET_ROUTE_COLOR);
+const LINE_WIDTH = 1.8;
+/** Thinner over explored ground, where the map matters more. */
+const FOG_LINE_WIDTH = 1.2;
 /** Length of a dash plus its gap, as a share of the visible width. */
 const DASH_SHARE = 0.014;
 /** Each layer costs time per segment. Longer journeys go without the glow to stay smooth. */
@@ -43,6 +48,7 @@ function buildColors(set: SegmentSet, layer: MapLayerName, maxTrips: number): Fl
   set.modes.forEach((mode, i) => {
     if (layer === 'frequency') setTripColor(color, set.trips[i], maxTrips);
     else if (isOverview(layer)) color.copy(QUIET_RGB);
+    else if (layer === 'exploration') color.copy(FOG_ROUTE_RGB);
     else color.copy(MODE_RGB[mode]);
     color.toArray(colors, i * 6);
     color.toArray(colors, i * 6 + 3);
@@ -105,7 +111,7 @@ function buildRoute(set: SegmentSet, colors: Float32Array, dashed: boolean) {
     geometry,
     trace: buildTrace(set, colors),
     glow: makeLines(geometry, { width: 7, opacity: dashed ? 0.02 : 0.045, isGlow: true }),
-    line: makeLines(geometry, { width: 1.8, opacity: dashed ? 0.75 : 1, dashed }),
+    line: makeLines(geometry, { width: LINE_WIDTH, opacity: dashed ? 0.75 : 1, dashed }),
     tip: buildTip(dashed),
   };
 }
@@ -158,7 +164,11 @@ export function Routes({ view }: { view: JourneyView }) {
     };
   }, [routes, invalidate]);
 
-  const hasGlow = view.recorded.starts.length + view.estimated.starts.length <= MAX_GLOW_SEGMENTS;
+  const isFogged = layer === 'exploration';
+  const isHidden = useFogRoutesStore((state) => state.name) === 'hidden' && isFogged;
+  useEffect(() => invalidate(), [isHidden, invalidate]);
+  const hasGlow =
+    !isFogged && view.recorded.starts.length + view.estimated.starts.length <= MAX_GLOW_SEGMENTS;
 
   useShotFrame(({ spanKm }) => {
     const { status, seconds } = usePlaybackStore.getState();
@@ -169,11 +179,12 @@ export function Routes({ view }: { view: JourneyView }) {
     for (const { set, colors, geometry, trace, glow, line, tip } of routes) {
       const count = at ? upperBound(set.ends, at.time) : set.starts.length;
       geometry.instanceCount = count;
-      const isLit = count > 0 && !isOverview(layer);
+      const isLit = count > 0 && !isOverview(layer) && !isHidden;
       line.visible = isLit;
+      line.material.linewidth = isFogged ? FOG_LINE_WIDTH : LINE_WIDTH;
       glow.visible = hasGlow && isLit;
       // The trace would give away what is still under the fog.
-      const hasTrace = isOverview(layer) || (at !== null && layer !== 'exploration');
+      const hasTrace = isOverview(layer) || (at !== null && !isFogged);
       trace.visible = hasTrace && set.starts.length > 0;
       updateTip(tip, at, set, colors);
       line.material.dashScale = dashScale;

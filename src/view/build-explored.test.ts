@@ -114,12 +114,12 @@ const stay = (startHour: number, endHour: number): JourneyItem => ({
 });
 const circle = (radiusKm: number) => Math.PI * radiusKm ** 2;
 
-it('gives a place more ground for every hour, up to 5 km', () => {
+it('gives a place more ground for every hour, up to 2 km', () => {
   const areaAfter = (...stays: JourneyItem[]) => buildExplored(makeSet([]), stays, [HOME]).km2;
   within(areaAfter(stay(0, 0.1)), circle(0.51), 0.1);
   within(areaAfter(stay(0, 30)), circle(2), 0.05);
   within(areaAfter(stay(0, 10), stay(20, 40)), circle(2), 0.05);
-  within(areaAfter(stay(0, 9000)), circle(5), 0.03);
+  within(areaAfter(stay(0, 9000)), circle(2), 0.05);
 });
 
 it('lets a place grow from visit to visit', () => {

@@ -137,7 +137,7 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
           {view && hasPoi && <PointsOfInterest container={labels} />}
           <Detail onReady={() => (hasDetail.current = true)} />
           {view && layer === 'heatmap' && <Heatmap view={view} />}
-          {view && layer === 'exploration' && <Fog view={view} />}
+          {view && layer === 'exploration' && <Fog view={view} names={labels} />}
           {view && <Routes view={view} />}
           {view && layer === 'flow' && <FlowMap view={view} />}
           {view && selection?.kind === 'trip' && (

@@ -1,4 +1,5 @@
 import type { PlaceKind, TransportMode } from '@/domain/types';
+import type { FogRouteChoice } from '@/globe/fog-routes';
 import type { MapLayerName } from '@/globe/map-layers';
 import type { PackGroup } from '@/globe/map-packs';
 import type { ToolName } from '@/ui/share-tools';
@@ -157,11 +158,16 @@ export const copy = {
     },
     credit: '© OpenStreetMap contributors',
     retry: 'Try again',
+    fogRoutes: 'Routes',
+    fogRouteChoices: { plain: 'One color', hidden: 'Hidden' } satisfies Record<
+      FogRouteChoice,
+      string
+    >,
     layers: {
       routes: { name: 'Routes', hint: 'Colored by transport' },
       frequency: { name: 'Frequency', hint: 'Colored by number of trips' },
       heatmap: { name: 'Heatmap', hint: 'Where you spent the most time' },
-      exploration: { name: 'Exploration', hint: 'Fog covers where you have not been' },
+      exploration: { name: 'Exploration', hint: 'The map is dark where you have not been' },
       flow: { name: 'Flow map', hint: 'Places you travel between most' },
     } satisfies Record<MapLayerName, { name: string; hint: string }>,
   },
@@ -183,7 +189,7 @@ export const copy = {
     trips: 'Trips on the same road',
     explored: 'explored',
     exploredHint:
-      'Ground within 500 m of recorded routes and places. Roads you use often reach up to 1.5 km, and places where you stay long up to 5 km. Flights do not count.',
+      'Ground within 500 m of recorded routes and places. Roads you use often reach up to 1.5 km, and places where you stay long up to 2 km. Flights do not count.',
     flow: 'Trips between two places',
     flowHint: 'Thicker is more trips, in both directions together. Curves are not the real way.',
     noFlow: 'No trips between two known places in this date range.',

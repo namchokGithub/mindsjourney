@@ -1,5 +1,6 @@
 import { useThree } from '@react-three/fiber';
 import { type RefObject, useEffect } from 'react';
+import { useFogRoutesStore } from './fog-routes';
 import { useMapLayerStore } from './map-layers';
 import { usePoiStore } from './poi-store';
 import { useStreetsStore } from './street-store';
@@ -53,6 +54,7 @@ export function Crossfade({ canvas }: { canvas: RefObject<HTMLCanvasElement | nu
       useMapLayerStore.subscribe(crossfadeMap),
       useStreetsStore.subscribe(crossfadeMap),
       usePoiStore.subscribe(crossfadeMap),
+      useFogRoutesStore.subscribe(crossfadeMap),
     ];
     return () => {
       keepPicture = null;

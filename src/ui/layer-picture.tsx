@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import {
   CLUSTER_COLOR,
-  FOG_COLORS,
+  FOG_COLOR,
+  FOG_ROUTE_COLOR,
   HEAT_COLORS,
   MODE_COLORS,
   QUIET_ROUTE_COLOR,
@@ -81,18 +82,14 @@ const PICTURES: Record<MapLayerName, ReactNode> = {
   ),
   exploration: (
     <>
-      <rect width={80} height={44} fill={FOG_COLORS.fog} stroke="none" />
+      <rect width={80} height={44} fill={FOG_COLOR} stroke="none" />
       {roads(
-        () => FOG_COLORS.edge,
-        () => 11,
+        () => '#33507c',
+        (i) => [13, 9, 7, 10][i],
       )}
       {roads(
-        () => '#1f3354',
-        () => 9,
-      )}
-      {roads(
-        () => MODE_COLORS.car,
-        () => 1.5,
+        () => FOG_ROUTE_COLOR,
+        () => 1,
       )}
     </>
   ),

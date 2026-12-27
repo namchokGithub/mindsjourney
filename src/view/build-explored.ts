@@ -5,10 +5,10 @@ import type { Explored, JourneyItem, PlaceSummary, SegmentSet } from './types';
 
 /** The user has seen at least everything within this distance of a route or a place. */
 export const EXPLORED_RADIUS_KM = 0.5;
-const MAX_STAY_RADIUS_KM = 5;
+const MAX_STAY_RADIUS_KM = 2;
 const MAX_ROUTE_RADIUS_KM = 1.5;
 
-/** The area around a place grows with the hours spent there: 1.1 km after 8 hours, 5 km after 200. */
+/** The area around a place grows with the hours spent there: 1.1 km after 8 hours, 2 km after 30. */
 const stayRadiusKm = (milliseconds: number) =>
   Math.min(MAX_STAY_RADIUS_KM, EXPLORED_RADIUS_KM * Math.sqrt(1 + milliseconds / HOUR_MS / 2));
 

@@ -3,6 +3,7 @@ import { Collapsible } from 'radix-ui';
 import { type ReactNode, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { copy } from '@/copy';
+import { FOG_ROUTE_CHOICES, setFogRoutes, useFogRoutesStore } from '@/globe/fog-routes';
 import { MAP_LAYER_NAMES, setMapLayer, useMapLayerStore } from '@/globe/map-layers';
 import type { PackGroup } from '@/globe/map-packs';
 import { resetMap, useIsMapDefault } from '@/globe/map-settings';
@@ -17,6 +18,7 @@ import { refreshSavedPacks } from '@/globe/pack-store';
 import { setPoi, usePoiStore } from '@/globe/poi-store';
 import { createSavedChoice } from '@/globe/saved-choice';
 import { type StreetChoice, setStreets, useStreetsStore } from '@/globe/street-store';
+import { cn } from '@/lib/utils';
 import { LayerPicture } from './layer-picture';
 import { PackBadge, PackDownloads } from './pack-status';
 import { Picker } from './picker';
@@ -87,6 +89,10 @@ const TILE =
 const TILE_PICTURE =
   'relative block overflow-hidden rounded-md bg-background ring-1 ring-white/15 transition-shadow group-hover:ring-white/40 group-data-[state=on]:ring-2 group-data-[state=on]:ring-ring';
 
+const SEGMENTS = 'grid gap-0.5 rounded-lg bg-background/60 p-0.5 ring-1 ring-border';
+const SEGMENT =
+  'flex min-h-11 flex-col items-center justify-center gap-1 rounded-md text-muted-foreground transition-colors hover:text-foreground data-[state=on]:bg-secondary data-[state=on]:font-medium data-[state=on]:text-foreground';
+
 function StylePicker({ current }: { current: MapStyleName }) {
   const isDrawn = useDrawnStyleStore((state) => state.name === current);
   return (
@@ -143,8 +149,8 @@ function StreetPicker({ current }: { current: StreetChoice }) {
       names={STREET_ORDER}
       current={current}
       onChoose={setStreets}
-      className="grid grid-cols-3 gap-0.5 rounded-lg bg-background/60 p-0.5 ring-1 ring-border"
-      itemClassName="flex min-h-11 flex-col items-center justify-center gap-1 rounded-md text-muted-foreground transition-colors hover:text-foreground data-[state=on]:bg-secondary data-[state=on]:font-medium data-[state=on]:text-foreground"
+      className={cn(SEGMENTS, 'grid-cols-3')}
+      itemClassName={SEGMENT}
     >
       {(name) => {
         const pack = STREET_PACKS[name];
@@ -156,6 +162,25 @@ function StreetPicker({ current }: { current: StreetChoice }) {
         );
       }}
     </Picker>
+  );
+}
+
+function FogRoutesPicker() {
+  const current = useFogRoutesStore((state) => state.name);
+  return (
+    <div className="flex items-center gap-3">
+      <span className="text-xs font-medium">{copy.map.fogRoutes}</span>
+      <Picker
+        title={copy.map.fogRoutes}
+        names={FOG_ROUTE_CHOICES}
+        current={current}
+        onChoose={setFogRoutes}
+        className={cn(SEGMENTS, 'flex-1 grid-cols-2')}
+        itemClassName={cn(SEGMENT, 'min-h-8 pointer-coarse:min-h-11')}
+      >
+        {(name) => copy.map.fogRouteChoices[name]}
+      </Picker>
+    </div>
   );
 }
 
@@ -229,6 +254,7 @@ export function MapPanel() {
           )}
         </Picker>
         <p className="text-xs text-muted-foreground">{copy.map.layers[layer].hint}</p>
+        {layer === 'exploration' && <FogRoutesPicker />}
       </Section>
     </div>
   );

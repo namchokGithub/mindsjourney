@@ -299,7 +299,7 @@ A button next to the zoom controls opens the map panel with three sections: the 
 | Routes (default) | Transport mode |
 | Frequency | Number of trips on the same road |
 | Heatmap | None. Faint gray routes under the time spent at places |
-| Exploration | Transport mode, only for the played part. Fog covers the ground that the user has not been to |
+| Exploration | One color or hidden, only for the played part. The map is dark where the user has not been |
 | Flow map | None. Faint gray routes under curves between places |
 
 - The sharp pictures of Geo and Satellite come in packs. All packs of a style load when the user first chooses it. Do not load single tiles or only the pack in view, because the requests would tell the web host which places the user looks at. The Cache API keeps the packs for offline use. They are not in the precache, so other users do not download them.
@@ -313,7 +313,9 @@ A button next to the zoom controls opens the map panel with three sections: the 
 - The heatmap adds up the hours of all visits at each place in the date range. Playback does not change it.
 - It blurs each place by a fixed number of screen pixels, so nearby places melt together when the user zooms out. Its color scale is logarithmic, from zero to the longest total time at one place. Merged places above that keep the hottest color.
 
-- Exploration clears the fog within 500 m of recorded ground routes, places, and both ends of every trip. A place reaches further with the hours spent there in the date range: `0.5 * sqrt(1 + hours / 2)` km, up to 5 km. During playback it grows from visit to visit. A road reaches further from the third trip on: `0.5 * sqrt(trips / 2)` km, up to 1.5 km. It has its full width from the first trip on. Flights and estimated routes do not count. During playback the fog clears along the way.
+- Exploration clears the fog within 500 m of recorded ground routes, places, and both ends of every trip. A place reaches further with the hours spent there in the date range: `0.5 * sqrt(1 + hours / 2)` km, up to 2 km. During playback it grows from visit to visit. A road reaches further from the third trip on: `0.5 * sqrt(trips / 2)` km, up to 1.5 km. It has its full width from the first trip on. Flights and estimated routes do not count. During playback the fog clears along the way.
+- The fog darkens the map by 82% on Dark and Mono and by 72% on Geo and Satellite, and the names in it too. Explored ground keeps the normal colors of the map. The border has no color and no glow. It is up to 12 pixels wide at every zoom and uneven, because round shapes look like the reach of a radio mast. The uneven border is only a picture and does not change the explored area.
+- The routes have one color, because the colors of the transport modes would compete with the map. The map panel can hide them. The moving end of the route still shows during playback.
 - The summary shows the explored area. The view worker counts cells of 250 m, so overlapping trips count once. Hiding a transport mode removes its routes from the area. On screen the cleared strip is at least 12 pixels wide, and more for a longer reach, so it looks wider than it is when the user zooms out.
 
 - The flow map draws curves between the 30 pairs of places with the most trips in the date range. Width and color show the number of trips in both directions together. Playback does not change it.

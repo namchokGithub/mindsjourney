@@ -14,6 +14,8 @@ export type MapStyle = {
    * ground.
    */
   surface: FlatSurface | PictureSurface;
+  /** How dark the unexplored ground is, from 0 to 1. Dark ground needs more to look different. */
+  fog: number;
   /** City names and the scale bar. */
   label: string;
   border: LineLook;
@@ -27,6 +29,7 @@ export const DARK_SURFACE: FlatSurface = { kind: 'flat', sea: '#050a15', land: '
 export const MAP_STYLES = {
   dark: {
     surface: DARK_SURFACE,
+    fog: 0.82,
     street: { large: '#50658f', small: '#33435f', name: '#a9b8d4' },
     label: '#9db1d3',
     border: { color: '#33507c', opacity: 1 },
@@ -41,6 +44,7 @@ export const MAP_STYLES = {
   },
   geo: {
     surface: { kind: 'picture', file: 'relief.webp', tint: '#646c7c' },
+    fog: 0.72,
     street: { large: '#8b8473', small: '#69665c', name: '#f3ecdc' },
     label: '#e3eaf6',
     border: { color: '#e9e4d4', opacity: 0.45 },
@@ -56,6 +60,7 @@ export const MAP_STYLES = {
   },
   satellite: {
     surface: { kind: 'picture', file: 'satellite.webp', tint: '#a4a8b0' },
+    fog: 0.72,
     street: { large: '#827d70', small: '#625f57', name: '#ffffff' },
     label: '#eef3fb',
     border: { color: '#ffffff', opacity: 0.35 },
@@ -71,6 +76,7 @@ export const MAP_STYLES = {
   },
   mono: {
     surface: { kind: 'flat', sea: '#080808', land: '#1b1b1b' },
+    fog: 0.82,
     street: { large: '#565656', small: '#333333', name: '#b5b5b5' },
     label: '#b4b4b4',
     border: { color: '#565656', opacity: 1 },

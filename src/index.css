@@ -99,6 +99,14 @@
   .globe-poi {
     animation: label-show 0.3s;
   }
+  .globe-label,
+  .globe-street,
+  .globe-poi {
+    transition: opacity 0.3s;
+  }
+  .globe-fogged {
+    opacity: 0.35;
+  }
   .globe-label::before {
     content: '';
     @apply absolute top-1.5 -left-0.5 size-1 rounded-full bg-current;
