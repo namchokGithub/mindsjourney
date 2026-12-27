@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ChartNoAxesColumn } from 'lucide-react';
+import { ChartNoAxesColumn, Maximize2, Minimize2 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { copy } from '@/copy';
@@ -14,7 +14,8 @@ import { DetailsColumn, DetailsSheet } from './details-panel';
 import { ErrorBoundary } from './error-boundary';
 import { formatKm, formatRange, formatTime, placeName } from './format';
 import { ImportStatus } from './import-status';
-import { MapControls } from './map-controls';
+import { FollowButton, MapControls } from './map-controls';
+import { ModeStrip } from './mode-strip';
 import { PlaceInspector } from './place-inspector';
 import { Player } from './player';
 import { RangePicker } from './range-picker';
@@ -28,6 +29,8 @@ import { useShortcuts } from './use-shortcuts';
 import { Welcome } from './welcome';
 
 const SUMMARY = 'summary';
+/** Width of the details at the right side, with the space around them. */
+const DETAILS_PIXELS = 304;
 
 /** Identifies what the details show. */
 const keyOf = (selection: Selection | null) =>
@@ -66,7 +69,12 @@ export function App() {
   const isWide = useIsWide();
   const [hasGlobeFailed, setHasGlobeFailed] = useState(false);
   const { isDragging, chooseFile, input, onInputChange } = useFileImport();
-  useShortcuts();
+  const [isFocusMode, setIsFocusMode] = useState(false);
+  const setFocusMode = useCallback((isOn: boolean) => {
+    // Without a journey there is nothing to focus on.
+    setIsFocusMode(isOn && useViewStore.getState().view !== null);
+  }, []);
+  useShortcuts(isFocusMode, setFocusMode);
 
   useEffect(reloadView, []);
 
@@ -116,10 +124,13 @@ export function App() {
   }, [detailsKey]);
 
   const measureBottom = useCallback((element: HTMLDivElement) => {
-    const observer = new ResizeObserver(() => setCovered(element.offsetHeight));
+    const observer = new ResizeObserver(() => setCovered({ bottom: element.offsetHeight }));
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
+
+  const coveredRight = isWide && !isFocusMode ? DETAILS_PIXELS : 0;
+  useEffect(() => setCovered({ right: coveredRight }), [coveredRight]);
 
   const leaveSelection = () => {
     clearSelection();
@@ -175,6 +186,8 @@ export function App() {
       ),
     };
   };
+  const isSheetOpen = !isWide && !isFocusMode && (selection !== null || isSummaryOpen);
+  const isSheetExpanded = isSheetOpen && expandedKey === detailsKey;
   const { body, ...heading } = view ? describe(view) : { title: '', subtitle: '', body: null };
 
   return (
@@ -186,7 +199,12 @@ export function App() {
       ) : (
         <ErrorBoundary onError={onGlobeError}>
           <Suspense>
-            <Globe namedPlaces={namedPlaces} selected={place?.at ?? null} onError={onGlobeError} />
+            <Globe
+              namedPlaces={namedPlaces}
+              selected={place?.at ?? null}
+              canSelect={!isFocusMode}
+              onError={onGlobeError}
+            />
           </Suspense>
         </ErrorBoundary>
       )}
@@ -222,16 +240,36 @@ export function App() {
       {view && extent && (
         <>
           <header className="pointer-events-none absolute inset-x-3 top-3 z-20 flex items-start justify-between gap-2 sm:inset-x-4 sm:top-4 *:pointer-events-auto">
-            <div className="panel flex items-center gap-1 p-1 sm:pl-3">
-              <h1 className="hidden text-sm font-semibold sm:block">{copy.appName}</h1>
-              <DatasetMenu onChooseFile={chooseFile} />
-            </div>
-            <div className="panel p-1">
-              <RangePicker range={view.range} extent={extent} />
+            {!isFocusMode && (
+              <div className="panel flex shrink-0 items-center gap-1 p-1 sm:pl-3">
+                <h1 className="hidden text-sm font-semibold sm:block">{copy.appName}</h1>
+                <DatasetMenu onChooseFile={chooseFile} />
+              </div>
+            )}
+            <div className="panel ml-auto flex min-w-0 p-1">
+              {!isFocusMode && <RangePicker range={view.range} extent={extent} />}
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label={isFocusMode ? copy.focus.leave : copy.focus.enter}
+                title={isFocusMode ? copy.focus.leave : copy.focus.enter}
+                onClick={() => setFocusMode(!isFocusMode)}
+              >
+                {isFocusMode ? <Minimize2 /> : <Maximize2 />}
+              </Button>
             </div>
           </header>
 
-          {isWide && (
+          {!isWide && !isFocusMode && !isSheetExpanded && view.statistics.modes.length > 0 && (
+            <div className="pointer-events-none absolute inset-x-3 top-17 z-10 sm:inset-x-4 *:pointer-events-auto pointer-coarse:top-19">
+              <ModeStrip
+                modes={view.statistics.modes.map(({ mode }) => mode)}
+                hiddenModes={hiddenModes}
+              />
+            </div>
+          )}
+
+          {isWide && !isFocusMode && (
             <DetailsColumn
               ref={details}
               {...heading}
@@ -247,8 +285,8 @@ export function App() {
             className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex flex-col gap-2 pb-[env(safe-area-inset-bottom)] *:pointer-events-auto sm:inset-x-4 sm:bottom-4"
           >
             <div className="pointer-events-none! flex items-center justify-between *:pointer-events-auto">
-              <MapControls view={view} />
-              {!isWide && (
+              {isFocusMode ? <FollowButton /> : <MapControls view={view} />}
+              {!isWide && !isFocusMode && (
                 <Button
                   size="sm"
                   variant="secondary"
@@ -260,11 +298,11 @@ export function App() {
                 </Button>
               )}
             </div>
-            {!isWide && (selection || isSummaryOpen) && (
+            {isSheetOpen && (
               <DetailsSheet
                 ref={details}
                 {...heading}
-                isExpanded={expandedKey === detailsKey}
+                isExpanded={isSheetExpanded}
                 onExpandedChange={(isExpanded) => setExpandedKey(isExpanded ? detailsKey : null)}
                 onBack={selection && isSummaryOpen ? leaveSelection : undefined}
                 onEscape={selection ? leaveSelection : closeSheet}

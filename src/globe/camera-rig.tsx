@@ -54,20 +54,17 @@ function placeCamera(camera: PerspectiveCamera, { center, spanKm }: Shot) {
 }
 
 const WIDE_PIXELS = 1024;
-const SUMMARY_PIXELS = 304;
 
 /** Centers the globe in the part of the window that the panels leave free. */
 function centerInFreeSpace(
   camera: PerspectiveCamera,
   width: number,
   height: number,
-  coveredPixels: number,
+  covered: { bottom: number; right: number },
   isEmpty: boolean,
 ) {
-  const isWide = width >= WIDE_PIXELS;
-  let x = isWide ? SUMMARY_PIXELS / 2 : 0;
-  let y = coveredPixels / 2;
-  if (isEmpty) [x, y] = isWide ? [-width * 0.22, 0] : [0, height * 0.24];
+  let [x, y] = [covered.right / 2, covered.bottom / 2];
+  if (isEmpty) [x, y] = width >= WIDE_PIXELS ? [-width * 0.22, 0] : [0, height * 0.24];
   camera.setViewOffset(width, height, x, y, width, height);
 }
 
@@ -132,7 +129,7 @@ export function CameraRig({ onClick }: { onClick: (x: number, y: number) => void
   const shot = useShot();
   const reduceMotion = useRef(matchMedia('(prefers-reduced-motion: reduce)'));
   const lastItem = useRef(-1);
-  const covered = useRef(useCameraStore.getState().coveredPixels);
+  const covered = useRef(useCameraStore.getState().covered);
   usePointerControls(onClick);
 
   useEffect(() => {
@@ -169,10 +166,13 @@ export function CameraRig({ onClick }: { onClick: (x: number, y: number) => void
       shot.current = approach(shot.current, goal, isCalm ? 1 : 1 - Math.exp(-step * 3.2));
       invalidate();
     }
-    const rest = useCameraStore.getState().coveredPixels - covered.current;
-    if (Math.abs(rest) < 0.5 || isCalm) covered.current += rest;
+    const { bottom, right } = covered.current;
+    const target = useCameraStore.getState().covered;
+    const [up, left] = [target.bottom - bottom, target.right - right];
+    if (Math.hypot(up, left) < 0.5 || isCalm) covered.current = target;
     else {
-      covered.current += rest * (1 - Math.exp(-step * 8));
+      const share = 1 - Math.exp(-step * 8);
+      covered.current = { bottom: bottom + up * share, right: right + left * share };
       invalidate();
     }
     centerInFreeSpace(camera, size.width, size.height, covered.current, viewStatus !== 'ready');

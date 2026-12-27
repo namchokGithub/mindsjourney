@@ -53,9 +53,14 @@ export function RangePicker({ range, extent }: { range: DayRange; extent: DayRan
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm" aria-label={`${copy.range.label}: ${formatRange(range)}`}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="min-w-0 shrink"
+          aria-label={`${copy.range.label}: ${formatRange(range)}`}
+        >
           <CalendarDays />
-          <span className="tabular-nums">{formatRange(range)}</span>
+          <span className="truncate tabular-nums">{formatRange(range)}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 max-w-[calc(100vw-2rem)]">

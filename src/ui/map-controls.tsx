@@ -74,8 +74,19 @@ function MapPicker() {
   );
 }
 
-export function MapControls({ view }: { view: JourneyView }) {
+/** Shown after the user moved the camera away from the playback. */
+export function FollowButton() {
   const isFollowing = useCameraStore((state) => state.isFollowing);
+  if (isFollowing) return null;
+  return (
+    <Button size="sm" variant="secondary" onClick={() => setFollowing(true)}>
+      <LocateFixed />
+      <span className="max-sm:sr-only">{copy.camera.follow}</span>
+    </Button>
+  );
+}
+
+export function MapControls({ view }: { view: JourneyView }) {
   const { bounds } = view;
   return (
     <div className="flex items-center gap-2">
@@ -111,12 +122,7 @@ export function MapControls({ view }: { view: JourneyView }) {
         )}
         <MapPicker />
       </div>
-      {!isFollowing && (
-        <Button size="sm" variant="secondary" onClick={() => setFollowing(true)}>
-          <LocateFixed />
-          <span className="max-sm:sr-only">{copy.camera.follow}</span>
-        </Button>
-      )}
+      <FollowButton />
     </div>
   );
 }

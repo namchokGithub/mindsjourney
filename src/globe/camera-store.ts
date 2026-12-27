@@ -15,18 +15,19 @@ import {
 export const useCameraStore = create<{
   goal: Shot;
   isFollowing: boolean;
-  /** Height at the bottom of the window that the panels cover. */
-  coveredPixels: number;
+  /** How much of the window the panels cover, from the bottom and from the right side. */
+  covered: { bottom: number; right: number };
 }>(() => ({
   goal: { center: toUnit(15, 95), spanKm: WORLD_SPAN_KM },
   isFollowing: true,
-  coveredPixels: 0,
+  covered: { bottom: 0, right: 0 },
 }));
 
 const { getState, setState } = useCameraStore;
 
 export const setFollowing = (isFollowing: boolean) => setState({ isFollowing });
-export const setCovered = (coveredPixels: number) => setState({ coveredPixels });
+export const setCovered = (part: Partial<{ bottom: number; right: number }>) =>
+  setState(({ covered }) => ({ covered: { ...covered, ...part } }));
 /** Used by the follow logic, so it does not stop the follow. */
 export const steerTo = (goal: Shot) => setState({ goal });
 export const showCap = (cap: Cap) => setState({ goal: shotOf(cap) });

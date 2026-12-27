@@ -74,6 +74,7 @@ export const copy = {
     route: (from: string, to: string) => (from === to ? from : `${from} → ${to}`),
     noData: 'No visits or trips in this date range.',
   },
+  focus: { enter: 'Hide the panels (F)', leave: 'Show the panels (Esc)' },
   camera: {
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',

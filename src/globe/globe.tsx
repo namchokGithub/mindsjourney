@@ -30,16 +30,18 @@ const SCALE_BAR_GAP = 28;
 type GlobeProps = {
   namedPlaces: NamedPlace[];
   selected: LatLng | null;
+  /** False while no panel can show what a click selects. */
+  canSelect: boolean;
   onError: () => void;
 };
 
-export default function Globe({ namedPlaces, selected, onError }: GlobeProps) {
+export default function Globe({ namedPlaces, selected, canSelect, onError }: GlobeProps) {
   const view = useViewStore((state) => state.view);
   const { label } = useMapStyle();
   const style = useMapStyleStore((state) => state.name);
   const layer = useMapLayerStore((state) => state.name);
   const selection = useViewStore((state) => state.selection);
-  const coveredPixels = useCameraStore((state) => state.coveredPixels);
+  const coveredBottom = useCameraStore((state) => state.covered.bottom);
   const shot = useRef<Shot>(useCameraStore.getState().goal);
   const camera = useRef<PerspectiveCamera | null>(null);
   const container = useRef<HTMLDivElement>(null);
@@ -52,23 +54,26 @@ export default function Globe({ namedPlaces, selected, onError }: GlobeProps) {
   const anchor = useRef<HTMLDivElement>(null);
   const refs = useMemo(() => ({ labels, scaleBar, scaleText, anchor }), []);
 
-  const handleClick = useCallback((x: number, y: number) => {
-    const { view } = useViewStore.getState();
-    const box = container.current;
-    if (!view || !box || !camera.current) return;
-    let best: string | null = null;
-    let bestPixels = PICK_PIXELS;
-    for (const place of view.places) {
-      const unit = toUnit(place.at.lat, place.at.lng);
-      const at = project(camera.current, unit, box.clientWidth, box.clientHeight);
-      const pixels = at ? Math.hypot(at.x - x, at.y - y) : Infinity;
-      if (pixels < bestPixels) [best, bestPixels] = [place.placeKey, pixels];
-    }
-    if (best) return selectPlace(best);
-    const trip = pickTrip(view, camera.current, box, x, y);
-    if (trip) selectTrip(trip);
-    else clearSelection();
-  }, []);
+  const handleClick = useCallback(
+    (x: number, y: number) => {
+      const { view } = useViewStore.getState();
+      const box = container.current;
+      if (!canSelect || !view || !box || !camera.current) return;
+      let best: string | null = null;
+      let bestPixels = PICK_PIXELS;
+      for (const place of view.places) {
+        const unit = toUnit(place.at.lat, place.at.lng);
+        const at = project(camera.current, unit, box.clientWidth, box.clientHeight);
+        const pixels = at ? Math.hypot(at.x - x, at.y - y) : Infinity;
+        if (pixels < bestPixels) [best, bestPixels] = [place.placeKey, pixels];
+      }
+      if (best) return selectPlace(best);
+      const trip = pickTrip(view, camera.current, box, x, y);
+      if (trip) selectTrip(trip);
+      else clearSelection();
+    },
+    [canSelect],
+  );
 
   return (
     <div
@@ -115,7 +120,7 @@ export default function Globe({ namedPlaces, selected, onError }: GlobeProps) {
         aria-hidden
         hidden={!view}
         className="pointer-events-none absolute left-4 text-xs text-(--map-label)"
-        style={{ bottom: coveredPixels + SCALE_BAR_GAP }}
+        style={{ bottom: coveredBottom + SCALE_BAR_GAP }}
       >
         <span ref={scaleText} className="tabular-nums" />
         <div ref={scaleBar} className="mt-1 h-1 border border-t-0 border-current opacity-70" />
