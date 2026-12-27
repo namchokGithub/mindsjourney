@@ -110,6 +110,15 @@
 .scrubber::-moz-range-thumb {
   @apply size-3.5 rounded-full border-2 border-background bg-foreground;
 }
+/* A finger needs a taller target than the track that it sees. */
+@media (pointer: coarse) {
+  .scrubber::-webkit-slider-runnable-track {
+    height: 44px;
+  }
+  .scrubber::-webkit-slider-thumb {
+    margin-top: 14px;
+  }
+}
 .scrubber:focus-visible::-webkit-slider-thumb {
   @apply ring-2 ring-ring;
 }

@@ -2,6 +2,7 @@ import { ArrowLeft, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { type PointerEvent, type ReactNode, type Ref, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { copy } from '@/copy';
+import { useCameraStore } from '@/globe/camera-store';
 
 const SWIPE_PIXELS = 24;
 
@@ -33,13 +34,15 @@ function Heading({ title, subtitle, onBack }: Pick<DetailsProps, 'title' | 'subt
 
 /** The column at the right side of a wide window. */
 export function DetailsColumn({ ref, onEscape, children, ...heading }: DetailsProps) {
+  const coveredBottom = useCameraStore((state) => state.covered.bottom);
   return (
     <aside
       ref={ref}
       tabIndex={-1}
       aria-label={heading.title}
       onKeyDown={(event) => event.key === 'Escape' && onEscape()}
-      className="panel absolute top-20 right-4 z-10 max-h-[calc(100dvh-14rem)] w-72 overflow-y-auto p-4 outline-none"
+      style={{ maxHeight: `calc(100dvh - 6rem - ${coveredBottom}px)` }}
+      className="panel absolute top-20 right-4 z-10 w-72 overflow-y-auto p-4 outline-none"
     >
       <div className="mb-4 flex items-center gap-2 text-sm">
         <Heading {...heading} />
@@ -86,10 +89,10 @@ export function DetailsSheet({
       tabIndex={-1}
       aria-label={heading.title}
       onKeyDown={(event) => event.key === 'Escape' && onEscape()}
-      className="panel mx-auto w-full max-w-lg animate-in outline-none fade-in-0 slide-in-from-bottom-4 motion-reduce:animate-none"
+      className="panel mx-auto flex min-h-17 w-full max-w-lg flex-col animate-in outline-none fade-in-0 slide-in-from-bottom-4 motion-reduce:animate-none"
     >
       <div
-        className="relative flex touch-none items-center gap-1 px-3 pt-3 pb-2 text-sm select-none"
+        className="relative flex shrink-0 touch-none items-center gap-1 px-3 pt-3 pb-2 text-sm select-none"
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
         onPointerCancel={() => (startY.current = null)}
@@ -113,7 +116,7 @@ export function DetailsSheet({
         </Button>
       </div>
       {isExpanded && (
-        <div className="max-h-[38dvh] overflow-y-auto overscroll-contain px-4 pt-1 pb-4">
+        <div className="max-h-[38dvh] min-h-0 overflow-y-auto overscroll-contain px-4 pt-1 pb-4">
           {children}
         </div>
       )}

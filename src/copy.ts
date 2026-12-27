@@ -74,6 +74,13 @@ export const copy = {
     route: (from: string, to: string) => (from === to ? from : `${from} → ${to}`),
     noData: 'No visits or trips in this date range.',
   },
+  periods: {
+    open: 'Distance by date',
+    title: 'Distance by date',
+    path: 'Opened period',
+    empty: 'no data',
+    bar: (period: string, distance: string) => `${period}: ${distance}`,
+  },
   focus: { enter: 'Hide the panels (F)', leave: 'Show the panels (Esc)' },
   camera: {
     zoomIn: 'Zoom in',

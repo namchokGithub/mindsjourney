@@ -1,4 +1,4 @@
-import { Pause, Play, RotateCcw } from 'lucide-react';
+import { CalendarSearch, Pause, Play, RotateCcw } from 'lucide-react';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,6 +17,7 @@ import { itemAt, toTimelineTime } from '@/timeline/build-schedule';
 import { pickItem } from '@/view/pick-item';
 import type { JourneyView, NameablePlace } from '@/view/types';
 import { formatMoment } from './format';
+import { PeriodChart } from './period-chart';
 import { PreviewCard } from './preview-card';
 import { seekTo } from './seek';
 
@@ -150,11 +151,11 @@ function Scrubber({ view, nameOf }: PlayerProps) {
   return (
     <div className="order-last flex min-w-0 basis-full flex-col gap-1.5 sm:order-none sm:flex-1 sm:basis-0">
       <time ref={text} className="text-sm tabular-nums" />
-      <div className="relative h-5">
+      <div className="relative h-5 pointer-coarse:-my-3 pointer-coarse:h-11">
         <canvas
           ref={canvas}
           aria-hidden
-          className="absolute top-1.5 left-2 h-2 w-[calc(100%-1rem)] rounded-full bg-white/10"
+          className="absolute top-1/2 left-2 h-2 -translate-y-1/2 w-[calc(100%-1rem)] rounded-full bg-white/10"
         />
         <input
           ref={input}
@@ -194,12 +195,16 @@ export function Player({ view, nameOf }: PlayerProps) {
   const status = usePlaybackStore((state) => state.status);
   const speed = usePlaybackStore((state) => state.speed);
   const isPlaying = status === 'playing';
+  const [isChartOpen, setIsChartOpen] = useState(false);
+  const { fromDay, toDay } = view.range;
 
   if (view.items.length === 0) {
-    return <div className="panel px-4 py-5 text-sm">{copy.player.noData}</div>;
+    return <div className="panel shrink-0 px-4 py-5 text-sm">{copy.player.noData}</div>;
   }
   return (
-    <div className="panel flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-3 sm:flex-nowrap sm:gap-x-3 sm:px-4">
+    <div className="panel flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 px-3 py-3 sm:gap-x-3 sm:px-4">
+      {/* A new date range starts with all of its periods again. */}
+      {isChartOpen && <PeriodChart key={`${fromDay}-${toDay}`} view={view} />}
       <Button
         size="icon-lg"
         className="rounded-full"
@@ -217,11 +222,22 @@ export function Player({ view, nameOf }: PlayerProps) {
         <RotateCcw />
       </Button>
       <Scrubber view={view} nameOf={nameOf} />
+      <Button
+        size="icon-lg"
+        variant="ghost"
+        className="ml-auto"
+        aria-expanded={isChartOpen}
+        aria-label={copy.periods.open}
+        title={copy.periods.open}
+        onClick={() => setIsChartOpen(!isChartOpen)}
+      >
+        <CalendarSearch />
+      </Button>
       <Select
         value={String(speed)}
         onValueChange={(value) => sendPlayback({ type: 'speed', speed: Number(value) as Speed })}
       >
-        <SelectTrigger aria-label={copy.player.speed} className="ml-auto tabular-nums">
+        <SelectTrigger aria-label={copy.player.speed} className="tabular-nums">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

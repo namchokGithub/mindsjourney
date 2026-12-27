@@ -2,6 +2,7 @@ import { formatDuration, intervalToDuration } from 'date-fns';
 import { copy } from '@/copy';
 import { DAY_MS, MINUTE_MS } from '@/domain/time';
 import type { DayRange } from '@/domain/types';
+import type { Period, PeriodLevel } from '@/view/periods';
 import type { NameablePlace } from '@/view/types';
 
 const LOCALE = 'en-GB';
@@ -16,6 +17,18 @@ const momentFormat = new Intl.DateTimeFormat(LOCALE, {
   hour: '2-digit',
   minute: '2-digit',
 });
+const utcFormat = (options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat(LOCALE, { timeZone: 'UTC', ...options });
+const periodFormats: Record<PeriodLevel, Intl.DateTimeFormat> = {
+  year: utcFormat({ year: 'numeric' }),
+  month: utcFormat({ month: 'long', year: 'numeric' }),
+  day: utcFormat({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
+};
+const tickFormats: Record<PeriodLevel, Intl.DateTimeFormat> = {
+  year: periodFormats.year,
+  month: utcFormat({ month: 'short' }),
+  day: utcFormat({ day: 'numeric' }),
+};
 const wholeNumber = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 });
 const oneDecimal = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
 
@@ -46,6 +59,20 @@ export function formatDay(time: number, utcOffsetMinutes: number): string {
 
 export function formatRange({ fromDay, toDay }: DayRange): string {
   return dateFormat.formatRange(fromDay * DAY_MS, toDay * DAY_MS);
+}
+
+export const formatPeriod = ({ level, fromDay }: Period): string =>
+  periodFormats[level].format(fromDay * DAY_MS);
+
+/** Label of a bar, and the month or year above it when a new one starts there. */
+export function formatTick({ level, fromDay }: Period, isFirst: boolean): [string, string] {
+  const date = new Date(fromDay * DAY_MS);
+  const tick = tickFormats[level].format(date);
+  if (level === 'day' && (isFirst || date.getUTCDate() === 1))
+    return [tick, tickFormats.month.format(date)];
+  if (level === 'month' && (isFirst || date.getUTCMonth() === 0))
+    return [tick, tickFormats.year.format(date)];
+  return [tick, ''];
 }
 
 /** The two largest units, such as "3 days 4 hours". */

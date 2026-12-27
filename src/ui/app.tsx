@@ -282,9 +282,9 @@ export function App() {
 
           <div
             ref={measureBottom}
-            className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex flex-col gap-2 pb-[env(safe-area-inset-bottom)] *:pointer-events-auto sm:inset-x-4 sm:bottom-4"
+            className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex max-h-[calc(100dvh-15rem)] flex-col justify-end gap-2 pb-[env(safe-area-inset-bottom)] *:pointer-events-auto sm:inset-x-4 sm:bottom-4"
           >
-            <div className="pointer-events-none! flex items-center justify-between *:pointer-events-auto">
+            <div className="pointer-events-none! flex shrink-0 items-center justify-between *:pointer-events-auto">
               {isFocusMode ? <FollowButton /> : <MapControls view={view} />}
               {!isWide && !isFocusMode && (
                 <Button
