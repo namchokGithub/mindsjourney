@@ -1,6 +1,6 @@
 import { type Cap, capOf, haversineKm, mergeCaps, toUnit } from '@/domain/geo';
 import { inRange, localDay } from '@/domain/time';
-import type { DayRange, Leg, Timeline, TransportMode, Visit } from '@/domain/types';
+import type { DayRange, LatLng, Leg, Timeline, TransportMode, Visit } from '@/domain/types';
 import { computeStatistics } from '@/statistics/compute-statistics';
 import { type PointTrack, buildLegs } from '@/timeline/build-legs';
 import { buildSchedule } from '@/timeline/build-schedule';
@@ -57,6 +57,14 @@ function summarizePlaces(visits: Visit[]): PlaceSummary[] {
     });
   }
   return [...places.values()];
+}
+
+function findPrivatePlaces(visits: Visit[]): JourneyView['privatePlaces'] {
+  const places = new Map<string, LatLng>();
+  for (const { placeKey, kind, at } of visits) {
+    if (kind !== 'other' && !places.has(placeKey)) places.set(placeKey, at);
+  }
+  return [...places].map(([placeKey, at]) => ({ placeKey, at }));
 }
 
 /** Names both ends of each leg after the visit next to it, unless that visit is somewhere else. */
@@ -139,5 +147,6 @@ export function buildView(
       (cap, item) => (cap ? mergeCaps(cap, item.cap) : item.cap),
       null,
     ),
+    privatePlaces: findPrivatePlaces(timeline.visits),
   };
 }

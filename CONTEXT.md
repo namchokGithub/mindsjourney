@@ -344,6 +344,7 @@ After an import, select the last 30 days that have data and fit the camera to th
 - **Comparison:** a button in the summary opens the totals of the selected date range next to those of another one: the same number of days before it, the same dates one year earlier, or dates that the user chooses. A preset follows the selected range when that changes. Distances show the change in percent, counts show the difference. The globe keeps showing the selected range only. The view worker adds up the other range from the timeline that it already holds.
 - **Clusters:** dots closer than about 30 pixels become one with a number, at the position of the most visited place. A click zooms in until they come apart. When even the closest zoom cannot separate them, the click lists the places. The selected place always stands alone, and playback counts only the places it has reached. The heatmap and the flow map show each place, because the curves end there.
 - **Trip details:** a click on a route opens the trip: all legs between two visits. It shows the start, end, distance, time, and transport of each leg, and lists every trip between the same two places, in both directions, with the newest first. The count follows the rules of the flow map, so a trip with an unknown end and a round trip have none. A white edge marks the trip on the globe. A place wins over a route under the same click. On the flow map, a click on a curve opens the newest trip of that pair.
+- **Share card:** a button in the summary and in the trip details opens an editor that makes a picture of the routes. The styles Minimal route, Neon journey, Journey stats, and Chronological set the background and color, which the user can then change. Sizes are 1:1, 4:5, 9:16, and 16:9, at 1080 or 1920 pixels. The card shows the date and up to four numbers, but no place names. The dates in the editor are those of the globe. **Area** keeps only visits and trips within 50 km of the place with the most visits around it, and the numbers then count only these. Trips of hidden transport modes are neither drawn nor counted. Estimated routes are dashed. `buildCard` returns shapes in picture pixels, and the preview is the same canvas that becomes the PNG. The file goes to the device or, after a tap on **Share**, to its share menu.
 - **Bottom sheet:** it sits above the player and does not block the globe. Collapsed, it shows only its heading. A place or a trip opens collapsed, the summary opens expanded. Buttons do everything that a swipe does. The camera centers the globe in the part of the window that stays free.
 - **Bottom:** play or pause, restart, speed, the scrubber, and the current local date and time.
 - **Distance by date:** a button in the player opens a bar for each year, month, or day of the date range. Up to 62 days start with days, up to 24 months with months, and longer ranges with years. A year or month opens the next level, a day moves the playhead there, and the path above the bars leads back. The date range itself does not change. The height is the cube root of the distance, so that a flight does not flatten the other days.
@@ -365,6 +366,7 @@ default-src 'self'; connect-src 'self'; script-src 'self'; worker-src 'self' blo
 
 - Call `z.config({ jitless: true })` before any schema runs, because the policy blocks `eval`.
 - Bundle fonts. Do not use a font CDN.
+- **Hide home and work** on the share card is on at first. It cuts a circle of 500 m out of the routes, also when the date range has no visit at home. The middle of the circle is 100 to 250 m away from the place, in a direction that is random for each device but the same on every card, because several cards with different circles would narrow the place down. Straight lines turn towards the middle of the circle, so that they do not point at the place. The gap still tells the neighborhood. A file that marks no home or work hides nothing, and the editor says so.
 - Do not add analytics or error reporting. Do not log coordinates, place ids, or file contents.
 - `docs/sample/` holds a real personal export and Git ignores it. An agent may import it locally to check the app. Never commit it, copy it into a fixture, or quote its values in code, documents, logs, or replies.
 
@@ -377,6 +379,7 @@ These versions were installed together without peer dependency conflicts on 2026
 | App | `react` 19.3, `react-dom` 19.3, `zustand` 5.1, `zod` 4.6, `date-fns` 4.4 |
 | Storage | `dexie` 4.4, `dexie-react-hooks` 4.4 |
 | Import | `@streamparser/json` 0.0.26 |
+| Share card | `d3-geo` 3.1, the version that `three-globe` also uses |
 | 3D | `three` 0.188, `@react-three/fiber` 9.8, `three-globe` 2.45, `gsap` 3.15 |
 | UI | `tailwindcss` 4.3, `@tailwindcss/vite` 4.3, `lucide-react` 1.96, and shadcn/ui through the `shadcn` CLI 4.24 |
 | Build | `vite` 8.4, `@vitejs/plugin-react` 6.4, `typescript` 6.0, `vite-plugin-pwa` 2.0, `workbox-build` 7.4, `workbox-window` 7.4 |
@@ -402,6 +405,7 @@ src/
   places/                     # Country and nearest city lookup, labels
   import/                     # Worker entry and its client
   globe/                      # React Three Fiber scene, layers, camera
+  share/                      # Share card: route selection, hidden places, layout, canvas
   playback/                   # Store and GSAP clock
   view/                       # Worker that builds route segments, schedule and statistics for a range
   ui/                         # Panels, controls, shadcn/ui components
@@ -421,6 +425,7 @@ Write Vitest tests for logic only. Check the UI in a browser. All fixtures are s
 - **Legs:** no points, one point, a long gap, equal timestamps, a flight, and a route across the antimeridian.
 - **Statistics:** nested visits, range edges at local midnight, and totals that stay the same after a duplicate import.
 - **Schedule:** conversion in both directions, an empty range, and a single visit.
+- **Share card:** hidden places, the area, numbers that match the statistics, and routes that stay inside the card.
 - **Places:** a point near a border, a point at sea, and France for the country code.
 
 ## Build order

@@ -4,6 +4,7 @@ import type { PackGroup } from '@/globe/map-packs';
 import type { StreetChoice } from '@/globe/street-store';
 import type { MapStyleName } from '@/globe/map-styles';
 import type { ImportFailure } from '@/import/messages';
+import type { Background, StyleName, Tone } from '@/share/card';
 
 /** Every text in the interface. Replace this file to translate the app. */
 export const copy = {
@@ -194,6 +195,68 @@ export const copy = {
     same: 'same',
     only: 'only now',
     changeHint: 'Changes are from the other period to the selected one.',
+  },
+  share: {
+    open: 'Share card',
+    title: 'Share card',
+    close: 'Close the share card',
+    preview: 'Preview of the card',
+    range: (dates: string) => `Journey, ${dates}`,
+    trip: (dates: string) => `One trip, ${dates}`,
+    style: 'Style',
+    styles: {
+      minimal: 'Minimal route',
+      neon: 'Neon journey',
+      stats: 'Journey stats',
+      chronological: 'Chronological',
+    } satisfies Record<StyleName, string>,
+    area: 'Area',
+    areas: {
+      all: 'Whole journey',
+      busiest: (city: string | null) => (city ? `Around ${city}` : 'Busiest area'),
+    },
+    areaHint:
+      'Around the place you visit most, up to 50 km away. The numbers count only this area.',
+    ratio: 'Size',
+    background: 'Background',
+    backgrounds: {
+      solid: 'Solid',
+      gradient: 'Gradient',
+      transparent: 'Transparent',
+    } satisfies Record<Background, string>,
+    tone: 'Color',
+    textTone: 'Text and line color',
+    tones: {
+      paper: 'Paper',
+      night: 'Night',
+      dusk: 'Dusk',
+      forest: 'Forest',
+      ocean: 'Ocean',
+    } satisfies Record<Tone, string>,
+    figures: 'Numbers, up to 4',
+    figure: {
+      distance: () => 'Distance',
+      time: () => 'Time on the way',
+      trips: (count: number) => (count === 1 ? 'Trip' : 'Trips'),
+      places: (count: number) => (count === 1 ? 'Place' : 'Places'),
+      days: (count: number) => (count === 1 ? 'Day' : 'Days'),
+      countries: (count: number) => (count === 1 ? 'Country' : 'Countries'),
+    },
+    minutes: (minutes: number) => `${minutes} min`,
+    hide: {
+      name: 'Hide home and work',
+      hint: 'Cuts the routes about 500 m around them out of the picture.',
+      unknown:
+        'Your file marks no home or work, so nothing is hidden. Check the ends of the routes.',
+    },
+    exposed: 'The picture can show where you live or work.',
+    watermark: { name: 'MindsJourney logo', hint: 'In the corner of the card' },
+    empty: 'No routes to draw. Choose other dates.',
+    allHidden: 'All routes are close to home or work, so nothing is left to draw.',
+    send: 'Share',
+    download: 'Download PNG',
+    failed: 'The picture could not be shared. Download it instead.',
+    saveFailed: 'The picture could not be made. Try again.',
   },
   place: {
     rename: 'Name',

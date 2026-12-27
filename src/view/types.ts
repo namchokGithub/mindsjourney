@@ -89,6 +89,8 @@ export type JourneyView = {
   flows: Flow[];
   statistics: Statistics;
   bounds: Cap | null;
+  /** Home and work from the whole timeline, also when the range has no visit there. */
+  privatePlaces: { placeKey: string; at: LatLng }[];
 };
 
 export type ViewRequest = {

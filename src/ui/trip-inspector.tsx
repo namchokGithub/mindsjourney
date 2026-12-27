@@ -1,4 +1,4 @@
-import { Play } from 'lucide-react';
+import { Play, Share2 } from 'lucide-react';
 import { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { copy } from '@/copy';
@@ -24,10 +24,12 @@ export function TripInspector({
   view,
   trip,
   nameOf,
+  onShare,
 }: {
   view: JourneyView;
   trip: Trip;
   nameOf: (place: NameablePlace) => string;
+  onShare: () => void;
 }) {
   const legs = view.items.slice(trip.first, trip.last + 1).filter((item) => item.kind === 'leg');
   const others = useMemo(() => sameTrips(view.items, trip), [view, trip]);
@@ -43,15 +45,16 @@ export function TripInspector({
 
   return (
     <div className="flex flex-col gap-4 text-sm">
-      <Button
-        size="sm"
-        variant="secondary"
-        className="self-start"
-        onClick={() => playFrom(view, trip)}
-      >
-        <Play />
-        {copy.trip.play}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" onClick={() => playFrom(view, trip)}>
+          <Play />
+          {copy.trip.play}
+        </Button>
+        <Button size="sm" variant="secondary" onClick={onShare}>
+          <Share2 />
+          {copy.share.open}
+        </Button>
+      </div>
       <dl>
         <Figure label={copy.trip.start} value={formatMoment(trip.start, trip.utcOffsetMinutes)} />
         <Figure

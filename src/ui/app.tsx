@@ -7,7 +7,13 @@ import { removeBootRing } from '@/globe/boot-ring';
 import { setCovered, setFollowing, showCap } from '@/globe/camera-store';
 import { type CountryEntry } from '@/places/map-files';
 import { database } from '@/storage/database';
-import { type Selection, clearSelection, reloadView, useViewStore } from '@/view/store';
+import {
+  type Selection,
+  type TripRange,
+  clearSelection,
+  reloadView,
+  useViewStore,
+} from '@/view/store';
 import { tripAt } from '@/view/trips';
 import type { JourneyView, NameablePlace } from '@/view/types';
 import { Comparison } from './comparison';
@@ -53,6 +59,7 @@ function keyOf(selection: Selection | null): string {
 }
 
 const Globe = lazy(() => import('@/globe/globe'));
+const ShareEditor = lazy(() => import('./share-editor'));
 
 function useCountryNames(): ReadonlyMap<string, string> {
   const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
@@ -86,6 +93,8 @@ export function App() {
     // Without a journey there is nothing to focus on.
     setIsFocusMode(isOn && useViewStore.getState().view !== null);
   }, []);
+  /** The open share card. Without a trip it shows the whole date range. */
+  const [share, setShare] = useState<{ trip: TripRange | null } | null>(null);
   useShortcuts(isFocusMode, setFocusMode);
 
   useEffect(reloadView, []);
@@ -203,7 +212,15 @@ export function App() {
           formatKm(trip.distanceMeters),
           formatTime(trip.end - trip.start),
         ),
-        body: <TripInspector key={detailsKey} view={view} trip={trip} nameOf={nameOf} />,
+        body: (
+          <TripInspector
+            key={detailsKey}
+            view={view}
+            trip={trip}
+            nameOf={nameOf}
+            onShare={() => setShare({ trip })}
+          />
+        ),
       };
     return {
       title: copy.stats.title,
@@ -214,6 +231,7 @@ export function App() {
           hiddenModes={hiddenModes}
           nameOf={nameOf}
           countryNames={countryNames}
+          onShare={() => setShare({ trip: null })}
         />
       ),
     };
@@ -349,6 +367,17 @@ export function App() {
             <Player key={view.items.length === 0 ? 'empty' : 'ready'} view={view} nameOf={nameOf} />
           </div>
         </>
+      )}
+
+      {view && extent && share && (
+        <Suspense>
+          <ShareEditor
+            view={view}
+            extent={extent}
+            trip={share.trip}
+            onClose={() => setShare(null)}
+          />
+        </Suspense>
       )}
 
       {view && isUpdating && (

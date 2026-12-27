@@ -79,6 +79,13 @@
   .row-button {
     @apply -mx-2 w-[calc(100%+1rem)] cursor-pointer rounded-md px-2 py-1.5 pointer-coarse:min-h-11 outline-none hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-ring;
   }
+  /* Shows through a transparent card. Dark behind light text, light behind dark text. */
+  .checkers {
+    background: repeating-conic-gradient(#1b2436 0 25%, #111827 0 50%) 0 0 / 20px 20px;
+  }
+  .checkers-light {
+    background: repeating-conic-gradient(#d3d7de 0 25%, #f1f3f6 0 50%) 0 0 / 20px 20px;
+  }
   .globe-label {
     @apply absolute top-0 left-0 -mt-2 whitespace-nowrap pl-2.5 text-xs leading-4 text-(--map-label) will-change-transform;
     text-shadow:

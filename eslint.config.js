@@ -40,6 +40,7 @@ const OUTER = [
   'import',
   'view',
   'globe',
+  'share',
   'playback',
   'ui',
   'components',
@@ -79,7 +80,7 @@ export default defineConfig(
       UI_LIBRARIES,
     ),
   },
-  { files: ['src/globe/**', 'src/ui/**'], rules: forbid(['parser']) },
+  { files: ['src/globe/**', 'src/share/**', 'src/ui/**'], rules: forbid(['parser']) },
   {
     // Three.js objects are mutable by design, and useFrame exists to change them.
     files: ['src/globe/**'],

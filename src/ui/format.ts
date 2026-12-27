@@ -71,6 +71,19 @@ export function formatDay(time: number, utcOffsetMinutes: number): string {
   return dateFormat.format(time + utcOffsetMinutes * MINUTE_MS);
 }
 
+const clockFormat = utcFormat({ hour: '2-digit', minute: '2-digit' });
+export const formatClock = (time: number, utcOffsetMinutes: number): string =>
+  clockFormat.format(time + utcOffsetMinutes * MINUTE_MS);
+
+/** Short, such as "2 h 14 min". Without minutes from 100 hours on. */
+export function formatHours(milliseconds: number): string {
+  const minutes = Math.round(milliseconds / MINUTE_MS);
+  const hours = Math.floor(minutes / 60);
+  if (hours === 0) return copy.share.minutes(minutes);
+  if (hours >= 100 || minutes % 60 === 0) return copy.stats.hours(formatCount(hours));
+  return `${copy.stats.hours(formatCount(hours))} ${copy.share.minutes(minutes % 60)}`;
+}
+
 export const formatDate = (day: number): string => dateFormat.format(day * DAY_MS);
 
 const monthFormat = utcFormat({ month: 'short' });

@@ -1,4 +1,4 @@
-import { ArrowLeftRight } from 'lucide-react';
+import { ArrowLeftRight, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { copy } from '@/copy';
@@ -39,11 +39,13 @@ export function Summary({
   hiddenModes,
   nameOf,
   countryNames,
+  onShare,
 }: {
   view: JourneyView;
   hiddenModes: TransportMode[];
   nameOf: (place: PlaceSummary) => string;
   countryNames: ReadonlyMap<string, string>;
+  onShare: () => void;
 }) {
   const { statistics, places } = view;
   const layer = useMapLayerStore((state) => state.name);
@@ -73,15 +75,18 @@ export function Summary({
             {statistics.countryCodes.map((code) => countryNames.get(code) ?? code).join(', ')}
           </p>
         )}
-        <Button
-          size="sm"
-          variant="secondary"
-          className="mt-3"
-          onClick={() => compareRange('previous')}
-        >
-          <ArrowLeftRight />
-          {copy.compare.open}
-        </Button>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {statistics.modes.length > 0 && (
+            <Button size="sm" variant="secondary" onClick={onShare}>
+              <Share2 />
+              {copy.share.open}
+            </Button>
+          )}
+          <Button size="sm" variant="secondary" onClick={() => compareRange('previous')}>
+            <ArrowLeftRight />
+            {copy.compare.open}
+          </Button>
+        </div>
       </div>
 
       {layer === 'frequency' && statistics.modes.length > 0 && (
