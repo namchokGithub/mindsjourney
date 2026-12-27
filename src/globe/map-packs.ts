@@ -5,6 +5,7 @@ const PACKS = {
   roads: ['streets-thailand-main-1.pack'],
   streets: ['streets-thailand-local-1.pack'],
   poi: ['places-thailand-1.pack'],
+  regions: ['regions-world-1.pack'],
 };
 export type PackGroup = keyof typeof PACKS;
 /** A web host that compresses a file does not say how long it is, so the app knows the sizes. */
@@ -15,6 +16,7 @@ export const PACK_BYTES: Record<string, number> = {
   'streets-thailand-main-1.pack': 3_687_777,
   'streets-thailand-local-1.pack': 33_996_134,
   'places-thailand-1.pack': 2_899_005,
+  'regions-world-1.pack': 2_398_657,
 };
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 export const bytesOf = (group: PackGroup) => sum(PACKS[group].map((name) => PACK_BYTES[name]));

@@ -7,6 +7,9 @@ import type { JourneyView } from '@/view/types';
 import { MapPanel, ResetMapButton } from './map-panel';
 import { PackDownloads } from './pack-status';
 
+/** The progress shows the download of its regions itself. */
+const MAP_PACKS = ['geo', 'satellite', 'roads', 'streets', 'poi'] as const;
+
 /** In a wide window the panel opens next to its button. */
 function MapPopover({
   isOpen,
@@ -70,7 +73,11 @@ export function MapControls({
     <div className="relative flex items-center gap-2">
       {/* Above the scale bar. Out of the flow, so that the globe does not move for it. */}
       {!showsDownloads && (
-        <PackDownloads className="absolute bottom-full left-0 mb-12" itemClassName="panel w-64" />
+        <PackDownloads
+          groups={MAP_PACKS}
+          className="absolute bottom-full left-0 mb-12"
+          itemClassName="panel w-64"
+        />
       )}
       <div className="panel flex p-1">
         <Button

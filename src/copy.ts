@@ -8,6 +8,7 @@ import type { PackState } from '@/globe/pack-store';
 import type { StreetChoice } from '@/globe/street-store';
 import type { MapStyleName } from '@/globe/map-styles';
 import type { ImportFailure } from '@/import/messages';
+import type { RegionKind } from '@/places/region-lookup';
 import type {
   Ratio,
   Background,
@@ -164,6 +165,7 @@ export const copy = {
       roads: { name: 'main roads', failed: 'The main roads did not load.' },
       streets: { name: 'streets', failed: 'The small streets did not load.' },
       poi: { name: 'places', failed: 'The places of interest did not load.' },
+      regions: { name: 'provinces and states', failed: 'The provinces and states did not load.' },
     } satisfies Record<PackGroup, { name: string; failed: string }>,
     megabytes: (size: number) => `${size} MB`,
     percent: (value: number) => `${value}%`,
@@ -236,6 +238,7 @@ export const copy = {
     collapse: 'Show less',
     close: 'Close details',
     back: 'Back to the summary',
+    backToProgress: 'Back to all countries',
     more: (count: string) => `Show more (${count} left)`,
   },
   trip: {
@@ -253,6 +256,23 @@ export const copy = {
       trips === 1 ? '1 trip between these places' : `${count} trips between these places`,
     countHint: 'In this date range, in both directions.',
     row: (to: string, distance: string, time: string) => `To ${to}, ${distance}, ${time}`,
+  },
+  progress: {
+    title: 'Exploration Progress',
+    subtitle: 'All your data',
+    ofCountries: (total: string) => `of ${total} countries and territories`,
+    countries: 'Countries you visited',
+    continents: 'Continents',
+    noCountries: 'No visits yet.',
+    ofRegions: {
+      province: (visited, total) => `${visited} of ${total} provinces`,
+      state: (visited, total) => `${visited} of ${total} states`,
+      prefecture: (visited, total) => `${visited} of ${total} prefectures`,
+      region: (visited, total) => `${visited} of ${total} regions`,
+    } satisfies Record<RegionKind, (visited: string, total: string) => string>,
+    visited: 'Visited',
+    missing: (count: string) => `Not visited yet (${count})`,
+    hint: 'Only stops count. Passing through does not. Countries divide their land in different ways, so compare each one with itself.',
   },
   records: {
     title: 'Personal Records',

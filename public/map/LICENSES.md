@@ -4,7 +4,7 @@ The MIT License of MindsJourney covers the code. The files in this folder come f
 
 | Files | Source | Terms |
 | --- | --- | --- |
-| `boundaries.bin`, `cities.json`, `coastline.bin`, `countries.bin`, `countries.json`, `provinces.bin`, `rivers.bin`, `roads.bin`, `urban.bin` | [Natural Earth](https://www.naturalearthdata.com/) 5.1.2, 1:10m and 1:50m | [Public domain](https://www.naturalearthdata.com/about/terms-of-use/) |
+| `boundaries.bin`, `cities.json`, `coastline.bin`, `countries.bin`, `countries.json`, `provinces.bin`, `regions-world-1.pack`, `rivers.bin`, `roads.bin`, `urban.bin` | [Natural Earth](https://www.naturalearthdata.com/) 5.1.2, 1:10m and 1:50m | [Public domain](https://www.naturalearthdata.com/about/terms-of-use/) |
 | `relief.webp` | Natural Earth II with shaded relief, 1:50m | [Public domain](https://www.naturalearthdata.com/about/terms-of-use/) |
 | `relief-thailand-1.pack` | [Copernicus DEM GLO-90](https://registry.opendata.aws/copernicus-dem/), with colors and the outline of Thailand from Natural Earth | Copernicus DEM license, see below |
 | `satellite.webp` | [Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/), July 2004 | [NASA media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/), see below |

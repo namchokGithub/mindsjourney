@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Share2, Trophy } from 'lucide-react';
+import { ArrowLeftRight, Share2, Telescope, Trophy } from 'lucide-react';
 import { useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -12,6 +12,7 @@ import {
   compareRange,
   requestNewGround,
   selectPlace,
+  showProgress,
   showRecords,
   toggleMode,
   useViewStore,
@@ -132,6 +133,10 @@ export function Summary({
           <Button size="sm" variant="secondary" onClick={showRecords}>
             <Trophy />
             {copy.records.title}
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => showProgress(null)}>
+            <Telescope />
+            {copy.progress.title}
           </Button>
         </div>
       </div>

@@ -12,6 +12,7 @@ import {
   type TripRange,
   clearSelection,
   reloadView,
+  showProgress,
   useViewStore,
 } from '@/view/store';
 import { tripAt } from '@/view/trips';
@@ -30,6 +31,7 @@ import { ModeStrip } from './mode-strip';
 import { PlaceInspector } from './place-inspector';
 import { PlaceList } from './place-list';
 import { Player } from './player';
+import { ProgressPanel } from './progress-panel';
 import { RangePicker } from './range-picker';
 import { Records } from './records';
 import { frameTrip } from './show-trip';
@@ -56,6 +58,8 @@ function keyOf(selection: Selection | null): string {
     case 'compare':
     case 'records':
       return selection.kind;
+    case 'progress':
+      return `progress ${selection.countryCode}`;
     case 'trip':
       return `trip ${selection.trip.first}`;
     default:
@@ -81,7 +85,8 @@ function useCountryNames(): ReadonlyMap<string, string> {
 }
 
 export function App() {
-  const { status, view, isUpdating, extent, hiddenModes, selection, openCount } = useViewStore();
+  const { status, view, isUpdating, extent, hiddenModes, selection, openCount, progress } =
+    useViewStore();
   const labelRows = useLiveQuery(() => database.placeLabels.toArray());
   const labels = useMemo(
     () => new Map(labelRows?.map(({ placeKey, label }) => [placeKey, label])),
@@ -178,7 +183,9 @@ export function App() {
   const coveredRight = isWide && !isFocusMode ? DETAILS_PIXELS : 0;
   useEffect(() => setCovered({ right: coveredRight }), [coveredRight]);
 
+  const isInCountry = selection?.kind === 'progress' && selection.countryCode !== null;
   const leaveSelection = () => {
+    if (isInCountry) return showProgress(null);
     clearSelection();
     // The user came from the list in the summary, so show that list again.
     setToggledKey(SUMMARY);
@@ -228,6 +235,15 @@ export function App() {
         subtitle: copy.records.subtitle,
         body: <Records nameOf={nameOf} onOpen={() => setToggledKey(null)} />,
       };
+    if (selection?.kind === 'progress') {
+      const { countryCode } = selection;
+      const country = progress?.countries.find(({ code }) => code === countryCode);
+      return {
+        title: country ? (countryNames.get(country.code) ?? country.code) : copy.progress.title,
+        subtitle: country ? copy.progress.title : copy.progress.subtitle,
+        body: <ProgressPanel key={detailsKey} country={country} countryNames={countryNames} />,
+      };
+    }
     if (selection?.kind === 'compare' && extent)
       return {
         title: copy.compare.title,
@@ -270,7 +286,10 @@ export function App() {
     !isWide && !isFocusMode && !isMapSheetOpen && (selection !== null || isSummaryOpen);
   // The heading of a list or a comparison says too little on its own.
   const opensExpanded =
-    selection?.kind === 'places' || selection?.kind === 'compare' || selection?.kind === 'records';
+    selection?.kind === 'places' ||
+    selection?.kind === 'compare' ||
+    selection?.kind === 'records' ||
+    selection?.kind === 'progress';
   const isSheetExpanded = isSheetOpen && (toggledKey === detailsKey) !== opensExpanded;
   const { body, ...heading } = view ? describe(view) : { title: '', subtitle: '', body: null };
 
@@ -369,6 +388,7 @@ export function App() {
               ref={details}
               {...heading}
               onBack={selection ? leaveSelection : undefined}
+              backLabel={isInCountry ? copy.details.backToProgress : undefined}
               onEscape={leaveSelection}
             >
               {body}
@@ -428,7 +448,8 @@ export function App() {
                 onExpandedChange={(isExpanded) =>
                   setToggledKey(isExpanded !== opensExpanded ? detailsKey : null)
                 }
-                onBack={selection && isSummaryOpen ? leaveSelection : undefined}
+                onBack={selection && (isSummaryOpen || isInCountry) ? leaveSelection : undefined}
+                backLabel={isInCountry ? copy.details.backToProgress : undefined}
                 onEscape={selection ? leaveSelection : closeSheet}
                 onClose={closeSheet}
               >

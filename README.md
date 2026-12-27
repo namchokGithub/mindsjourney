@@ -52,7 +52,7 @@ The MIT License covers the code. The map data has its own terms:
 
 | Map | Source | Terms |
 | --- | --- | --- |
-| Borders, cities, roads, rivers, and world relief | [Natural Earth](https://www.naturalearthdata.com/) | Public domain |
+| Borders, provinces, cities, roads, rivers, and world relief | [Natural Earth](https://www.naturalearthdata.com/) | Public domain |
 | Geo style in Thailand | [Copernicus DEM GLO-90](https://registry.opendata.aws/copernicus-dem/) | Free with notice |
 | Satellite style, world and Thailand | [Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/) by Reto Stöckli, NASA Earth Observatory | Free with credit |
 | Roads, streets, and places of interest in Thailand | [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, extract by [Geofabrik](https://download.geofabrik.de/) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |

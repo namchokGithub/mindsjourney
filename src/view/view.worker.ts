@@ -1,4 +1,5 @@
 import type { Timeline } from '@/domain/types';
+import { type RegionMap, decodeRegionPack } from '@/places/region-lookup';
 import { database } from '@/storage/database';
 import { loadTimeline } from '@/storage/repository';
 import { computeStatistics } from '@/statistics/compute-statistics';
@@ -8,11 +9,14 @@ import { resolveTimeline } from '@/timeline/resolve-timeline';
 import { DEFAULT_RANGE_DAYS, buildView, findExtent, lastDays } from './build-view';
 import { findRecords } from './find-records';
 import { measureNewGround } from './measure-new-ground';
+import { measureProgress } from './measure-progress';
 import type {
   DaysRequest,
   DaysResponse,
   NewGroundRequest,
   NewGroundResponse,
+  ProgressRequest,
+  ProgressResponse,
   RecordsRequest,
   RecordsResponse,
   TotalsRequest,
@@ -76,13 +80,24 @@ async function respondWithRecords({ id }: RecordsRequest) {
   self.postMessage({ kind: 'records', id, records } satisfies RecordsResponse);
 }
 
-type Request = ViewRequest | TotalsRequest | NewGroundRequest | DaysRequest | RecordsRequest;
+let regionMap: RegionMap | null = null;
+
+async function respondWithProgress({ id, regions }: ProgressRequest) {
+  cache ??= await readTimeline();
+  regionMap ??= decodeRegionPack(await regions.arrayBuffer());
+  const progress = measureProgress(cache.timeline.visits, regionMap);
+  self.postMessage({ kind: 'progress', id, progress } satisfies ProgressResponse);
+}
+
+type Request =
+  ViewRequest | TotalsRequest | NewGroundRequest | DaysRequest | RecordsRequest | ProgressRequest;
 
 function respond(request: Request) {
   if (request.kind === 'view') return respondWithView(request);
   if (request.kind === 'totals') return respondWithTotals(request);
   if (request.kind === 'days') return respondWithDays(request);
   if (request.kind === 'records') return respondWithRecords(request);
+  if (request.kind === 'progress') return respondWithProgress(request);
   return respondWithNewGround(request);
 }
 

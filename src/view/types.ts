@@ -4,6 +4,7 @@ import type { Statistics } from '@/statistics/compute-statistics';
 import type { JourneyDay } from '@/statistics/journey-days';
 import type { Schedule } from '@/timeline/build-schedule';
 import type { Records } from './find-records';
+import type { Progress } from './measure-progress';
 
 /** Straight pieces of routes in scene units, sorted by time. */
 export type SegmentSet = {
@@ -128,6 +129,11 @@ export type NewGroundResponse = { kind: 'newGround'; id: number; km2: number | n
 export type DaysRequest = { kind: 'days'; id: number };
 
 export type DaysResponse = { kind: 'days'; id: number; days: JourneyDay[] };
+
+/** Asks how much of the world has a visit. `regions` is the map pack with their borders. */
+export type ProgressRequest = { kind: 'progress'; id: number; regions: Blob };
+
+export type ProgressResponse = { kind: 'progress'; id: number; progress: Progress };
 
 /** Asks for the records of the whole timeline. */
 export type RecordsRequest = { kind: 'records'; id: number };

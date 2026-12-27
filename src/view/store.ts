@@ -6,12 +6,15 @@ import type { Statistics } from '@/statistics/compute-statistics';
 import type { JourneyDay } from '@/statistics/journey-days';
 import type { CompareWith } from './compare-ranges';
 import type { Records } from './find-records';
+import type { Progress } from './measure-progress';
 import type {
   DaysRequest,
   DaysResponse,
   JourneyView,
   NewGroundRequest,
   NewGroundResponse,
+  ProgressRequest,
+  ProgressResponse,
   RecordsRequest,
   RecordsResponse,
   TotalsRequest,
@@ -29,7 +32,9 @@ export type Selection =
   | { kind: 'places'; placeKeys: string[] }
   | { kind: 'trip'; trip: TripRange }
   | { kind: 'compare'; compareWith: CompareWith }
-  | { kind: 'records' };
+  | { kind: 'records' }
+  /** The regions of one country, or the whole world. */
+  | { kind: 'progress'; countryCode: string | null };
 
 type ViewState = {
   /** `empty` means that the database has no records. */
@@ -48,6 +53,8 @@ type ViewState = {
   days: JourneyDay[] | null;
   /** The records of the whole timeline, or null until the user asks for them. */
   records: Records | null;
+  /** The visited countries and regions, or null until the user asks for them. */
+  progress: Progress | null;
   /** Goes up when `openRange` is done, also when the date range stays the same. */
   openCount: number;
 };
@@ -63,6 +70,7 @@ export const useViewStore = create<ViewState>(() => ({
   newGround: null,
   days: null,
   records: null,
+  progress: null,
   openCount: 0,
 }));
 
@@ -72,6 +80,7 @@ let latestTotalsId = 0;
 let latestNewGroundId = 0;
 let latestDaysId = 0;
 let latestRecordsId = 0;
+let latestProgressId = 0;
 /** What `openRange` selects when its view arrives. */
 let opening: { id: number; select: (view: JourneyView) => Selection | null } | null = null;
 
@@ -97,7 +106,12 @@ function handleView({ id, view, extent }: ViewResponse) {
 function handleResponse({
   data,
 }: MessageEvent<
-  ViewResponse | TotalsResponse | NewGroundResponse | DaysResponse | RecordsResponse
+  | ViewResponse
+  | TotalsResponse
+  | NewGroundResponse
+  | DaysResponse
+  | RecordsResponse
+  | ProgressResponse
 >) {
   if (data.kind === 'view') handleView(data);
   else if (data.kind === 'newGround') {
@@ -106,12 +120,15 @@ function handleResponse({
     if (data.id === latestDaysId) useViewStore.setState({ days: data.days });
   } else if (data.kind === 'records') {
     if (data.id === latestRecordsId) useViewStore.setState({ records: data.records });
+  } else if (data.kind === 'progress') {
+    if (data.id === latestProgressId) useViewStore.setState({ progress: data.progress });
   } else if (data.id === latestTotalsId)
     useViewStore.setState({ compared: { range: data.range, totals: data.totals } });
 }
 
 function post(
-  message: ViewRequest | TotalsRequest | NewGroundRequest | DaysRequest | RecordsRequest,
+  message:
+    ViewRequest | TotalsRequest | NewGroundRequest | DaysRequest | RecordsRequest | ProgressRequest,
 ) {
   if (!worker) {
     worker = new Worker(new URL('./view.worker.ts', import.meta.url), { type: 'module' });
@@ -144,6 +161,11 @@ export function requestRecords() {
   post({ kind: 'records', id: ++latestRecordsId });
 }
 
+/** The answer arrives in `progress`. */
+export function requestProgress(regions: Blob) {
+  post({ kind: 'progress', id: ++latestProgressId, regions });
+}
+
 /** The answer arrives in `days`. */
 export function requestDays() {
   post({ kind: 'days', id: ++latestDaysId });
@@ -151,10 +173,11 @@ export function requestDays() {
 
 /** Call after the database changed. Selects the last 30 days of data. */
 export function reloadView() {
-  // Days and records belong to the old data, also those that are still on their way.
+  // These belong to the old data, also those that are still on their way.
   latestDaysId++;
   latestRecordsId++;
-  useViewStore.setState({ days: null, records: null });
+  latestProgressId++;
+  useViewStore.setState({ days: null, records: null, progress: null });
   request({ reload: true, range: null });
 }
 
@@ -196,5 +219,8 @@ export const compareRange = (compareWith: CompareWith) =>
   useViewStore.setState({ selection: { kind: 'compare', compareWith } });
 
 export const showRecords = () => useViewStore.setState({ selection: { kind: 'records' } });
+
+export const showProgress = (countryCode: string | null) =>
+  useViewStore.setState({ selection: { kind: 'progress', countryCode } });
 
 export const clearSelection = () => useViewStore.setState({ selection: null });

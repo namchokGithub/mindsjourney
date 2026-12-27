@@ -12,6 +12,8 @@ type DetailsProps = {
   subtitle: string;
   /** Leaves the place or trip and shows the summary again. */
   onBack?: () => void;
+  /** Says where `onBack` goes, if not to the summary. */
+  backLabel?: string;
   onEscape: () => void;
   /** Buttons in the heading. */
   actions?: ReactNode;
@@ -22,12 +24,13 @@ function Heading({
   title,
   subtitle,
   onBack,
+  backLabel = copy.details.back,
   actions,
-}: Pick<DetailsProps, 'title' | 'subtitle' | 'onBack' | 'actions'>) {
+}: Pick<DetailsProps, 'title' | 'subtitle' | 'onBack' | 'backLabel' | 'actions'>) {
   return (
     <>
       {onBack && (
-        <Button size="icon-sm" variant="ghost" aria-label={copy.details.back} onClick={onBack}>
+        <Button size="icon-sm" variant="ghost" aria-label={backLabel} onClick={onBack}>
           <ArrowLeft />
         </Button>
       )}

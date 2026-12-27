@@ -65,6 +65,32 @@ function pack(lines) {
   return Uint8Array.from(bytes);
 }
 
+/** Drops points that are closer than `tolerance` degrees to the line between the ones that stay. */
+function simplifyRing(ring, tolerance) {
+  const last = ring.length - 1;
+  const distanceTo = (point, a, b) => {
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const length = Math.hypot(dx, dy);
+    if (length === 0) return Math.hypot(point[0] - a[0], point[1] - a[1]);
+    return Math.abs(dx * (a[1] - point[1]) - (a[0] - point[0]) * dy) / length;
+  };
+  const kept = new Set([0, last]);
+  const stack = [[0, last]];
+  while (stack.length > 0) {
+    const [from, to] = stack.pop();
+    let farthest = -1;
+    let most = tolerance;
+    for (let i = from + 1; i < to; i++) {
+      const distance = distanceTo(ring[i], ring[from], ring[to]);
+      if (distance > most) [farthest, most] = [i, distance];
+    }
+    if (farthest < 0) continue;
+    kept.add(farthest);
+    stack.push([from, farthest], [farthest, to]);
+  }
+  return ring.filter((_, i) => kept.has(i));
+}
+
 async function save(name, data) {
   await writeFile(`${outputDir}${name}`, data);
   console.log(name, `${Math.round(data.length / 1024)} KB`);
@@ -114,3 +140,81 @@ for (const [name, source] of Object.entries(LINE_LAYERS)) {
     pack(features.flatMap(({ geometry }) => (geometry ? linesOf(geometry.coordinates) : []))),
   );
 }
+
+// Provinces and states as areas. The names, then the rings, in one file: the length of the JSON as
+// 4 bytes, the JSON, and the lines. The app loads it only when the user opens the progress.
+const REGION_TOLERANCE = 0.005;
+/** Ends every ring, so that fewer points are no area. */
+const MIN_RING = 4;
+const KINDS = { Province: 'province', State: 'state', Prefecture: 'prefecture' };
+const { features: regionFeatures } = await load('ne_10m_admin_1_states_provinces');
+const regionsByCode = Map.groupBy(
+  // A few islands have no name, and a few bases belong to no country on the map.
+  regionFeatures.filter(
+    ({ properties: { adm0_a3, name, name_en } }) => codeByA3.has(adm0_a3) && (name_en || name),
+  ),
+  ({ properties }) => codeByA3.get(properties.adm0_a3),
+);
+/**
+ * The English names repeat in some countries, such as Kyiv the city and Kyiv the region. Those get
+ * their local name, or else their kind or a number.
+ */
+function nameRegions(regions) {
+  const isUnique = (names, name) => names.filter((other) => other === name).length === 1;
+  const full = regions.map(({ properties }) => properties.name_en || properties.name);
+  // The app says what the regions are, so "Kyōto" is enough.
+  const short = full.map((name) => name.replace(/ (Prefecture|Province)$/, ''));
+  const english = full.map((name, i) => (isUnique(short, short[i]) ? short[i] : name));
+  const local = regions.map(({ properties }) => properties.name || properties.name_en);
+  const names = english.map((name, i) => (isUnique(english, name) ? name : local[i]));
+  const withKind = names.map((name, i) => {
+    const kind = regions[i].properties.type_en?.split('|')[0];
+    return isUnique(names, name) || !kind ? name : `${name} (${kind})`;
+  });
+  return withKind.map((name, i) => {
+    const earlier = withKind.slice(0, i).filter((other) => other === name).length;
+    return earlier > 0 ? `${name} ${earlier + 1}` : name;
+  });
+}
+const regionRings = [];
+const progressCountries = countries.features.map(({ properties }) => {
+  const code = codeOf(properties);
+  const regions = regionsByCode.get(code) ?? [];
+  const names = nameRegions(regions);
+  const types = Map.groupBy(regions, (region) => region.properties.type_en);
+  const [type] = [...types].sort((a, b) => b[1].length - a[1].length)[0] ?? [];
+  const isMostly = (types.get(type)?.length ?? 0) > regions.length / 2;
+  return {
+    code,
+    // Natural Earth has a continent for islands in the open sea.
+    continent: properties.CONTINENT.startsWith('Seven seas')
+      ? properties.REGION_UN.replace('Americas', 'South America')
+      : properties.CONTINENT,
+    kind: (isMostly && KINDS[type]) || 'region',
+    regions: regions.map(({ geometry }, i) => {
+      const polygons =
+        geometry.type === 'MultiPolygon' ? geometry.coordinates : [geometry.coordinates];
+      const simple = polygons
+        .map((polygon) =>
+          polygon
+            .map((ring) => simplifyRing(ring, REGION_TOLERANCE))
+            .filter((ring) => ring.length >= MIN_RING),
+        )
+        // Without its outline a polygon is too small to matter.
+        .filter(
+          (rings, p) =>
+            rings.length > 0 && simplifyRing(polygons[p][0], REGION_TOLERANCE).length >= MIN_RING,
+        );
+      const kept = simple.length > 0 ? simple : polygons;
+      regionRings.push(...kept.flat());
+      return { name: names[i], ringCounts: kept.map((rings) => rings.length) };
+    }),
+  };
+});
+const regionNames = new TextEncoder().encode(JSON.stringify(progressCountries));
+const regionLines = pack(regionRings);
+const regionPack = new Uint8Array(4 + regionNames.length + regionLines.length);
+new DataView(regionPack.buffer).setUint32(0, regionNames.length);
+regionPack.set(regionNames, 4);
+regionPack.set(regionLines, 4 + regionNames.length);
+await save('regions-world-1.pack', regionPack);

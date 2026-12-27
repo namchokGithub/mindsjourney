@@ -16,6 +16,8 @@ export type City = {
 
 export type PlaceContext = { countryCode: string | null; nearestCity: string | null };
 
+export type Box = { west: number; south: number; east: number; north: number };
+
 function isInsideRing(ring: Float64Array, { lat, lng }: LatLng): boolean {
   let inside = false;
   for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
@@ -25,7 +27,14 @@ function isInsideRing(ring: Float64Array, { lat, lng }: LatLng): boolean {
   return inside;
 }
 
-function boundsOf(ring: Float64Array) {
+/** A point in a hole is outside. */
+export const isInsidePolygon = (rings: Float64Array[], at: LatLng) =>
+  rings.reduce((inside, ring) => inside !== isInsideRing(ring, at), false);
+
+export const isInBox = (box: Box, at: LatLng) =>
+  at.lng >= box.west && at.lng <= box.east && at.lat >= box.south && at.lat <= box.north;
+
+export function boundsOf(ring: Float64Array): Box {
   const box = { west: Infinity, south: Infinity, east: -Infinity, north: -Infinity };
   for (let i = 0; i < ring.length; i += 2) {
     box.west = Math.min(box.west, ring[i]);
@@ -42,11 +51,8 @@ export function createPlaceLookup(countries: Country[], cities: City[]) {
   );
 
   const countryAt = (at: LatLng): string | null => {
-    for (const { code, rings, box } of polygons) {
-      if (at.lng < box.west || at.lng > box.east || at.lat < box.south || at.lat > box.north)
-        continue;
-      if (rings.reduce((inside, ring) => inside !== isInsideRing(ring, at), false)) return code;
-    }
+    for (const { code, rings, box } of polygons)
+      if (isInBox(box, at) && isInsidePolygon(rings, at)) return code;
     return null;
   };
 
