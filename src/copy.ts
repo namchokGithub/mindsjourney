@@ -166,6 +166,7 @@ export const copy = {
     last: 'Last visit',
     average: 'Average stay',
     history: 'Visits in this date range',
+    group: (count: number) => `${count} places close together`,
     totals: (visits: string, time: string) => `${visits}, ${time}`,
     visits: (count: number) => (count === 1 ? '1 visit' : `${count} visits`),
     near: (city: string) => `Near ${city}`,

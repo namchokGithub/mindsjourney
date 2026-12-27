@@ -34,3 +34,6 @@ export const GLOBE_COLORS = {
   background: '#04070f',
   atmosphere: '#3f7fd0',
 };
+
+/** Several places that are drawn as one. The number on it is dark. */
+export const CLUSTER_COLOR = '#dbe6fa';

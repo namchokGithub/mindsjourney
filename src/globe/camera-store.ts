@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { type Cap, type Vec3, toUnit } from '@/domain/geo';
+import { type Cap, type Vec3, EARTH_RADIUS_KM, toUnit } from '@/domain/geo';
 import type { LatLng } from '@/domain/types';
 import {
   type Shot,
@@ -39,6 +39,14 @@ export const focusOn = (cap: Cap, position: Vec3) =>
 export function showPlace(at: LatLng) {
   const spanKm = Math.min(getState().goal.spanKm, MIN_FOLLOW_SPAN_KM);
   setState({ goal: { center: toUnit(at.lat, at.lng), spanKm }, isFollowing: false });
+}
+
+/** Zooms in until places that are drawn as one come apart. */
+export function openCluster(cap: Cap) {
+  const spanKm = 2 * EARTH_RADIUS_KM * cap.radius * 1.7;
+  // At least one step closer, also when the places are far apart on a tilted map.
+  const closer = Math.min(spanKm, getState().goal.spanKm / 2);
+  setState({ goal: { center: cap.center, spanKm: clampSpan(closer) }, isFollowing: false });
 }
 
 export function zoomBy(factor: number) {

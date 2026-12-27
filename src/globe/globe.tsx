@@ -3,10 +3,13 @@ import { type CSSProperties, useCallback, useMemo, useRef, useState } from 'reac
 import type { PerspectiveCamera } from 'three';
 import { toUnit } from '@/domain/geo';
 import type { LatLng } from '@/domain/types';
-import { clearSelection, selectPlace, selectTrip, useViewStore } from '@/view/store';
+import { clearSelection, selectPlace, selectPlaces, selectTrip, useViewStore } from '@/view/store';
+import type { Cluster } from '@/view/cluster-places';
 import { CameraRig, project } from './camera-rig';
 import { FIELD_OF_VIEW, type Shot } from './camera-model';
-import { useCameraStore } from './camera-store';
+import { openCluster, useCameraStore } from './camera-store';
+import { ClusterCounts } from './cluster-counts';
+import { capOfCluster, diameterOf, drawn, isInseparable } from './cluster-store';
 import { Detail } from './detail';
 import { Earth } from './earth';
 import { useMapLayerStore } from './map-layers';
@@ -59,15 +62,24 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
       const { view } = useViewStore.getState();
       const box = container.current;
       if (!canSelect || !view || !box || !camera.current) return;
-      let best: string | null = null;
-      let bestPixels = PICK_PIXELS;
-      for (const place of view.places) {
-        const unit = toUnit(place.at.lat, place.at.lng);
-        const at = project(camera.current, unit, box.clientWidth, box.clientHeight);
+      let best: Cluster | null = null;
+      let bestPixels = Infinity;
+      for (const cluster of [...drawn.clusters, ...drawn.waiting]) {
+        const { lat, lng } = cluster.place.at;
+        const at = project(camera.current, toUnit(lat, lng), box.clientWidth, box.clientHeight);
         const pixels = at ? Math.hypot(at.x - x, at.y - y) : Infinity;
-        if (pixels < bestPixels) [best, bestPixels] = [place.placeKey, pixels];
+        const reach = Math.max(
+          PICK_PIXELS,
+          cluster.members.length > 1 ? diameterOf(cluster) / 2 : 0,
+        );
+        if (pixels < reach && pixels < bestPixels) [best, bestPixels] = [cluster, pixels];
       }
-      if (best) return selectPlace(best);
+      if (best && best.members.length > 1) {
+        if (isInseparable(best)) selectPlaces(best.members.map(({ placeKey }) => placeKey));
+        else openCluster(capOfCluster(best));
+        return;
+      }
+      if (best) return selectPlace(best.place.placeKey);
       const trip = pickTrip(view, camera.current, box, x, y);
       if (trip) selectTrip(trip);
       else clearSelection();
@@ -107,6 +119,7 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
             <TripHighlight view={view} trip={selection.trip} />
           )}
           {view && <Markers view={view} />}
+          <ClusterCounts container={labels} />
           <Overlay refs={refs} places={namedPlaces} selected={selected} />
         </Canvas>
       </ShotContext>

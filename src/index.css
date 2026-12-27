@@ -92,6 +92,9 @@
   .globe-label-place {
     @apply pl-3.5 font-medium text-foreground;
   }
+  .globe-count {
+    @apply absolute top-0 left-0 text-[0.6875rem] leading-none font-semibold text-background tabular-nums will-change-transform;
+  }
   .globe-label-place::before {
     content: none;
   }

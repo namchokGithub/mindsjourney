@@ -1,5 +1,5 @@
 import { useThree } from '@react-three/fiber';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import {
   AdditiveBlending,
   BufferAttribute,
@@ -14,18 +14,28 @@ import { type Vec3, GLOBE_RADIUS, toUnit } from '@/domain/geo';
 import { usePreviewStore } from '@/playback/preview-store';
 import { usePlaybackStore } from '@/playback/store';
 import { locate } from '@/view/locate';
+import { clusterPlaces } from '@/view/cluster-places';
+import { useViewStore } from '@/view/store';
 import type { JourneyView } from '@/view/types';
+import { diameterOf, drawn, reachFor, stepOf } from './cluster-store';
 import { isOverview, useMapLayerStore } from './map-layers';
-import { PLACE_COLORS } from './palette';
+import { CLUSTER_COLOR, PLACE_COLORS } from './palette';
 import { useShotFrame } from './use-shot-frame';
 
 const VERTEX = `
 attribute float size;
 attribute vec3 tint;
 uniform float pixelRatio;
+uniform float horizon;
 varying vec3 vTint;
 void main() {
   vTint = tint;
+  // Places behind the globe move out of the window, because clusters have no depth test.
+  if (horizon > 0.0 && dot(position, cameraPosition) <= horizon * horizon) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    gl_PointSize = 0.0;
+    return;
+  }
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   gl_PointSize = size * pixelRatio;
 }`;
@@ -62,7 +72,7 @@ function makePoints(count: number, core: number, isGlowing: boolean, fragmentSha
   const material = new ShaderMaterial({
     vertexShader: VERTEX,
     fragmentShader,
-    uniforms: { pixelRatio: { value: 1 }, core: { value: core } },
+    uniforms: { pixelRatio: { value: 1 }, core: { value: core }, horizon: { value: 0 } },
     transparent: true,
     depthWrite: false,
     blending: isGlowing ? AdditiveBlending : NormalBlending,
@@ -84,22 +94,66 @@ export function Markers({ view }: { view: JourneyView }) {
   const invalidate = useThree((state) => state.invalidate);
   const pixelRatio = useThree((state) => state.viewport.dpr);
 
+  const windowPixels = useThree((state) => Math.min(state.size.width, state.size.height));
   const hasSmallDots = useMapLayerStore((state) => isOverview(state.name));
 
   const places = useMemo(() => {
     const points = makePoints(view.places.length, 0.5, false);
-    const { position, tint, size } = points.geometry.attributes;
-    view.places.forEach((place, i) => {
+    points.renderOrder = 4;
+    return points;
+  }, [view]);
+
+  const clusters = useMemo(() => {
+    const points = makePoints(view.places.length, 0.9, false);
+    points.renderOrder = 4.1;
+    // The ground in front of the middle would cut off the lower half of a large flat dot.
+    points.material.depthTest = false;
+    points.material.uniforms.horizon.value = GLOBE_RADIUS;
+    return points;
+  }, [view]);
+
+  /** What the buffers hold. Clusters change with the zoom, the playback and the selection. */
+  const state = useRef('');
+  useEffect(() => {
+    state.current = '';
+    return () => {
+      drawn.clusters = [];
+      drawn.waiting = [];
+    };
+  }, [view]);
+
+  const arrange = (reached: number, spanKm: number, apartKey: string | null) => {
+    const step = stepOf(spanKm);
+    const next = [reached, hasSmallDots ? 0 : step, windowPixels, apartKey].join(' ');
+    if (next === state.current) return;
+    state.current = next;
+    // The flow curves end at places, so those layers show each place.
+    const reach = hasSmallDots ? 0 : reachFor(step, windowPixels);
+    drawn.windowPixels = windowPixels;
+    drawn.waiting = view.places.slice(reached).map((place) => ({ place, members: [place] }));
+    drawn.clusters = hasSmallDots
+      ? view.places.map((place) => ({ place, members: [place] }))
+      : clusterPlaces(view.places.slice(0, reached), reach, apartKey);
+    const counts = [0, 0];
+    for (const cluster of drawn.clusters) {
+      const { place, members } = cluster;
+      const isGroup = members.length > 1;
+      const i = counts[Number(isGroup)]++;
+      const { position, tint, size } = (isGroup ? clusters : places).geometry.attributes;
       position.array.set(
         toUnit(place.at.lat, place.at.lng).map((value) => value * GLOBE_RADIUS),
         i * 3,
       );
-      new Color(PLACE_COLORS[place.kind]).toArray(tint.array, i * 3);
-      size.array[i] = 9 + Math.min(12, Math.log2(place.visits + 1) * 2);
+      new Color(isGroup ? CLUSTER_COLOR : PLACE_COLORS[place.kind]).toArray(tint.array, i * 3);
+      size.array[i] = isGroup
+        ? diameterOf(cluster) / 0.9
+        : 9 + Math.min(12, Math.log2(place.visits + 1) * 2);
+    }
+    [places, clusters].forEach(({ geometry }, i) => {
+      geometry.setDrawRange(0, counts[i]);
+      for (const attribute of Object.values(geometry.attributes)) attribute.needsUpdate = true;
     });
-    points.renderOrder = 4;
-    return points;
-  }, [view]);
+  };
 
   const head = useMemo(() => {
     const points = makePoints(1, 0.28, true);
@@ -124,20 +178,28 @@ export function Markers({ view }: { view: JourneyView }) {
 
   useEffect(
     () => () => {
-      places.geometry.dispose();
-      places.material.dispose();
+      for (const { geometry, material } of [places, clusters]) {
+        geometry.dispose();
+        material.dispose();
+      }
     },
-    [places],
+    [places, clusters],
   );
 
-  useShotFrame(() => {
+  useShotFrame(({ spanKm }) => {
     const { status, seconds } = usePlaybackStore.getState();
     const showsAll = status === 'ended' || (status === 'paused' && seconds === 0);
     const at = showsAll ? null : locate(view, seconds);
     // These layers cover the whole range, so their places do not wait for the playback.
     const reached =
       at && !hasSmallDots ? view.places.findIndex((place) => place.firstVisit > at.time) : -1;
-    places.geometry.setDrawRange(0, reached < 0 ? view.places.length : reached);
+    const { selection } = useViewStore.getState();
+    arrange(
+      reached < 0 ? view.places.length : reached,
+      spanKm,
+      selection?.kind === 'place' ? selection.placeKey : null,
+    );
+    clusters.material.uniforms.pixelRatio.value = pixelRatio;
     places.material.uniforms.pixelRatio.value = pixelRatio * (hasSmallDots ? SMALL_DOT_SCALE : 1);
     head.material.uniforms.pixelRatio.value = pixelRatio;
     head.visible = at !== null;
@@ -158,6 +220,7 @@ export function Markers({ view }: { view: JourneyView }) {
   return (
     <>
       <primitive object={places} />
+      <primitive object={clusters} />
       <primitive object={head} />
       <primitive object={ring} />
     </>

@@ -4,6 +4,7 @@ import type { PerspectiveCamera } from 'three';
 import { type Vec3, toUnit } from '@/domain/geo';
 import type { LatLng } from '@/domain/types';
 import { fetchCities } from '@/places/map-files';
+import { diameterOf, drawn } from './cluster-store';
 import { niceDistance } from './camera-model';
 import { project } from './camera-rig';
 import { useShotFrame } from './use-shot-frame';
@@ -13,12 +14,14 @@ const PIXELS_PER_LABEL = 30_000;
 const PICK_INTERVAL_MS = 200;
 const LABEL_HEIGHT = 18;
 const CHARACTER_WIDTH = 7;
+/** The style of a name leaves this much space for a normal dot. */
+const DOT_RADIUS = 6;
 const SCALE_BAR_PIXELS = 120;
 /** User places crowd each other when the view is wider than this. */
 const PLACE_LABEL_SPAN_KM = 400;
 
-export type NamedPlace = { name: string; at: LatLng };
-type Label = { name: string; unit: Vec3; isPlace: boolean };
+export type NamedPlace = { name: string; at: LatLng; placeKey: string };
+type Label = { name: string; unit: Vec3; placeKey: string | null };
 export type OverlayRefs = {
   labels: RefObject<HTMLDivElement | null>;
   scaleBar: RefObject<HTMLDivElement | null>;
@@ -26,10 +29,10 @@ export type OverlayRefs = {
   anchor: RefObject<HTMLDivElement | null>;
 };
 
-const toLabel = ({ name, at }: NamedPlace, isPlace: boolean): Label => ({
+const toLabel = (name: string, at: LatLng, placeKey: string | null): Label => ({
   name,
   unit: toUnit(at.lat, at.lng),
-  isPlace,
+  placeKey,
 });
 
 const moveTo = (element: HTMLElement, x: number, y: number) => {
@@ -52,18 +55,22 @@ export function Overlay({
   const [cities, setCities] = useState<Label[]>([]);
   const shown = useRef<{ label: Label; element: HTMLSpanElement }[]>([]);
   const pickedAt = useRef(0);
+  /** How far the name of each place moves to the right of its dot or cluster. */
+  const placeOffsets = useRef<ReadonlyMap<string, number>>(new Map());
+  const offsetOf = ({ placeKey }: Label) =>
+    (placeKey !== null && placeOffsets.current.get(placeKey)) || 0;
   const placeLabels = useRef<Label[]>([]);
 
   useEffect(() => {
     // The file is sorted by population, so the first labels are the most important ones.
     fetchCities().then(
-      (list) => setCities(list.map((city) => toLabel({ name: city.name, at: city }, false))),
+      (list) => setCities(list.map((city) => toLabel(city.name, city, null))),
       () => setCities([]),
     );
   }, []);
 
   useEffect(() => {
-    placeLabels.current = places.map((place) => toLabel(place, true));
+    placeLabels.current = places.map(({ name, at, placeKey }) => toLabel(name, at, placeKey));
     pickedAt.current = 0;
     invalidate();
   }, [places, cities, selected, invalidate]);
@@ -71,12 +78,28 @@ export function Overlay({
   const pick = (spanKm: number) => {
     const taken: { x: number; y: number; width: number }[] = [];
     const picked: Label[] = [];
+    // A place inside a cluster has no dot of its own, so it gets no name either.
+    const absorbed = new Set<string>();
+    const offsets = new Map<string, number>();
+    for (const cluster of drawn.clusters) {
+      if (cluster.members.length === 1) continue;
+      const radius = diameterOf(cluster) / 2;
+      offsets.set(cluster.place.placeKey, radius - DOT_RADIUS);
+      for (const { placeKey } of cluster.members.slice(1)) absorbed.add(placeKey);
+      const { lat, lng } = cluster.place.at;
+      const at = project(camera, toUnit(lat, lng), size.width, size.height);
+      if (at) taken.push({ x: at.x - radius, y: at.y, width: 2 * radius });
+    }
+    placeOffsets.current = offsets;
     const limit = Math.min(MAX_LABELS, (size.width * size.height) / PIXELS_PER_LABEL);
     const candidates = spanKm < PLACE_LABEL_SPAN_KM ? [...placeLabels.current, ...cities] : cities;
     for (const label of candidates) {
       if (picked.length >= limit) break;
+      if (label.placeKey && absorbed.has(label.placeKey)) continue;
       const at = project(camera, label.unit, size.width, size.height);
       if (!at) continue;
+      const offset = offsetOf(label);
+      if (offset > 0) at.x += offset + DOT_RADIUS;
       const width = label.name.length * CHARACTER_WIDTH + 24;
       const collides = taken.some(
         (box) =>
@@ -92,7 +115,7 @@ export function Overlay({
       previous.delete(label);
       if (existing) return existing;
       const element = document.createElement('span');
-      element.className = label.isPlace ? 'globe-label globe-label-place' : 'globe-label';
+      element.className = label.placeKey ? 'globe-label globe-label-place' : 'globe-label';
       element.textContent = label.name;
       refs.labels.current?.append(element);
       return { label, element };
@@ -111,7 +134,7 @@ export function Overlay({
     for (const { label, element } of shown.current) {
       const at = project(camera, label.unit, size.width, size.height);
       element.style.visibility = at ? 'visible' : 'hidden';
-      if (at) moveTo(element, at.x, at.y);
+      if (at) moveTo(element, at.x + offsetOf(label), at.y);
     }
 
     const kmPerPixel = spanKm / Math.min(size.width, size.height);

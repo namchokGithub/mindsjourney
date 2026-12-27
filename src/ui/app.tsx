@@ -17,6 +17,7 @@ import { ImportStatus } from './import-status';
 import { FollowButton, MapControls } from './map-controls';
 import { ModeStrip } from './mode-strip';
 import { PlaceInspector } from './place-inspector';
+import { PlaceList } from './place-list';
 import { Player } from './player';
 import { RangePicker } from './range-picker';
 import { Summary } from './summary';
@@ -33,12 +34,18 @@ const SUMMARY = 'summary';
 const DETAILS_PIXELS = 304;
 
 /** Identifies what the details show. */
-const keyOf = (selection: Selection | null) =>
-  selection === null
-    ? SUMMARY
-    : selection.kind === 'place'
-      ? `place ${selection.placeKey}`
-      : `trip ${selection.trip.first}`;
+function keyOf(selection: Selection | null): string {
+  switch (selection?.kind) {
+    case 'place':
+      return `place ${selection.placeKey}`;
+    case 'places':
+      return `places ${selection.placeKeys.join(' ')}`;
+    case 'trip':
+      return `trip ${selection.trip.first}`;
+    default:
+      return SUMMARY;
+  }
+}
 
 const Globe = lazy(() => import('@/globe/globe'));
 
@@ -64,8 +71,8 @@ export function App() {
   );
   const countryNames = useCountryNames();
   const [isSummaryOpen, setIsSummaryOpen] = useState(false);
-  /** What the sheet shows in full. Anything else opens collapsed, so that the globe stays in view. */
-  const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  /** What the user expanded or collapsed. Most details open collapsed, so that the globe stays in view. */
+  const [toggledKey, setToggledKey] = useState<string | null>(null);
   const isWide = useIsWide();
   const [hasGlobeFailed, setHasGlobeFailed] = useState(false);
   const { isDragging, chooseFile, input, onInputChange } = useFileImport();
@@ -100,7 +107,7 @@ export function App() {
           (a, b) =>
             Number(labels.has(b.placeKey)) - Number(labels.has(a.placeKey)) || b.visits - a.visits,
         )
-        .map((place) => ({ name: nameOf(place), at: place.at })),
+        .map((place) => ({ name: nameOf(place), at: place.at, placeKey: place.placeKey })),
     [view, labels, nameOf],
   );
   const detailsKey = keyOf(selection);
@@ -135,7 +142,7 @@ export function App() {
   const leaveSelection = () => {
     clearSelection();
     // The user came from the list in the summary, so show that list again.
-    setExpandedKey(SUMMARY);
+    setToggledKey(SUMMARY);
   };
   const closeSheet = () => {
     clearSelection();
@@ -145,7 +152,7 @@ export function App() {
     if (isSummaryOpen && !selection) return closeSheet();
     clearSelection();
     setIsSummaryOpen(true);
-    setExpandedKey(SUMMARY);
+    setToggledKey(SUMMARY);
   };
   const describe = (view: JourneyView) => {
     if (place)
@@ -164,6 +171,17 @@ export function App() {
           />
         ),
       };
+    if (selection?.kind === 'places') {
+      const keys = new Set(selection.placeKeys);
+      const group = view.places
+        .filter(({ placeKey }) => keys.has(placeKey))
+        .sort((a, b) => b.visits - a.visits);
+      return {
+        title: copy.place.group(group.length),
+        subtitle: nameOf(group[0]),
+        body: <PlaceList key={detailsKey} places={group} nameOf={nameOf} />,
+      };
+    }
     if (trip)
       return {
         title: endNames ? copy.player.route(endNames.from, endNames.to) : copy.trip.title,
@@ -187,7 +205,9 @@ export function App() {
     };
   };
   const isSheetOpen = !isWide && !isFocusMode && (selection !== null || isSummaryOpen);
-  const isSheetExpanded = isSheetOpen && expandedKey === detailsKey;
+  // The heading of a list says too little on its own.
+  const opensExpanded = selection?.kind === 'places';
+  const isSheetExpanded = isSheetOpen && (toggledKey === detailsKey) !== opensExpanded;
   const { body, ...heading } = view ? describe(view) : { title: '', subtitle: '', body: null };
 
   return (
@@ -303,7 +323,9 @@ export function App() {
                 ref={details}
                 {...heading}
                 isExpanded={isSheetExpanded}
-                onExpandedChange={(isExpanded) => setExpandedKey(isExpanded ? detailsKey : null)}
+                onExpandedChange={(isExpanded) =>
+                  setToggledKey(isExpanded !== opensExpanded ? detailsKey : null)
+                }
                 onBack={selection && isSummaryOpen ? leaveSelection : undefined}
                 onEscape={selection ? leaveSelection : closeSheet}
                 onClose={closeSheet}

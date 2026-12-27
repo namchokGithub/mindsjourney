@@ -8,7 +8,10 @@ import type { JourneyView, ViewRequest, ViewResponse } from './types';
 export type TripRange = { first: number; last: number };
 
 /** What the details show instead of the summary. */
-export type Selection = { kind: 'place'; placeKey: string } | { kind: 'trip'; trip: TripRange };
+export type Selection =
+  | { kind: 'place'; placeKey: string }
+  | { kind: 'places'; placeKeys: string[] }
+  | { kind: 'trip'; trip: TripRange };
 
 type ViewState = {
   /** `empty` means that the database has no records. */
@@ -68,6 +71,10 @@ export function toggleMode(mode: TransportMode) {
 
 export const selectPlace = (placeKey: string) =>
   useViewStore.setState({ selection: { kind: 'place', placeKey } });
+
+/** For places that are too close together to click one of them. */
+export const selectPlaces = (placeKeys: string[]) =>
+  useViewStore.setState({ selection: { kind: 'places', placeKeys } });
 
 export const selectTrip = ({ first, last }: TripRange) =>
   useViewStore.setState({ selection: { kind: 'trip', trip: { first, last } } });
