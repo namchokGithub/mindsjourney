@@ -1,6 +1,4 @@
-import { ArrowLeftRight, Share2, Telescope, Trophy } from 'lucide-react';
 import { useEffect } from 'react';
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { copy } from '@/copy';
 import { DAY_MS } from '@/domain/time';
@@ -8,15 +6,7 @@ import type { TransportMode } from '@/domain/types';
 import { showPlace } from '@/globe/camera-store';
 import { useMapLayerStore } from '@/globe/map-layers';
 import { HEAT_COLORS, MODE_COLORS, TRIP_COLORS } from '@/globe/palette';
-import {
-  compareRange,
-  requestNewGround,
-  selectPlace,
-  showProgress,
-  showRecords,
-  toggleMode,
-  useViewStore,
-} from '@/view/store';
+import { requestNewGround, selectPlace, toggleMode, useViewStore } from '@/view/store';
 import { sameTrips } from '@/view/trips';
 import type { JourneyView, PlaceSummary } from '@/view/types';
 import { Figure } from './figure';
@@ -83,13 +73,11 @@ export function Summary({
   hiddenModes,
   nameOf,
   countryNames,
-  onShare,
 }: {
   view: JourneyView;
   hiddenModes: TransportMode[];
   nameOf: (place: PlaceSummary) => string;
   countryNames: ReadonlyMap<string, string>;
-  onShare: () => void;
 }) {
   const { statistics, places } = view;
   const layer = useMapLayerStore((state) => state.name);
@@ -119,26 +107,6 @@ export function Summary({
             {statistics.countryCodes.map((code) => countryNames.get(code) ?? code).join(', ')}
           </p>
         )}
-        <div className="mt-3 flex flex-wrap gap-2">
-          {statistics.modes.length > 0 && (
-            <Button size="sm" variant="secondary" onClick={onShare}>
-              <Share2 />
-              {copy.share.open}
-            </Button>
-          )}
-          <Button size="sm" variant="secondary" onClick={() => compareRange('previous')}>
-            <ArrowLeftRight />
-            {copy.compare.open}
-          </Button>
-          <Button size="sm" variant="secondary" onClick={showRecords}>
-            <Trophy />
-            {copy.records.title}
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => showProgress(null)}>
-            <Telescope />
-            {copy.progress.title}
-          </Button>
-        </div>
       </div>
 
       {layer === 'frequency' && statistics.modes.length > 0 && (

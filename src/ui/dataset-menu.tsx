@@ -35,9 +35,9 @@ export function DatasetMenu({ onChooseFile }: { onChooseFile: () => void }) {
     <>
       <Popover open={isOpen} onOpenChange={setIsOpen}>
         <PopoverTrigger asChild>
-          <Button variant="ghost" size="sm">
+          <Button variant="ghost" size="sm" aria-label={copy.datasets.menu}>
             <FolderOpen />
-            {copy.datasets.menu}
+            <span className="max-sm:hidden">{copy.datasets.menu}</span>
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)]">

@@ -5,14 +5,17 @@ import { Button } from '@/components/ui/button';
 import { copy } from '@/copy';
 import { removeBootRing } from '@/globe/boot-ring';
 import { setCovered, setFollowing, showCap, showPlace } from '@/globe/camera-store';
+import { cn } from '@/lib/utils';
 import { type CountryEntry } from '@/places/map-files';
 import { database } from '@/storage/database';
 import {
   type Selection,
   type TripRange,
   clearSelection,
+  compareRange,
   reloadView,
   showProgress,
+  showRecords,
   useViewStore,
 } from '@/view/store';
 import { tripAt } from '@/view/trips';
@@ -24,6 +27,7 @@ import { ErrorBoundary } from './error-boundary';
 import { formatKm, formatRange, formatTime, placeName } from './format';
 import { Hint } from './hint';
 import { ImportStatus } from './import-status';
+import { JourneyBar, JourneyMenu, type JourneyTool } from './journey-menu';
 import { Logo } from './logo';
 import { FollowButton, MapControls } from './map-controls';
 import { MapSheet } from './map-sheet';
@@ -190,6 +194,20 @@ export function App() {
     // The user came from the list in the summary, so show that list again.
     setToggledKey(SUMMARY);
   };
+  const activeTool =
+    selection?.kind === 'compare' || selection?.kind === 'records' || selection?.kind === 'progress'
+      ? selection.kind
+      : null;
+  const openTool = (tool: JourneyTool) => {
+    if (tool === 'share') return setShare({ trip: null });
+    setMapPanelOpen(false);
+    // Open, also when the user collapsed it last time.
+    setToggledKey(null);
+    if (tool === activeTool) clearSelection();
+    else if (tool === 'compare') compareRange('previous');
+    else if (tool === 'records') showRecords();
+    else showProgress(null);
+  };
   const closeSheet = () => {
     clearSelection();
     setIsSummaryOpen(false);
@@ -276,7 +294,6 @@ export function App() {
           hiddenModes={hiddenModes}
           nameOf={nameOf}
           countryNames={countryNames}
-          onShare={() => setShare({ trip: null })}
         />
       ),
     };
@@ -348,7 +365,18 @@ export function App() {
                 <DatasetMenu onChooseFile={chooseFile} />
               </div>
             )}
-            <div className="panel ml-auto flex min-w-0 p-1">
+            {!isFocusMode && (
+              <div className="ml-auto max-md:hidden">
+                <JourneyBar
+                  active={activeTool}
+                  canShare={view.statistics.modes.length > 0}
+                  onOpen={openTool}
+                />
+              </div>
+            )}
+            <div
+              className={cn('panel flex min-w-0 p-1', isFocusMode ? 'ml-auto' : 'max-md:ml-auto')}
+            >
               {!isFocusMode && (
                 <>
                   <RangePicker
@@ -368,6 +396,7 @@ export function App() {
                       <Grid3x3 />
                     </Button>
                   </Hint>
+                  <JourneyMenu canShare={view.statistics.modes.length > 0} onOpen={openTool} />
                 </>
               )}
               <Hint text={isFocusMode ? copy.focus.leave : copy.focus.enter}>

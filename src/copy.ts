@@ -284,6 +284,7 @@ export const copy = {
     firstVisit: (day: string) => `First visit ${day}`,
     none: 'No trips or visits yet.',
   },
+  journeyMenu: 'Explore your journey',
   compare: {
     open: 'Compare with another period',
     title: 'Compare',

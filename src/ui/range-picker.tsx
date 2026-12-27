@@ -30,7 +30,7 @@ export function RangePicker({
           className="min-w-0 shrink"
           aria-label={`${copy.range.label}: ${formatRange(range)}`}
         >
-          <CalendarDays />
+          <CalendarDays className="max-sm:hidden" />
           <span className="truncate tabular-nums">{formatRange(range)}</span>
         </Button>
       </PopoverTrigger>
