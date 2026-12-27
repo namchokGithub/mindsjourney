@@ -336,7 +336,7 @@ Playback is a state machine with the states `empty`, `paused`, `playing`, and `e
 - Scrubbing works while playing and while paused. It moves the camera to that trip or visit and turns the follow back on. Restart returns to 0 and plays.
 - Changing the date range rebuilds the schedule, pauses, and returns to 0.
 - Keep the playhead outside React state. Components that need it every frame subscribe to the Zustand store and write to refs. The date text updates at most 10 times per second.
-- The camera follows the playhead with exponential damping. Its width fits the current leg and the next one, between 20 km and the full globe. A drag or a wheel event stops the follow, and a **Follow** button resumes it. Manual zoom goes down to 4 km.
+- The camera follows the playhead (`src/globe/follow-shot.ts`). Its width is the average of what the trips just before and just after the playhead need, between 20 km and the full globe. A zoom takes about 2 seconds at every speed, and is halfway 0.35 seconds before a long trip starts and 0.35 seconds after it ends. The playhead always stays in view. Exponential damping softens jumps such as a scrub. A drag or a wheel event stops the follow, and a **Follow** button resumes it. Manual zoom goes down to 4 km.
 - If the user prefers reduced motion, cut the camera to each leg instead of flying.
 
 After an import, select the last 30 days that have data and fit the camera to them. Offer presets for 30 days, 1 year, and all time.

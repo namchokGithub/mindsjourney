@@ -1,38 +1,20 @@
 import { useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { type PerspectiveCamera, Vector3 } from 'three';
-import { type Vec3, GLOBE_RADIUS, mergeCaps } from '@/domain/geo';
+import { type Vec3, GLOBE_RADIUS } from '@/domain/geo';
 import { usePlaybackStore } from '@/playback/store';
 import { locate } from '@/view/locate';
 import { useViewStore } from '@/view/store';
-import type { JourneyView } from '@/view/types';
-import {
-  type Shot,
-  approach,
-  distanceFor,
-  isSettled,
-  pan,
-  pitchFor,
-  shotToward,
-} from './camera-model';
+import { type Shot, approach, distanceFor, isSettled, pan, pitchFor } from './camera-model';
 import { panBy, steerTo, useCameraStore, zoomBy } from './camera-store';
+import { cutShot, followShot } from './follow-shot';
 import { useShot, useShotFrame } from './use-shot-frame';
 
 const CLICK_PIXELS = 5;
-/** The camera looks this many seconds ahead, so that it does not swing at high speeds. */
-const LOOK_AHEAD_SECONDS = 1.6;
-
-function followShot(view: JourneyView, seconds: number, speed: number): Shot | null {
-  const at = locate(view, seconds);
-  if (!at) return null;
-  const until = seconds + LOOK_AHEAD_SECONDS * speed;
-  let cap = view.items[at.itemIndex].cap;
-  for (let i = at.itemIndex + 1; i < view.items.length; i++) {
-    if (i > at.itemIndex + 1 && view.schedule.seconds[i] > until) break;
-    cap = mergeCaps(cap, view.items[i].cap);
-  }
-  return shotToward(cap, at.position);
-}
+/** How fast the camera closes in on its goal, per second. It is slow for a goal that jumps. */
+const JUMP_RATE = 3.2;
+/** The follow goal moves smoothly by itself, so the camera can stay close to it. */
+const FOLLOW_RATE = 12;
 
 function placeCamera(camera: PerspectiveCamera, { center, spanKm }: Shot) {
   const distance = distanceFor(spanKm, camera.aspect);
@@ -129,6 +111,7 @@ export function CameraRig({ onClick }: { onClick: (x: number, y: number) => void
   const shot = useShot();
   const reduceMotion = useRef(matchMedia('(prefers-reduced-motion: reduce)'));
   const lastItem = useRef(-1);
+  const followed = useRef({ view: null as unknown, speed: 0, playhead: 0, duration: 0 });
   const covered = useRef(useCameraStore.getState().covered);
   usePointerControls(onClick);
 
@@ -149,10 +132,22 @@ export function CameraRig({ onClick }: { onClick: (x: number, y: number) => void
     const { isFollowing, goal: currentGoal } = useCameraStore.getState();
     const isCalm = reduceMotion.current.matches;
 
+    const last = followed.current;
+    const moved = seconds - last.playhead;
+    const isSteady =
+      isFollowing &&
+      status === 'playing' &&
+      view === last.view &&
+      speed === last.speed &&
+      moved >= 0 &&
+      moved < speed * 0.5;
+    const duration = isSteady ? last.duration + step : 0;
+    followed.current = { view, speed, playhead: seconds, duration };
+
     if (view && isFollowing && status === 'playing') {
       const itemIndex = locate(view, seconds)?.itemIndex ?? -1;
       if (!isCalm || itemIndex !== lastItem.current) {
-        const next = followShot(view, seconds, speed);
+        const next = (isCalm ? cutShot : followShot)(view, seconds, speed);
         if (next) steerTo(next);
       }
       lastItem.current = itemIndex;
@@ -163,7 +158,8 @@ export function CameraRig({ onClick }: { onClick: (x: number, y: number) => void
     const { goal } = useCameraStore.getState();
     if (isSettled(shot.current, goal)) shot.current = goal;
     else {
-      shot.current = approach(shot.current, goal, isCalm ? 1 : 1 - Math.exp(-step * 3.2));
+      const rate = JUMP_RATE + (FOLLOW_RATE - JUMP_RATE) * Math.min(1, duration);
+      shot.current = approach(shot.current, goal, isCalm ? 1 : 1 - Math.exp(-step * rate));
       invalidate();
     }
     const { bottom, right } = covered.current;
