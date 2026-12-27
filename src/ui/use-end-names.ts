@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { LatLng } from '@/domain/types';
 import { fetchCities, fetchCountries } from '@/places/map-files';
 import { type PlaceContext, createPlaceLookup } from '@/places/place-lookup';
-import type { JourneyView, LegEnd, NameablePlace } from '@/view/types';
+import type { LegEnd, NameablePlace } from '@/view/types';
 
 type Lookup = (at: LatLng) => PlaceContext;
 let lookupPromise: Promise<Lookup> | null = null;
@@ -35,14 +35,14 @@ function usePlaceLookup(isNeeded: boolean): Lookup | null {
 
 /** Names both ends of a trip. Null without a trip, or until the map files are there. */
 export function useEndNames(
-  view: JourneyView | null,
+  places: NameablePlace[] | null,
   trip: { from: LegEnd; to: LegEnd } | null,
   nameOf: (place: NameablePlace) => string,
 ): { from: string; to: string } | null {
   const lookup = usePlaceLookup(trip !== null && !(trip.from.placeKey && trip.to.placeKey));
-  if (!view || !trip) return null;
+  if (!places || !trip) return null;
   const nameOfEnd = ({ at, placeKey }: LegEnd): string | null => {
-    const place = view.places.find((place) => place.placeKey === placeKey);
+    const place = places.find((place) => place.placeKey === placeKey);
     if (place) return nameOf(place);
     return lookup && nameOf({ placeKey: '', kind: 'other', at, ...lookup(at) });
   };

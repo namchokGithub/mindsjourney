@@ -254,6 +254,16 @@ export const copy = {
     countHint: 'In this date range, in both directions.',
     row: (to: string, distance: string, time: string) => `To ${to}, ${distance}, ${time}`,
   },
+  records: {
+    title: 'Personal Records',
+    subtitle: 'All your data',
+    longestTrip: 'Longest trip',
+    busiestDay: 'Most trips in a day',
+    trips: (count: number) => (count === 1 ? '1 trip' : `${count} trips`),
+    newestPlace: 'Newest place',
+    firstVisit: (day: string) => `First visit ${day}`,
+    none: 'No trips or visits yet.',
+  },
   compare: {
     open: 'Compare with another period',
     title: 'Compare',

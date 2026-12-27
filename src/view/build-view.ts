@@ -35,7 +35,7 @@ function legCap(leg: Leg): Cap {
   return capOf(points)!;
 }
 
-function summarizePlaces(visits: Visit[]): PlaceSummary[] {
+export function summarizePlaces(visits: Visit[]): PlaceSummary[] {
   const places = new Map<string, PlaceSummary>();
   for (const visit of visits) {
     const place = places.get(visit.placeKey);
@@ -68,7 +68,7 @@ function findPrivatePlaces(visits: Visit[]): JourneyView['privatePlaces'] {
 }
 
 /** Names both ends of each leg after the visit next to it, unless that visit is somewhere else. */
-function linkLegEnds(items: JourneyItem[], places: PlaceSummary[]) {
+export function linkLegEnds(items: JourneyItem[], places: PlaceSummary[]) {
   const placeAt = new Map(places.map(({ placeKey, at }) => [placeKey, at]));
   const link = (end: LegEnd, neighbor: JourneyItem | undefined) => {
     if (neighbor?.kind !== 'visit') return;

@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Share2 } from 'lucide-react';
+import { ArrowLeftRight, Share2, Trophy } from 'lucide-react';
 import { useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -12,6 +12,7 @@ import {
   compareRange,
   requestNewGround,
   selectPlace,
+  showRecords,
   toggleMode,
   useViewStore,
 } from '@/view/store';
@@ -127,6 +128,10 @@ export function Summary({
           <Button size="sm" variant="secondary" onClick={() => compareRange('previous')}>
             <ArrowLeftRight />
             {copy.compare.open}
+          </Button>
+          <Button size="sm" variant="secondary" onClick={showRecords}>
+            <Trophy />
+            {copy.records.title}
           </Button>
         </div>
       </div>

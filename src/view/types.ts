@@ -3,6 +3,7 @@ import type { DayRange, EpochMs, LatLng, PlaceKind, TransportMode } from '@/doma
 import type { Statistics } from '@/statistics/compute-statistics';
 import type { JourneyDay } from '@/statistics/journey-days';
 import type { Schedule } from '@/timeline/build-schedule';
+import type { Records } from './find-records';
 
 /** Straight pieces of routes in scene units, sorted by time. */
 export type SegmentSet = {
@@ -127,6 +128,11 @@ export type NewGroundResponse = { kind: 'newGround'; id: number; km2: number | n
 export type DaysRequest = { kind: 'days'; id: number };
 
 export type DaysResponse = { kind: 'days'; id: number; days: JourneyDay[] };
+
+/** Asks for the records of the whole timeline. */
+export type RecordsRequest = { kind: 'records'; id: number };
+
+export type RecordsResponse = { kind: 'records'; id: number; records: Records };
 
 /** Asks for the totals of another date range, without a new view. */
 export type TotalsRequest = { kind: 'totals'; id: number; range: DayRange };

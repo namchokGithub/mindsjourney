@@ -27,6 +27,7 @@ Shared instructions for AI coding agents working in this repository, regardless 
 - Make a Journey Recap, a picture of the routes to share, without home and work.
 - Make a link that holds a Journey Recap in itself, always without home and work.
 - Display travel statistics, including distance, visited locations, and transportation types.
+- Show personal records: the longest trip, the day with the most trips, and the newest place.
 - Show every day of the whole timeline in a calendar, and open a day, month, or year from it.
 
 ### UI/UX Direction

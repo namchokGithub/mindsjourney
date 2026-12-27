@@ -19,7 +19,7 @@ export function PreviewCard({
   nameOf: (place: NameablePlace) => string;
 }) {
   const item = view.items[index];
-  const names = useEndNames(view, item.kind === 'leg' ? item : null, nameOf);
+  const names = useEndNames(view.places, item.kind === 'leg' ? item : null, nameOf);
 
   if (item.kind === 'visit') {
     const place = view.places.find(({ placeKey }) => placeKey === item.placeKey);

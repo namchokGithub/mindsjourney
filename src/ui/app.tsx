@@ -4,7 +4,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Button } from '@/components/ui/button';
 import { copy } from '@/copy';
 import { removeBootRing } from '@/globe/boot-ring';
-import { setCovered, setFollowing, showCap } from '@/globe/camera-store';
+import { setCovered, setFollowing, showCap, showPlace } from '@/globe/camera-store';
 import { type CountryEntry } from '@/places/map-files';
 import { database } from '@/storage/database';
 import {
@@ -31,6 +31,8 @@ import { PlaceInspector } from './place-inspector';
 import { PlaceList } from './place-list';
 import { Player } from './player';
 import { RangePicker } from './range-picker';
+import { Records } from './records';
+import { frameTrip } from './show-trip';
 import { Summary } from './summary';
 import { TripInspector } from './trip-inspector';
 import { UpdatePrompt } from './update-prompt';
@@ -52,7 +54,8 @@ function keyOf(selection: Selection | null): string {
     case 'places':
       return `places ${selection.placeKeys.join(' ')}`;
     case 'compare':
-      return 'compare';
+    case 'records':
+      return selection.kind;
     case 'trip':
       return `trip ${selection.trip.first}`;
     default:
@@ -78,7 +81,7 @@ function useCountryNames(): ReadonlyMap<string, string> {
 }
 
 export function App() {
-  const { status, view, isUpdating, extent, hiddenModes, selection } = useViewStore();
+  const { status, view, isUpdating, extent, hiddenModes, selection, openCount } = useViewStore();
   const labelRows = useLiveQuery(() => database.placeLabels.toArray());
   const labels = useMemo(
     () => new Map(labelRows?.map(({ placeKey, label }) => [placeKey, label])),
@@ -111,10 +114,15 @@ export function App() {
   const rangeKey = range && `${range.fromDay}-${range.toDay}`;
   useEffect(() => {
     // Hiding a transport mode also makes a new view, but must not move the camera.
-    const { view } = useViewStore.getState();
+    const { view, selection } = useViewStore.getState();
     setFollowing(true);
     if (view?.bounds) showCap(view.bounds);
-  }, [rangeKey]);
+    // Something that opened together with the date range.
+    if (view && selection?.kind === 'trip') frameTrip(view, selection.trip);
+    const placeKey = selection?.kind === 'place' && selection.placeKey;
+    const place = view?.places.find((place) => place.placeKey === placeKey);
+    if (place) showPlace(place.at);
+  }, [rangeKey, openCount]);
 
   const nameOf = useCallback(
     (place: NameablePlace) => placeName(place, labels, countryNames),
@@ -147,7 +155,7 @@ export function App() {
     () => (view && selection?.kind === 'trip' ? tripAt(view.items, selection.trip.first) : null),
     [view, selection],
   );
-  const endNames = useEndNames(view, trip, nameOf);
+  const endNames = useEndNames(view?.places ?? null, trip, nameOf);
   const onGlobeError = useCallback(() => {
     setHasGlobeFailed(true);
     removeBootRing();
@@ -214,6 +222,12 @@ export function App() {
         body: <PlaceList key={detailsKey} places={group} nameOf={nameOf} />,
       };
     }
+    if (selection?.kind === 'records')
+      return {
+        title: copy.records.title,
+        subtitle: copy.records.subtitle,
+        body: <Records nameOf={nameOf} onOpen={() => setToggledKey(null)} />,
+      };
     if (selection?.kind === 'compare' && extent)
       return {
         title: copy.compare.title,
@@ -255,7 +269,8 @@ export function App() {
   const isSheetOpen =
     !isWide && !isFocusMode && !isMapSheetOpen && (selection !== null || isSummaryOpen);
   // The heading of a list or a comparison says too little on its own.
-  const opensExpanded = selection?.kind === 'places' || selection?.kind === 'compare';
+  const opensExpanded =
+    selection?.kind === 'places' || selection?.kind === 'compare' || selection?.kind === 'records';
   const isSheetExpanded = isSheetOpen && (toggledKey === detailsKey) !== opensExpanded;
   const { body, ...heading } = view ? describe(view) : { title: '', subtitle: '', body: null };
 

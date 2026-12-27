@@ -5,12 +5,15 @@ import { durationOf } from '@/timeline/build-schedule';
 import type { Statistics } from '@/statistics/compute-statistics';
 import type { JourneyDay } from '@/statistics/journey-days';
 import type { CompareWith } from './compare-ranges';
+import type { Records } from './find-records';
 import type {
   DaysRequest,
   DaysResponse,
   JourneyView,
   NewGroundRequest,
   NewGroundResponse,
+  RecordsRequest,
+  RecordsResponse,
   TotalsRequest,
   TotalsResponse,
   ViewRequest,
@@ -25,7 +28,8 @@ export type Selection =
   | { kind: 'place'; placeKey: string }
   | { kind: 'places'; placeKeys: string[] }
   | { kind: 'trip'; trip: TripRange }
-  | { kind: 'compare'; compareWith: CompareWith };
+  | { kind: 'compare'; compareWith: CompareWith }
+  | { kind: 'records' };
 
 type ViewState = {
   /** `empty` means that the database has no records. */
@@ -42,6 +46,10 @@ type ViewState = {
   newGround: { km2: number | null } | null;
   /** Every day with data, or null until the calendar asks for them. */
   days: JourneyDay[] | null;
+  /** The records of the whole timeline, or null until the user asks for them. */
+  records: Records | null;
+  /** Goes up when `openRange` is done, also when the date range stays the same. */
+  openCount: number;
 };
 
 export const useViewStore = create<ViewState>(() => ({
@@ -54,6 +62,8 @@ export const useViewStore = create<ViewState>(() => ({
   compared: null,
   newGround: null,
   days: null,
+  records: null,
+  openCount: 0,
 }));
 
 let worker: Worker | null = null;
@@ -61,34 +71,48 @@ let latestId = 0;
 let latestTotalsId = 0;
 let latestNewGroundId = 0;
 let latestDaysId = 0;
+let latestRecordsId = 0;
+/** What `openRange` selects when its view arrives. */
+let opening: { id: number; select: (view: JourneyView) => Selection | null } | null = null;
 
 function handleView({ id, view, extent }: ViewResponse) {
   if (id !== latestId) return;
-  const { selection } = useViewStore.getState();
+  const { selection, openCount } = useViewStore.getState();
+  const isOpening = view !== null && opening?.id === id;
+  // Places and trips belong to the old view. A comparison goes on with the new date range.
+  let next: Selection | null = view && selection?.kind === 'compare' ? selection : null;
+  if (isOpening) next = opening!.select(view);
+  opening = null;
   useViewStore.setState({
     status: view ? 'ready' : 'empty',
     view,
     isUpdating: false,
     extent,
-    // Places and trips belong to the old view. A comparison goes on with the new date range.
-    selection: view && selection?.kind === 'compare' ? selection : null,
+    selection: next,
+    openCount: openCount + Number(isOpening),
   });
   sendPlayback({ type: 'load', duration: view ? durationOf(view.schedule) : 0 });
 }
 
 function handleResponse({
   data,
-}: MessageEvent<ViewResponse | TotalsResponse | NewGroundResponse | DaysResponse>) {
+}: MessageEvent<
+  ViewResponse | TotalsResponse | NewGroundResponse | DaysResponse | RecordsResponse
+>) {
   if (data.kind === 'view') handleView(data);
   else if (data.kind === 'newGround') {
     if (data.id === latestNewGroundId) useViewStore.setState({ newGround: { km2: data.km2 } });
   } else if (data.kind === 'days') {
     if (data.id === latestDaysId) useViewStore.setState({ days: data.days });
+  } else if (data.kind === 'records') {
+    if (data.id === latestRecordsId) useViewStore.setState({ records: data.records });
   } else if (data.id === latestTotalsId)
     useViewStore.setState({ compared: { range: data.range, totals: data.totals } });
 }
 
-function post(message: ViewRequest | TotalsRequest | NewGroundRequest | DaysRequest) {
+function post(
+  message: ViewRequest | TotalsRequest | NewGroundRequest | DaysRequest | RecordsRequest,
+) {
   if (!worker) {
     worker = new Worker(new URL('./view.worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = handleResponse;
@@ -115,6 +139,11 @@ export function requestNewGround(range: DayRange) {
   post({ kind: 'newGround', id: ++latestNewGroundId, range, hiddenModes });
 }
 
+/** The answer arrives in `records`. */
+export function requestRecords() {
+  post({ kind: 'records', id: ++latestRecordsId });
+}
+
 /** The answer arrives in `days`. */
 export function requestDays() {
   post({ kind: 'days', id: ++latestDaysId });
@@ -122,14 +151,25 @@ export function requestDays() {
 
 /** Call after the database changed. Selects the last 30 days of data. */
 export function reloadView() {
-  // The days belong to the old data, also those that are still on their way.
+  // Days and records belong to the old data, also those that are still on their way.
   latestDaysId++;
-  useViewStore.setState({ days: null });
+  latestRecordsId++;
+  useViewStore.setState({ days: null, records: null });
   request({ reload: true, range: null });
 }
 
 export function setRange(range: DayRange) {
   request({ reload: false, range });
+}
+
+/**
+ * Changes the date range and then selects something in it. Shows all transport modes again, because
+ * a hidden one could hide just that.
+ */
+export function openRange(range: DayRange, select: (view: JourneyView) => Selection | null) {
+  useViewStore.setState({ hiddenModes: [] });
+  request({ reload: false, range });
+  opening = { id: latestId, select };
 }
 
 export function toggleMode(mode: TransportMode) {
@@ -154,5 +194,7 @@ export const selectTrip = ({ first, last }: TripRange) =>
 
 export const compareRange = (compareWith: CompareWith) =>
   useViewStore.setState({ selection: { kind: 'compare', compareWith } });
+
+export const showRecords = () => useViewStore.setState({ selection: { kind: 'records' } });
 
 export const clearSelection = () => useViewStore.setState({ selection: null });

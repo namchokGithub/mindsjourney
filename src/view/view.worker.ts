@@ -6,12 +6,15 @@ import { computeDays } from '@/statistics/journey-days';
 import { type PointTrack, buildTrack } from '@/timeline/build-legs';
 import { resolveTimeline } from '@/timeline/resolve-timeline';
 import { DEFAULT_RANGE_DAYS, buildView, findExtent, lastDays } from './build-view';
+import { findRecords } from './find-records';
 import { measureNewGround } from './measure-new-ground';
 import type {
   DaysRequest,
   DaysResponse,
   NewGroundRequest,
   NewGroundResponse,
+  RecordsRequest,
+  RecordsResponse,
   TotalsRequest,
   TotalsResponse,
   ViewRequest,
@@ -67,12 +70,19 @@ async function respondWithDays({ id }: DaysRequest) {
   self.postMessage({ kind: 'days', id, days: computeDays(cache.timeline) } satisfies DaysResponse);
 }
 
-type Request = ViewRequest | TotalsRequest | NewGroundRequest | DaysRequest;
+async function respondWithRecords({ id }: RecordsRequest) {
+  cache ??= await readTimeline();
+  const records = findRecords(cache.timeline);
+  self.postMessage({ kind: 'records', id, records } satisfies RecordsResponse);
+}
+
+type Request = ViewRequest | TotalsRequest | NewGroundRequest | DaysRequest | RecordsRequest;
 
 function respond(request: Request) {
   if (request.kind === 'view') return respondWithView(request);
   if (request.kind === 'totals') return respondWithTotals(request);
   if (request.kind === 'days') return respondWithDays(request);
+  if (request.kind === 'records') return respondWithRecords(request);
   return respondWithNewGround(request);
 }
 
