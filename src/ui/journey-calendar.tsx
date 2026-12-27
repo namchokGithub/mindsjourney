@@ -1,6 +1,15 @@
 import { X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
-import { type KeyboardEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Button } from '@/components/ui/button';
 import { copy } from '@/copy';
 import { DAY_MS, addMonths, firstOfMonth, weekdayOf, weeksBetween } from '@/domain/time';
@@ -13,9 +22,18 @@ import {
   type JourneyDay,
   findLimits,
   levelOf,
+  summarizeDays,
 } from '@/statistics/journey-days';
 import { requestDays, setRange, useViewStore } from '@/view/store';
-import { formatKm, formatLongDate, formatMonth, formatShortMonth, formatWeekday } from './format';
+import {
+  formatKm,
+  formatLongDate,
+  formatMonth,
+  formatRange,
+  formatShortDate,
+  formatShortMonth,
+  formatWeekday,
+} from './format';
 import { Picker, SEGMENT, SEGMENTS } from './picker';
 
 /** A year that starts on a Sunday and has 366 days touches 54 weeks. */
@@ -44,6 +62,51 @@ function describeDay(day: JourneyDay | undefined): string {
     .join(' · ');
 }
 
+const rangeOf = (a: number, b: number): DayRange => ({
+  fromDay: Math.min(a, b),
+  toDay: Math.max(a, b),
+});
+
+function daysIn(days: DayMap, { fromDay, toDay }: DayRange): JourneyDay[] {
+  const found: JourneyDay[] = [];
+  for (let day = fromDay; day <= toDay; day++) {
+    const data = days.get(day);
+    if (data) found.push(data);
+  }
+  return found;
+}
+
+function YearSummary({
+  days,
+  onChoose,
+}: {
+  days: JourneyDay[];
+  onChoose: (range: DayRange) => void;
+}) {
+  const { meters, travelDays, longestRun, farthest } = summarizeDays(days);
+  if (!longestRun || !farthest) return null;
+  const runDays = longestRun.toDay - longestRun.fromDay + 1;
+  const button = cn(LABEL, 'underline decoration-foreground/25 underline-offset-3');
+  return (
+    <p className="flex flex-wrap gap-x-3 px-1 text-xs text-muted-foreground tabular-nums pointer-coarse:[&>*]:py-1.5">
+      <span>{formatKm(meters)}</span>
+      <span>{copy.calendar.travelDays(travelDays)}</span>
+      {runDays > 1 && (
+        <button type="button" className={button} onClick={() => onChoose(longestRun)}>
+          {copy.calendar.longestRun(runDays)}
+        </button>
+      )}
+      <button
+        type="button"
+        className={button}
+        onClick={() => onChoose({ fromDay: farthest.day, toDay: farthest.day })}
+      >
+        {copy.calendar.farthest(formatKm(farthest.meters), formatShortDate(farthest.day))}
+      </button>
+    </p>
+  );
+}
+
 /** Weeks go to the right in a wide window, and down in a narrow one. The first week is 0. */
 const placeAt = (week: number, weekday: number, isWide: boolean) =>
   isWide
@@ -59,6 +122,8 @@ const Year = memo(function Year({
   limits,
   isWide,
   current,
+  chosenFrom,
+  chosenTo,
   onChoose,
 }: {
   year: number;
@@ -69,6 +134,9 @@ const Year = memo(function Year({
   isWide: boolean;
   /** The day that Tab reaches, when it is in this year. */
   current: number | null;
+  /** The part of the chosen days in this year. Numbers, because a new object would draw it again. */
+  chosenFrom: number | null;
+  chosenTo: number | null;
   onChoose: (range: DayRange) => void;
 }) {
   const first = firstOfYear(year);
@@ -86,17 +154,23 @@ const Year = memo(function Year({
       aria-label={String(year)}
       className="shrink-0 [contain-intrinsic-size:auto_96rem] [content-visibility:auto] lg:[contain-intrinsic-size:auto_11rem]"
     >
-      <h3 className="mb-1 text-base font-semibold tabular-nums">
-        <button
-          type="button"
-          aria-label={copy.calendar.showYear(String(year))}
-          disabled={!hasStart(first, firstOfYear(year + 1))}
-          onClick={() => onChoose({ fromDay: first, toDay: firstOfYear(year + 1) - 1 })}
-          className={cn(LABEL, 'px-1 hover:underline pointer-coarse:min-h-11')}
-        >
-          {year}
-        </button>
-      </h3>
+      <div className="mb-1 flex flex-wrap items-baseline gap-x-3">
+        <h3 className="text-base font-semibold tabular-nums">
+          <button
+            type="button"
+            aria-label={copy.calendar.showYear(String(year))}
+            disabled={!hasStart(first, firstOfYear(year + 1))}
+            onClick={() => onChoose({ fromDay: first, toDay: firstOfYear(year + 1) - 1 })}
+            className={cn(LABEL, 'px-1 hover:underline pointer-coarse:min-h-11')}
+          >
+            {year}
+          </button>
+        </h3>
+        <YearSummary
+          days={daysIn(days, { fromDay: first, toDay: firstOfYear(year + 1) - 1 })}
+          onChoose={onChoose}
+        />
+      </div>
       <div
         className="grid gap-[3px] p-1"
         style={{
@@ -148,6 +222,13 @@ const Year = memo(function Year({
                 key={day}
                 type="button"
                 data-day={day}
+                data-chosen={
+                  (chosenFrom !== null &&
+                    chosenTo !== null &&
+                    day >= chosenFrom &&
+                    day <= chosenTo) ||
+                  undefined
+                }
                 tabIndex={day === current ? 0 : -1}
                 aria-disabled={!data?.hasStart}
                 aria-label={`${formatLongDate(day)}: ${describeDay(data)}`}
@@ -156,7 +237,7 @@ const Year = memo(function Year({
                   backgroundColor: data && DAY_COLORS[levelOf(data[metric], limits)],
                 }}
                 className={cn(
-                  'h-7 cursor-pointer rounded-[4px] outline-none hover:ring-2 hover:ring-foreground/70 focus-visible:ring-2 focus-visible:ring-ring aria-disabled:cursor-default lg:aspect-square lg:h-auto lg:rounded-[3px]',
+                  'h-7 cursor-pointer rounded-[4px] outline-none hover:ring-2 hover:ring-foreground/70 focus-visible:ring-2 focus-visible:ring-ring aria-disabled:cursor-default in-[[data-choosing]]:not-data-chosen:opacity-30 lg:aspect-square lg:h-auto lg:rounded-[3px]',
                   !data && NO_DATA,
                   day === current && 'ring-2 ring-foreground',
                 )}
@@ -168,6 +249,14 @@ const Year = memo(function Year({
     </section>
   );
 });
+
+/** The part of the chosen days that is in the year. */
+function clip(chosen: DayRange | null, year: number) {
+  const [first, last] = [firstOfYear(year), firstOfYear(year + 1) - 1];
+  if (!chosen || chosen.toDay < first || chosen.fromDay > last)
+    return { chosenFrom: null, chosenTo: null };
+  return { chosenFrom: Math.max(first, chosen.fromDay), chosenTo: Math.min(last, chosen.toDay) };
+}
 
 function Legend({ metric }: { metric: DayMetric }) {
   const box = 'size-3 shrink-0 rounded-[3px]';
@@ -244,6 +333,10 @@ export default function JourneyCalendar({
   const content = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const isTouch = useRef(false);
+  /** Where a choice of several days started. It ends at the current day. */
+  const [anchor, setAnchor] = useState<number | null>(null);
+  const drag = useRef<AbortController | null>(null);
+  useEffect(() => () => drag.current?.abort(), []);
   useEffect(() => {
     if (!days) requestDays();
   }, [days]);
@@ -276,8 +369,44 @@ export default function JourneyCalendar({
     },
     [extent, onClose],
   );
-  const showDay = (day: number) => {
-    if (byDay.get(day)?.hasStart) choose({ fromDay: day, toDay: day });
+  /** A range without any visit or trip would leave the globe empty. */
+  const canOpen = (range: DayRange) => daysIn(byDay, range).some(({ hasStart }) => hasStart);
+  const open = (range: DayRange) => {
+    if (canOpen(range)) choose(range);
+  };
+
+  /** Follows the mouse until the button goes up, also outside the calendar. */
+  const startDrag = (event: PointerEvent, day: number) => {
+    const from = event.shiftKey ? (anchor ?? current) : day;
+    let to = day;
+    setAnchor(from === to ? null : from);
+    setCurrent(to);
+    drag.current?.abort();
+    const controller = new AbortController();
+    drag.current = controller;
+    const { signal } = controller;
+    window.addEventListener(
+      'pointerover',
+      ({ target }) => {
+        const over = target && dayOf(target);
+        if (over === null || over === to) return;
+        to = over;
+        setAnchor(from);
+        setCurrent(to);
+      },
+      { signal },
+    );
+    window.addEventListener(
+      'pointerup',
+      () => {
+        controller.abort();
+        // The click that follows opens a single day.
+        if (from === to) setAnchor(null);
+        else open(rangeOf(from, to));
+      },
+      { signal },
+    );
+    window.addEventListener('pointercancel', () => controller.abort(), { signal });
   };
   const handleKeyDown = (event: KeyboardEvent) => {
     isTouch.current = false;
@@ -285,11 +414,19 @@ export default function JourneyCalendar({
     const next = day === null ? null : dayAfterKey(event.key, day, isWide);
     if (next === null) return;
     event.preventDefault();
+    if (!event.shiftKey) setAnchor(null);
+    else if (anchor === null) setAnchor(day);
     cellOf(Math.min(extent.toDay, Math.max(extent.fromDay, next)))?.focus();
   };
 
+  const chosen = anchor === null ? null : rangeOf(anchor, current);
+  const chosenDays = chosen && chosen.toDay - chosen.fromDay + 1;
   const shown = pointed ?? current;
   const shownDay = byDay.get(shown);
+  const describeChosen = (range: DayRange) => {
+    const { meters, travelDays } = summarizeDays(daysIn(byDay, range));
+    return `${formatKm(meters)} · ${copy.calendar.travelDays(travelDays)}`;
+  };
   return (
     <Dialog.Root open onOpenChange={(isOpen) => !isOpen && onClose()}>
       <Dialog.Portal>
@@ -297,6 +434,13 @@ export default function JourneyCalendar({
         <Dialog.Content
           ref={content}
           aria-describedby={undefined}
+          onEscapeKeyDown={(event) => {
+            if (anchor === null) return;
+            // The first Escape only takes back the choice.
+            event.preventDefault();
+            drag.current?.abort();
+            setAnchor(null);
+          }}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             content.current?.focus();
@@ -333,7 +477,12 @@ export default function JourneyCalendar({
           <div
             ref={scroller}
             onKeyDown={handleKeyDown}
-            onPointerDown={(event) => (isTouch.current = event.pointerType === 'touch')}
+            data-choosing={chosen ? '' : undefined}
+            onPointerDown={(event) => {
+              isTouch.current = event.pointerType !== 'mouse';
+              const day = dayOf(event.target);
+              if (day !== null && !isTouch.current && event.button === 0) startDrag(event, day);
+            }}
             onPointerOver={(event) =>
               event.pointerType === 'mouse' && setPointed(dayOf(event.target))
             }
@@ -344,9 +493,9 @@ export default function JourneyCalendar({
               if (day === null) return;
               setCurrent(day);
               // A finger cannot point at a day first, so a tap only shows what is in it.
-              if (!isTouch.current) showDay(day);
+              if (!isTouch.current) open(rangeOf(anchor ?? day, day));
             }}
-            className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 [scrollbar-color:var(--input)_transparent] [scrollbar-width:thin]"
+            className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 select-none [scrollbar-color:var(--input)_transparent] [scrollbar-width:thin]"
           >
             {days ? (
               years.map((year) => (
@@ -359,6 +508,7 @@ export default function JourneyCalendar({
                   limits={limits}
                   isWide={isWide}
                   current={yearOf(current) === year ? current : null}
+                  {...clip(chosen, year)}
                   onChoose={choose}
                 />
               ))
@@ -372,15 +522,47 @@ export default function JourneyCalendar({
             {days && (
               <>
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium">{formatLongDate(shown)}</p>
+                  <p className="truncate font-medium">
+                    {chosen ? formatRange(chosen) : formatLongDate(shown)}
+                  </p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {[describeDay(shownDay), shownDay?.cities.join(', ')]
-                      .filter(Boolean)
-                      .join(' · ')}
+                    {chosen
+                      ? chosenDays === 1
+                        ? copy.calendar.addDaysHint
+                        : describeChosen(chosen)
+                      : [describeDay(shownDay), shownDay?.cities.join(', ')]
+                          .filter(Boolean)
+                          .join(' · ')}
                   </p>
                 </div>
-                <Button size="sm" disabled={!shownDay?.hasStart} onClick={() => showDay(shown)}>
-                  {copy.calendar.showDay}
+                {/* A finger that moves scrolls, so it chooses the first and the last day. */}
+                {chosen ? (
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={copy.calendar.clearDays}
+                    onClick={() => setAnchor(null)}
+                  >
+                    <X />
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setAnchor(current)}
+                    className="hidden pointer-coarse:inline-flex"
+                  >
+                    {copy.calendar.addDays}
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  disabled={!canOpen(chosen ?? rangeOf(shown, shown))}
+                  onClick={() => open(chosen ?? rangeOf(shown, shown))}
+                >
+                  {chosenDays && chosenDays > 1
+                    ? copy.calendar.showDays(chosenDays)
+                    : copy.calendar.showDay}
                 </Button>
               </>
             )}

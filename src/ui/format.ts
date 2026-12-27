@@ -89,6 +89,10 @@ export const formatDate = (day: number): string => dateFormat.format(day * DAY_M
 /** Such as "Sat, 15 Mar 2025". */
 export const formatLongDate = (day: number): string => periodFormats.day.format(day * DAY_MS);
 
+const shortDateFormat = utcFormat({ day: 'numeric', month: 'short' });
+/** Such as "15 Mar". */
+export const formatShortDate = (day: number): string => shortDateFormat.format(day * DAY_MS);
+
 const monthFormat = utcFormat({ month: 'short' });
 const weekdayFormat = utcFormat({ weekday: 'short' });
 export const formatMonth = (day: number): string => periodFormats.month.format(day * DAY_MS);

@@ -1,5 +1,5 @@
 import { localDay } from '@/domain/time';
-import type { Activity, Visit } from '@/domain/types';
+import type { Activity, DayRange, Visit } from '@/domain/types';
 
 /** One local day with data. */
 export type JourneyDay = {
@@ -88,3 +88,28 @@ export function findLimits(days: JourneyDay[], metric: DayMetric): number[] {
 /** 0 for nothing, then 1 to 4. */
 export const levelOf = (value: number, limits: number[]): number =>
   value > 0 ? 1 + limits.filter((limit) => value > limit).length : 0;
+
+export type DaysSummary = {
+  meters: number;
+  /** Days with at least one trip. */
+  travelDays: number;
+  /** The most days in a row with a trip, and the first of them when two are equal. */
+  longestRun: DayRange | null;
+  farthest: JourneyDay | null;
+};
+
+/** Expects days in order. A run ends where the list ends, so the runs of two years never overlap. */
+export function summarizeDays(days: JourneyDay[]): DaysSummary {
+  const summary: DaysSummary = { meters: 0, travelDays: 0, longestRun: null, farthest: null };
+  let run = null as DayRange | null;
+  const lengthOf = (range: DayRange | null) => (range ? range.toDay - range.fromDay + 1 : 0);
+  for (const day of days) {
+    if (day.meters <= 0) continue;
+    summary.meters += day.meters;
+    summary.travelDays++;
+    if (day.meters > (summary.farthest?.meters ?? 0)) summary.farthest = day;
+    run = { fromDay: run?.toDay === day.day - 1 ? run.fromDay : day.day, toDay: day.day };
+    if (lengthOf(run) > lengthOf(summary.longestRun)) summary.longestRun = run;
+  }
+  return summary;
+}
