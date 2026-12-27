@@ -27,6 +27,9 @@ jobs:
       - run: pnpm test
       # Pages serves the app from /<repository>/, not from the root of the domain.
       - run: pnpm build --base "/${{ github.event.repository.name }}/"
+        env:
+          # Chat apps need the full address of the preview picture.
+          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

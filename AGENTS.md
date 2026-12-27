@@ -25,6 +25,7 @@ Shared instructions for AI coding agents working in this repository, regardless 
 - Animate camera movement and travel routes chronologically.
 - Control playback with play, pause, restart, speed, and timeline scrubbing.
 - Make a picture of the routes to share, without home and work.
+- Make a link that holds a share card in itself, always without home and work.
 - Display travel statistics, including distance, visited locations, and transportation types.
 
 ### UI/UX Direction
@@ -109,7 +110,7 @@ mindsjourney/
     import/         # Import worker and its store
     view/           # Worker that turns stored records into what the UI draws
     globe/          # React Three Fiber scene, camera and labels
-    share/          # Share card: route selection, hidden places, layout, canvas, SVG
+    share/          # Share card: route selection, hidden places, layout, canvas, SVG, links
     playback/       # Playback state machine and GSAP clock
     ui/             # Panels and controls
     components/ui/  # shadcn/ui components

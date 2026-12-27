@@ -1,17 +1,15 @@
-import { Download, Share2, X } from 'lucide-react';
+import { Download, Link, Share2, X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { copy } from '@/copy';
-import { dayToIso, localDay } from '@/domain/time';
+import { MINUTE_MS, dayToIso, localDay } from '@/domain/time';
 import type { DayRange } from '@/domain/types';
 import { cn } from '@/lib/utils';
 import {
   BACKGROUNDS,
   COLORINGS,
-  type Card,
   type CardOptions,
-  type CardTexts,
   GRADIENTS,
   GRADIENT_NAMES,
   LINE_COLORS,
@@ -25,56 +23,62 @@ import {
   type StyleName,
   TONES,
   TONE_NAMES,
-  buildCard,
 } from '@/share/card';
+import { type CardFacts, FIGURE_NAMES, type FigureName } from '@/share/facts';
 import { hidePlaces } from '@/share/hide-places';
-import { loadLogo } from '@/share/logo';
+import type { SharedCard } from '@/share/link';
 import { type Outlines, loadOutlines } from '@/share/outlines';
-import { createMeasure, loadCardFont, paintCard } from '@/share/paint';
-import { type Figures, computeFigures, findBusiestPlace, selectSubject } from '@/share/route';
+import { computeFigures, findBusiestPlace, selectSubject } from '@/share/route';
 import { readShareSalt } from '@/share/salt';
 import { readCardFiles, toSvg } from '@/share/svg';
 import type { TripRange } from '@/view/store';
 import type { JourneyItem, JourneyView } from '@/view/types';
-import {
-  formatClock,
-  formatCount,
-  formatDate,
-  formatDay,
-  formatHours,
-  formatKm,
-  formatRange,
-} from './format';
+import { CardCanvas, type CardHandle } from './card-canvas';
+import { describeCard } from './card-texts';
+import { LinkPanel } from './link-panel';
 import { RangePicker } from './range-picker';
 import { Switch } from './switch';
 
-const FIGURE_NAMES = ['distance', 'time', 'trips', 'places', 'days', 'countries'] as const;
-type FigureName = (typeof FIGURE_NAMES)[number];
+const MINUTES_PER_DAY = 1440;
 /** The others are always 1 or 0 for a single trip. */
 const TRIP_FIGURES: readonly FigureName[] = ['distance', 'time'];
 const MAX_FIGURES = 4;
 
-function describeFigure(name: FigureName, figures: Figures): CardTexts['figures'][number] {
-  if (name === 'distance')
-    return { value: formatKm(figures.meters), label: copy.share.figure.distance() };
-  if (name === 'time')
-    return { value: formatHours(figures.milliseconds), label: copy.share.figure.time() };
-  return { value: formatCount(figures[name]), label: copy.share.figure[name](figures[name]) };
-}
-
-/** Dates, or times when everything is on one day. */
-function describeTime(range: DayRange, items: JourneyItem[], isTrip: boolean) {
+function findFacts(
+  view: JourneyView,
+  items: JourneyItem[],
+  isTrip: boolean,
+  chosen: FigureName[],
+): CardFacts {
+  const figures = computeFigures(view, items);
+  const values: Record<FigureName, number> = {
+    ...figures,
+    distance: Math.round(figures.meters),
+    time: Math.round(figures.milliseconds / MINUTE_MS),
+  };
   const legs = items.filter((item) => item.kind === 'leg');
   const [first, last] = [legs[0], legs[legs.length - 1]];
-  const fromDay = isTrip ? localDay(first.start, first.utcOffsetMinutes) : range.fromDay;
-  const toDay = isTrip ? localDay(last.end, last.utcOffsetMinutes) : range.toDay;
-  const title = formatRange({ fromDay, toDay });
-  if (fromDay !== toDay) return { title, start: formatDate(fromDay), end: formatDate(toDay) };
-  if (!first) return { title, start: '', end: '' };
+  const days = isTrip
+    ? {
+        fromDay: localDay(first.start, first.utcOffsetMinutes),
+        toDay: localDay(last.end, last.utcOffsetMinutes),
+      }
+    : view.range;
+  const minuteOf = (time: number, utcOffsetMinutes: number) =>
+    (Math.floor(time / MINUTE_MS) + utcOffsetMinutes) % MINUTES_PER_DAY;
   return {
-    title,
-    start: `${formatDay(first.start, first.utcOffsetMinutes)}, ${formatClock(first.start, first.utcOffsetMinutes)}`,
-    end: formatClock(last.end, last.utcOffsetMinutes),
+    days,
+    clock:
+      first && days.fromDay === days.toDay
+        ? {
+            start: minuteOf(first.start, first.utcOffsetMinutes),
+            end: minuteOf(last.end, last.utcOffsetMinutes),
+          }
+        : null,
+    figures: FIGURE_NAMES.filter((name) => chosen.includes(name)).map((name) => ({
+      name,
+      value: values[name],
+    })),
   };
 }
 
@@ -158,59 +162,42 @@ export default function ShareEditor({
     trip ? ['distance', 'time'] : ['distance', 'trips', 'places', 'days'],
   );
   const [problem, setProblem] = useState<string | null>(null);
-  const [logo, setLogo] = useState<HTMLImageElement | null>(null);
-  const [isFontReady, setIsFontReady] = useState(false);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  /** What the canvas shows now. */
-  const card = useRef<Card>(null);
+  const card = useRef<CardHandle>(null);
+  const [isLinkOpen, setIsLinkOpen] = useState(false);
   const [salt] = useState(readShareSalt);
 
   const busiest = useMemo(() => (trip ? null : findBusiestPlace(view.places)), [view, trip]);
   const around = isBusiestOnly && busiest ? busiest.at : null;
   const whole = useMemo(() => selectSubject(view, { trip, around }), [view, trip, around]);
-  const subject = useMemo(
-    () => (isHiding ? hidePlaces(whole, view.privatePlaces, salt) : whole),
-    [whole, view, isHiding, salt],
+  const hidden = useMemo(() => hidePlaces(whole, view.privatePlaces, salt), [whole, view, salt]);
+  const subject = isHiding ? hidden : whole;
+  const isTrip = trip !== null;
+  const facts = useMemo(
+    () => findFacts(view, whole.items, isTrip, chosen),
+    [view, whole, isTrip, chosen],
   );
-  const texts = useMemo((): CardTexts => {
-    const figures = computeFigures(view, whole.items);
-    return {
-      ...describeTime(view.range, whole.items, trip !== null),
-      modes: copy.modes,
-      figures: FIGURE_NAMES.filter((name) => chosen.includes(name)).map((name) =>
-        describeFigure(name, figures),
-      ),
-    };
-  }, [view, whole, trip, chosen]);
-
-  useEffect(() => {
-    loadLogo().then(setLogo, () => undefined);
-    // Without the font the card still works, with the default one.
-    loadCardFont().then(
-      () => setIsFontReady(true),
-      () => undefined,
-    );
-  }, []);
-
-  useEffect(() => {
-    const context = canvas.current?.getContext('2d');
-    if (!context) return;
-    const options: CardOptions = {
+  const texts = useMemo(() => describeCard(facts), [facts]);
+  const options = useMemo(
+    (): CardOptions => ({
       ...look,
       style,
       ratio,
       outlines: hasOutlines ? outlines : null,
       watermark: copy.appName,
-    };
-    card.current = buildCard(subject, trip !== null, options, texts, createMeasure(context));
-    paintCard(context, card.current, logo);
-  }, [subject, trip, style, look, ratio, hasOutlines, outlines, texts, isFontReady, logo]);
+    }),
+    [look, style, ratio, hasOutlines, outlines],
+  );
+  // A link holds real coordinates and nobody can take it back, so it always hides home and work.
+  const shared = useMemo(
+    (): SharedCard => ({ isTrip, style, look, ratio, hasOutlines, facts, drawing: hidden }),
+    [isTrip, style, look, ratio, hasOutlines, facts, hidden],
+  );
 
   const makeSvg = async () =>
-    new Blob([toSvg(card.current!, await readCardFiles())], { type: 'image/svg+xml' });
+    new Blob([toSvg(card.current!.card, await readCardFiles())], { type: 'image/svg+xml' });
   const makePng = () =>
     new Promise<Blob>((resolve, reject) =>
-      canvas.current!.toBlob(
+      card.current!.canvas.toBlob(
         (blob) => (blob ? resolve(blob) : reject(new Error('The canvas gave no picture'))),
         'image/png',
       ),
@@ -301,15 +288,12 @@ export default function ShareEditor({
 
           <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
             <div className="relative flex h-[40dvh] shrink-0 items-center justify-center bg-background p-4 lg:h-auto lg:min-w-0 lg:flex-1 lg:shrink lg:p-6">
-              <canvas
-                ref={canvas}
-                role="img"
-                aria-label={copy.share.preview}
-                className={cn(
-                  'max-h-full max-w-full rounded-md ring-1 ring-foreground/10',
-                  background === 'transparent' &&
-                    (tone === 'paper' ? 'checkers-light' : 'checkers'),
-                )}
+              <CardCanvas
+                ref={card}
+                drawing={subject}
+                isTrip={isTrip}
+                options={options}
+                texts={texts}
               />
               {isEmpty && (
                 <p
@@ -485,6 +469,18 @@ export default function ShareEditor({
                     {problem}
                   </p>
                 )}
+                {isLinkOpen && hidden.lines.length > 0 && (
+                  <LinkPanel
+                    shared={shared}
+                    hint={
+                      view.privatePlaces.length === 0
+                        ? copy.share.hide.unknown
+                        : copy.share.link.hidden
+                    }
+                    // The picture can show home when the user chose so, but not next to a link.
+                    makePicture={isHiding ? () => makeFile('png') : null}
+                  />
+                )}
                 <div className="flex gap-2">
                   {canSend && (
                     <Button className="flex-1" disabled={isEmpty} onClick={send}>
@@ -492,11 +488,23 @@ export default function ShareEditor({
                       {copy.share.send}
                     </Button>
                   )}
+                  <Button
+                    className="flex-1"
+                    variant={canSend ? 'secondary' : 'default'}
+                    aria-expanded={isLinkOpen}
+                    disabled={hidden.lines.length === 0}
+                    onClick={() => setIsLinkOpen(!isLinkOpen)}
+                  >
+                    <Link />
+                    {copy.share.link.open}
+                  </Button>
+                </div>
+                <div className="flex gap-2">
                   {(['png', 'svg'] as const).map((format) => (
                     <Button
                       key={format}
-                      className={cn(!canSend && 'flex-1')}
-                      variant={canSend || format === 'svg' ? 'secondary' : 'default'}
+                      className="flex-1"
+                      variant="secondary"
                       aria-label={copy.share.download[format]}
                       disabled={isEmpty}
                       onClick={() => download(format)}

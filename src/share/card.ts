@@ -134,6 +134,9 @@ export type Shape =
       align: 'left' | 'center' | 'right';
     };
 
+/** What a card draws. `span` is the time of the first and the last color, if not that of the lines. */
+export type Drawing = Pick<Subject, 'lines' | 'stops' | 'modes'> & { span?: [number, number] };
+
 export type Card = { width: number; height: number; shapes: Shape[] };
 
 export type CardOptions = Look & {
@@ -243,9 +246,11 @@ const byKind = (lines: RouteLine[], stroke: Paint): Stroke[] =>
   }));
 
 /** Cuts the lines where the time passes from one color to the next. */
-function strokesByTime(lines: RouteLine[]): Stroke[] {
-  const start = lines.reduce((min, { times }) => Math.min(min, times[0]), Infinity);
-  const end = lines.reduce((max, { times }) => Math.max(max, times[times.length - 1]), -Infinity);
+function strokesByTime({ lines, span }: Drawing): Stroke[] {
+  const [start, end] = span ?? [
+    lines.reduce((min, { times }) => Math.min(min, times[0]), Infinity),
+    lines.reduce((max, { times }) => Math.max(max, times[times.length - 1]), -Infinity),
+  ];
   const strokes = Array.from({ length: TIME_STEPS }, (_, step) =>
     byKind([], mix(TIME_COLORS, step / (TIME_STEPS - 1))),
   );
@@ -270,19 +275,14 @@ function strokesByTime(lines: RouteLine[]): Stroke[] {
 const modeColor = (mode: TransportMode, tone: Tone) =>
   tone === 'paper' ? mix([MODE_COLORS[mode], TONES.paper.ink], 0.35) : MODE_COLORS[mode];
 
-/** Longest way on the card first. */
-function findModes(subject: Subject): TransportMode[] {
-  const drawn = new Set(subject.lines.map(({ mode }) => mode));
-  const meters = new Map<TransportMode, number>();
-  for (const item of subject.items) {
-    if (item.kind === 'leg' && drawn.has(item.mode))
-      meters.set(item.mode, (meters.get(item.mode) ?? 0) + item.distanceMeters);
-  }
-  return [...meters].sort((a, b) => b[1] - a[1]).map(([mode]) => mode);
+/** Hidden places can take all lines of a transport mode away. */
+function drawnModes({ lines, modes }: Drawing): TransportMode[] {
+  const drawn = new Set(lines.map(({ mode }) => mode));
+  return modes.filter((mode) => drawn.has(mode));
 }
 
 /** From back to front: later times, and shorter ways, cover the others. */
-function findStrokes(subject: Subject, options: CardOptions, box: Box): Stroke[] {
+function findStrokes(subject: Drawing, options: CardOptions, box: Box): Stroke[] {
   const { lines } = subject;
   const { coloring, lineColor, gradient, tone } = options;
   switch (coloring) {
@@ -295,14 +295,14 @@ function findStrokes(subject: Subject, options: CardOptions, box: Box): Stroke[]
         to: [box.x + box.width, box.y],
       });
     case 'mode':
-      return findModes(subject).flatMap((mode) =>
+      return drawnModes(subject).flatMap((mode) =>
         byKind(
           lines.filter((line) => line.mode === mode),
           modeColor(mode, tone),
         ),
       );
     case 'time':
-      return strokesByTime(lines);
+      return strokesByTime(subject);
   }
 }
 
@@ -333,7 +333,7 @@ function drawStops(projection: GeoProjection, stops: LatLng[], tone: Tone): Shap
 }
 
 function drawRoute(
-  subject: Subject,
+  subject: Drawing,
   options: CardOptions,
   isTrip: boolean,
   box: Box,
@@ -485,7 +485,7 @@ function drawFigures(
 
 /** Everything on the card, from back to front, in pixels of the picture. */
 export function buildCard(
-  subject: Subject,
+  subject: Drawing,
   isTrip: boolean,
   options: CardOptions,
   texts: CardTexts,
@@ -531,7 +531,7 @@ export function buildCard(
     if (!hasModes) return { shapes: [], height: 0 };
     const box = { x: MARGIN, y: titleY - 56, width: space };
     const { shapes, rows } = drawModes(
-      findModes(subject),
+      drawnModes(subject),
       { names: texts.modes, tone },
       box,
       measure,

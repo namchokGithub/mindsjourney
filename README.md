@@ -24,6 +24,8 @@ Set up the repository once, before the first deployment:
 
 To deploy what is on `main`, run `git push origin main:release`.
 
+The workflow sets `SITE_URL` to the address of the site. Chat apps need it to show the preview picture of a link. If you serve the app from another address, change it there.
+
 ## Import your Timeline
 
 1. Export Timeline from your phone.

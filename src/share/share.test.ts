@@ -116,7 +116,7 @@ describe('hidePlaces', () => {
     times: points.map((_, i) => T0 + i * HOUR),
   });
   const hide = (lines: RouteLine[], salt = 'a') =>
-    hidePlaces({ items: [], lines, stops: [HOME, MALL] }, [home], salt);
+    hidePlaces({ items: [], lines, stops: [HOME, MALL], modes: [] }, [home], salt);
 
   it('knows a home that has no visit in the date range', () => {
     expect(view.places.some(({ placeKey }) => placeKey === 'home')).toBe(false);
@@ -213,7 +213,7 @@ describe('buildCard', () => {
   const routesOf = ({ shapes }: Card) => shapes.filter((shape) => shape.kind === 'path');
   const draw = (lines: RouteLine[], changes: Partial<CardOptions> = {}) => {
     const card = buildCard(
-      { items: view.items, lines, stops: [MALL, FAR] },
+      { lines, stops: [MALL, FAR], modes: subject.modes },
       true,
       { ...options, ...changes },
       texts,
@@ -263,8 +263,9 @@ describe('buildCard', () => {
       { ...view.items.find((item) => item.kind === 'leg')!, mode: 'ferry', distanceMeters: 5 },
       { ...view.items.find((item) => item.kind === 'leg')!, mode: 'flight', distanceMeters: 9 },
     ] as typeof view.items;
+    const { modes } = selectSubject({ ...view, items }, whole);
     const look = { ...options, coloring: 'mode' } as const;
-    const card = buildCard({ items, lines, stops: [] }, true, look, texts, measure);
+    const card = buildCard({ lines, stops: [], modes }, true, look, texts, measure);
     const words = card.shapes.flatMap((shape) => (shape.kind === 'text' ? [shape.text] : []));
     expect(words.filter((word) => word === 'Ferry' || word === 'Flight')).toEqual([
       'Flight',
@@ -275,12 +276,11 @@ describe('buildCard', () => {
   });
 
   it('names every color, also when one row is too short', () => {
-    const leg = view.items.find((item) => item.kind === 'leg')!;
+    const modes = [...TRANSPORT_MODES];
     const lines = TRANSPORT_MODES.map((mode) => ({ ...lineTo(HOME, MALL), mode }));
-    const items = TRANSPORT_MODES.map((mode) => ({ ...leg, mode })) as typeof view.items;
     for (const style of STYLE_NAMES) {
       const look: CardOptions = { ...options, style, ratio: '16:9', coloring: 'mode' };
-      const { shapes } = buildCard({ items, lines, stops: [] }, true, look, texts, measure);
+      const { shapes } = buildCard({ lines, stops: [], modes }, true, look, texts, measure);
       const words = shapes.flatMap((shape) => (shape.kind === 'text' ? [shape.text] : []));
       for (const mode of TRANSPORT_MODES) expect(words).toContain(copy.modes[mode]);
     }

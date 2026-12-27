@@ -29,11 +29,45 @@ const contentSecurityPolicy: Plugin = {
   ],
 };
 
+/** The preview that chat apps show for a link. They never see the card, because it is after the `#`. */
+const TITLE = 'MindsJourney';
+const DESCRIPTION =
+  'See this journey on a card, or replay your own Google Maps Timeline on a globe.';
+
+const linkPreview: Plugin = {
+  name: 'link-preview',
+  transformIndexHtml: () => {
+    const site = process.env.SITE_URL;
+    const tags: Record<string, string> = {
+      'og:type': 'website',
+      'og:site_name': TITLE,
+      'og:title': TITLE,
+      'og:description': DESCRIPTION,
+      // These two work only as full addresses.
+      ...(site && {
+        'og:url': site,
+        'og:image': new URL('images/link-preview.jpg', site).href,
+        'og:image:width': '1200',
+        'og:image:height': '630',
+        'og:image:alt': 'The MindsJourney logo next to a globe with a glowing route',
+      }),
+    };
+    return [
+      ...Object.entries(tags).map(([property, content]) => ({
+        tag: 'meta',
+        attrs: { property, content },
+      })),
+      { tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
+    ];
+  },
+};
+
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
     contentSecurityPolicy,
+    linkPreview,
     VitePWA({
       registerType: 'prompt',
       manifest: {

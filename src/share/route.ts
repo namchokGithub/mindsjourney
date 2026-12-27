@@ -14,7 +14,13 @@ export type RouteLine = {
 };
 
 /** What a card shows: the items of a trip, an area, or the whole date range. */
-export type Subject = { items: JourneyItem[]; lines: RouteLine[]; stops: LatLng[] };
+export type Subject = {
+  items: JourneyItem[];
+  lines: RouteLine[];
+  stops: LatLng[];
+  /** Longest way first. */
+  modes: TransportMode[];
+};
 
 export type Figures = {
   meters: number;
@@ -94,6 +100,15 @@ function findStops(items: JourneyItem[], placeAt: ReadonlyMap<string, LatLng>): 
   return [...stays.keys()].filter((key) => longest.has(key)).map((key) => placeAt.get(key)!);
 }
 
+function findModes(items: JourneyItem[]): TransportMode[] {
+  const meters = new Map<TransportMode, number>();
+  for (const item of items) {
+    if (item.kind === 'leg')
+      meters.set(item.mode, (meters.get(item.mode) ?? 0) + item.distanceMeters);
+  }
+  return [...meters].sort((a, b) => b[1] - a[1]).map(([mode]) => mode);
+}
+
 export function selectSubject(
   view: JourneyView,
   { trip, around }: { trip: TripRange | null; around: LatLng | null },
@@ -113,6 +128,7 @@ export function selectSubject(
       ...collectLines(view.recorded, false, isShown),
       ...collectLines(view.estimated, true, isShown),
     ],
+    modes: findModes(items),
     stops: trip ? [ends[0], ends[ends.length - 1]] : findStops(items, placeAt),
   };
 }
