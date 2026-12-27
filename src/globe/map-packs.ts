@@ -2,7 +2,8 @@
 const PACKS = {
   geo: ['relief-thailand-1.pack'],
   satellite: ['satellite-thailand-1.pack', 'satellite-east-1.pack'],
-  streets: ['streets-bangkok-1.pack'],
+  roads: ['streets-thailand-main-1.pack'],
+  streets: ['streets-thailand-local-1.pack'],
 };
 export type PackGroup = keyof typeof PACKS;
 /** A web host that compresses a file does not say how long it is, so the app knows the sizes. */
@@ -10,7 +11,8 @@ export const PACK_BYTES: Record<string, number> = {
   'relief-thailand-1.pack': 6_194_121,
   'satellite-thailand-1.pack': 19_984_448,
   'satellite-east-1.pack': 4_542_545,
-  'streets-bangkok-1.pack': 3_275_703,
+  'streets-thailand-main-1.pack': 3_687_777,
+  'streets-thailand-local-1.pack': 33_996_134,
 };
 const urlOf = (name: string) => `${import.meta.env.BASE_URL}map/${name}`;
 const CACHE_NAME = 'mindsjourney-satellite';

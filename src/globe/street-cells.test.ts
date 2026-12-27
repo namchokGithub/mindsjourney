@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
 import { GLOBE_RADIUS, haversineKm, toLatLng } from '@/domain/geo';
-import { centerOf, decodeStreets, readStreetPack } from './street-cells';
+import { centerOf, decodeStreets, readStreetPack, unzip } from './street-cells';
 
 const CELL = { x: 10_050_000, y: 1_375_000, size: 2000 };
 
@@ -39,14 +38,26 @@ it('puts a name in the middle of its road, along its direction', () => {
   expect((a.lng + b.lng) / 2).toBeCloseTo(100.501575, 5);
 });
 
-it('reads every cell of the pack that the app ships', async () => {
-  const pack = new Blob([readFileSync('public/map/streets-bangkok-1.pack')]);
-  const cells = await readStreetPack(pack);
-  expect(cells.length).toBeGreaterThan(500);
-  for (const cell of cells) {
-    const bytes = gunzipSync(new Uint8Array(await cell.data.arrayBuffer()));
-    const { positions, levels } = decodeStreets(bytes, cell);
-    expect(positions.length).toBe(levels.length * 6);
-    expect(Math.max(...positions.map(Math.abs))).toBeLessThan(1);
+it('finds the cells of the packs that the app ships', async () => {
+  // Democracy Monument in Bangkok, Tha Phae Gate in Chiang Mai, and open sea.
+  const squares = [
+    { lat: 13.7567, lng: 100.5018, hasRoads: true },
+    { lat: 18.7877, lng: 98.9931, hasRoads: true },
+    { lat: 10, lng: 101.5, hasRoads: false },
+  ];
+  for (const tier of ['main', 'local']) {
+    const file = readFileSync(`public/map/streets-thailand-${tier}-1.pack`);
+    const { size, find } = await readStreetPack(new Blob([file]));
+    for (const { lat, lng, hasRoads } of squares) {
+      const [column, row] = [lng, lat].map((value) => Math.floor((value * 1e5) / size));
+      const data = find(column, row);
+      expect(data !== null).toBe(hasRoads);
+      if (!data) continue;
+      const square = { x: column * size, y: row * size, size };
+      const { positions, levels, names } = decodeStreets(await unzip(data), square);
+      expect(levels.length).toBeGreaterThan(100);
+      expect(names.length).toBeGreaterThan(10);
+      expect(positions.length).toBe(levels.length * 6);
+    }
   }
 });

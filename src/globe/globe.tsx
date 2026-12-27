@@ -46,7 +46,8 @@ type GlobeProps = {
 export default function Globe({ namedPlaces, selected, canSelect, onError }: GlobeProps) {
   const view = useViewStore((state) => state.view);
   const { label, street } = useMapStyle();
-  const hasStreets = useStreetsStore((state) => state.name) === 'on';
+  const streets = useStreetsStore((state) => state.name);
+  const hasStreets = streets !== 'off';
   const style = useMapStyleStore((state) => state.name);
   const layer = useMapLayerStore((state) => state.name);
   const selection = useViewStore((state) => state.selection);
@@ -124,7 +125,8 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
           <CameraRig onClick={handleClick} />
           <Earth hasDetail={() => hasDetail.current} onReady={handleReady} onError={onError} />
           {(style === 'geo' || style === 'satellite') && <SharpGround key={style} style={style} />}
-          {hasStreets && <Streets labels={labels} />}
+          {/* The first screen shows only the whole globe, so it needs no roads yet. */}
+          {view && hasStreets && <Streets hasSmall={streets === 'all'} labels={labels} />}
           <Detail onReady={() => (hasDetail.current = true)} />
           {view && layer === 'heatmap' && <Heatmap view={view} />}
           {view && layer === 'exploration' && <Fog view={view} />}

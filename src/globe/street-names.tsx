@@ -40,11 +40,12 @@ function pointsAlong({ x, y, angle }: Spot, width: number) {
 export function StreetNames({
   camera,
   container,
-  namesInView,
+  names,
 }: {
   camera: PerspectiveCamera;
   container: RefObject<HTMLDivElement | null>;
-  namesInView: () => StreetName[];
+  /** The names of all cells in view, for each pack. */
+  names: RefObject<Record<string, StreetName[]>>;
 }) {
   const { invalidate } = useThree();
   const { width, height } = useThree((state) => state.size);
@@ -81,7 +82,8 @@ export function StreetNames({
 
   const pick = (spanKm: number) => {
     const metersPerPixel = (spanKm * 1000) / Math.min(width, height);
-    const candidates = namesInView()
+    const candidates = Object.values(names.current)
+      .flat()
       .filter(
         ({ level, text, meters }) =>
           spanKm < NAME_SPAN_KM[level] && meters / metersPerPixel > widthOf(text) * MIN_ROAD_SHARE,
@@ -127,7 +129,7 @@ export function StreetNames({
   useShotFrame((shot) => {
     const state = last.current;
     const now = performance.now();
-    const count = namesInView().length;
+    const count = Object.values(names.current).reduce((sum, { length }) => sum + length, 0);
     const isMoving = state.shot?.center !== shot.center || state.shot.spanKm !== shot.spanKm;
     if (isMoving || state.count !== count) state.isStale = true;
     state.shot = { ...shot };

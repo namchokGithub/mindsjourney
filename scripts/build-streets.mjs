@@ -1,5 +1,5 @@
-// Builds the street pack in public/map/ from the OpenStreetMap extract of Thailand by Geofabrik.
-// The areas are chosen by population. Needs about 3 GB of memory and Node 24.
+// Builds the street packs in public/map/ from the OpenStreetMap extract of Thailand by Geofabrik.
+// Needs Node 24.
 import { readOsmPbf } from '@osmix/pbf';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, rename, stat, writeFile } from 'node:fs/promises';
@@ -10,13 +10,6 @@ import { gzipSync } from 'node:zlib';
 
 const SOURCE = 'https://download.geofabrik.de/asia/thailand-latest.osm.pbf';
 const cacheDir = fileURLToPath(new URL('../node_modules/.cache/osm/', import.meta.url));
-const AREAS = [
-  {
-    file: 'streets-bangkok-1.pack',
-    bounds: { south: 13.49, west: 100.32, north: 13.96, east: 100.95 },
-  },
-];
-
 /** Index in this list is the class in the file. `link` roads are the ramps of a class. */
 const CLASSES = [
   ['motorway', 'motorway_link', 'trunk', 'trunk_link'],
@@ -28,10 +21,10 @@ const CLASSES = [
 ];
 const CLASS_OF = new Map(CLASSES.flatMap((names, i) => names.map((name) => [name, i])));
 const SERVICE = 5;
-/** Large roads show from far away, so they come in large cells. */
-const TIERS = [
-  { name: 'main', classes: [0, 1, 2, 3], cellDegrees: 0.16 },
-  { name: 'local', classes: [4, 5], cellDegrees: 0.02 },
+/** Large roads show from far away, so they come in large cells and in a pack of their own. */
+const PACKS = [
+  { file: 'streets-thailand-main-1.pack', classes: [0, 1, 2, 3], cellDegrees: 0.16 },
+  { file: 'streets-thailand-local-1.pack', classes: [4, 5], cellDegrees: 0.04 },
 ];
 /** Integer coordinates in steps of 1.1 m. */
 const SCALE = 1e5;
@@ -48,58 +41,79 @@ async function download() {
   return path;
 }
 
-/** Ways with a drawn class. Nodes come before ways in the file, so one pass is enough. */
-async function readStreets(path, bounds) {
-  const nodes = new Map();
-  const streets = [];
+async function* blocksOf(path) {
+  const { blocks } = await readOsmPbf(createReadStream(path, { highWaterMark: 1 << 20 }));
+  yield* blocks;
+}
+
+/** Ways with a drawn class, as lists of node ids. */
+async function readWays(path) {
+  const ways = [];
   const text = new TextDecoder();
-  const { header, blocks } = await readOsmPbf(createReadStream(path, { highWaterMark: 1 << 20 }));
-  const { south, west, north, east } = bounds;
-  for await (const block of blocks) {
-    const { granularity = 100, lat_offset = 0, lon_offset = 0, stringtable } = block;
+  for await (const { stringtable, primitivegroup } of blocksOf(path)) {
     const strings = new Map();
     const read = (i) => {
       if (!strings.has(i)) strings.set(i, text.decode(stringtable[i]));
       return strings.get(i);
     };
-    for (const { dense, ways } of block.primitivegroup) {
-      if (dense) {
-        let [id, y, x] = [0, 0, 0];
-        for (let i = 0; i < dense.id.length; i++) {
-          id += dense.id[i];
-          y += dense.lat[i];
-          x += dense.lon[i];
-          const lat = (lat_offset + granularity * y) * 1e-9;
-          const lng = (lon_offset + granularity * x) * 1e-9;
-          if (lat > south && lat < north && lng > west && lng < east)
-            nodes.set(id, [Math.round(lng * SCALE), Math.round(lat * SCALE)]);
-        }
-      }
-      for (const { keys, vals, refs } of ways) {
-        const tags = {};
-        keys.forEach((key, i) => (tags[read(key)] = read(vals[i])));
-        const level = CLASS_OF.get(tags.highway);
-        if (level === undefined || tags.area === 'yes') continue;
-        const name = (tags['name:en'] || tags.name || tags.ref || '').trim();
-        // Driveways and parking aisles. Many named sois have the class `service` too.
-        if (level === SERVICE && tags.service && tags.service !== 'alley' && !name) continue;
-        if (level === SERVICE && ['private', 'no'].includes(tags.access)) continue;
-        let id = 0;
-        let run = [];
-        const finish = () => {
-          if (run.length > 1) streets.push({ level, name, nodes: run });
-          run = [];
-        };
-        for (const delta of refs) {
-          id += delta;
-          if (nodes.has(id)) run.push(id);
-          else finish();
-        }
-        finish();
+    for (const { keys, vals, refs } of primitivegroup.flatMap((group) => group.ways)) {
+      const tags = {};
+      keys.forEach((key, i) => (tags[read(key)] = read(vals[i])));
+      const level = CLASS_OF.get(tags.highway);
+      if (level === undefined || tags.area === 'yes') continue;
+      const name = (tags['name:en'] || tags.name || tags.ref || '').trim();
+      // Driveways and parking aisles. Many named sois have the class `service` too.
+      if (level === SERVICE && tags.service && tags.service !== 'alley' && !name) continue;
+      if (level === SERVICE && ['private', 'no'].includes(tags.access)) continue;
+      let id = 0;
+      ways.push({ level, name, nodes: refs.map((delta) => (id += delta)) });
+    }
+  }
+  return ways;
+}
+
+/** Coordinates of the nodes that the ways use. A Map cannot hold all of them, so ids are sorted. */
+async function readNodes(path, ways) {
+  const all = new Float64Array(ways.reduce((sum, { nodes }) => sum + nodes.length, 0));
+  let count = 0;
+  for (const { nodes } of ways) for (const id of nodes) all[count++] = id;
+  const ids = all.sort().filter((id, i, sorted) => i === 0 || sorted[i - 1] !== id);
+  const xs = new Int32Array(ids.length);
+  const ys = new Int32Array(ids.length);
+  const indexOf = (id) => {
+    let [low, high] = [0, ids.length - 1];
+    while (low <= high) {
+      const middle = (low + high) >> 1;
+      if (ids[middle] === id) return middle;
+      if (ids[middle] < id) low = middle + 1;
+      else high = middle - 1;
+    }
+    return -1;
+  };
+  for await (const block of blocksOf(path)) {
+    const { granularity = 100, lat_offset = 0, lon_offset = 0, primitivegroup } = block;
+    for (const { dense } of primitivegroup) {
+      if (!dense) continue;
+      let [id, lat, lon] = [0, 0, 0];
+      for (let i = 0; i < dense.id.length; i++) {
+        id += dense.id[i];
+        lat += dense.lat[i];
+        lon += dense.lon[i];
+        const at = indexOf(id);
+        if (at < 0) continue;
+        xs[at] = Math.round((lon_offset + granularity * lon) * 1e-9 * SCALE);
+        ys[at] = Math.round((lat_offset + granularity * lat) * 1e-9 * SCALE);
       }
     }
   }
-  return { header, nodes, streets };
+  return {
+    count: ids.length,
+    missing: xs.filter((x) => x === 0).length,
+    at: (id) => {
+      const i = indexOf(id);
+      return [xs[i], ys[i]];
+    },
+  };
 }
 
 /** Joins ways of the same street end to end. OpenStreetMap splits them at every change of a tag. */
@@ -163,8 +177,7 @@ function simplify(points) {
 }
 
 /** Cuts a line into the pieces of each cell. A segment belongs to the cell of its middle. */
-function cutIntoCells(cells, tier, street) {
-  const size = tier.cellDegrees * SCALE;
+function cutIntoCells(cells, size, street) {
   let key = null;
   let piece = [];
   const finish = () => {
@@ -199,7 +212,7 @@ function encode(pieces, [originX, originY]) {
   const names = [...new Set(pieces.map(({ name }) => name).filter(Boolean))];
   const json = Buffer.from(JSON.stringify(names));
   number(json.length);
-  bytes.push(...json);
+  for (const byte of json) bytes.push(byte);
   // Small roads first, so that large ones cover them where they cross.
   for (const { level, name, points } of pieces.toSorted((a, b) => b.level - a.level)) {
     number(level);
@@ -215,50 +228,48 @@ function encode(pieces, [originX, originY]) {
   return gzipSync(Buffer.from(bytes), { level: 9 });
 }
 
-async function writePack(file, streets) {
+/**
+ * The length of the index, the zipped index, and the zipped cells. The index lists the column, the
+ * row, and the length in bytes of every cell. Column and row are counted from 0 degrees.
+ */
+async function writePack({ file, classes, cellDegrees }, streets) {
+  const cells = new Map();
+  for (const street of streets)
+    if (classes.includes(street.level)) cutIntoCells(cells, cellDegrees * SCALE, street);
+  const size = Math.round(cellDegrees * SCALE);
   const index = [];
   const parts = [];
-  let offset = 0;
-  for (const tier of TIERS) {
-    const cells = new Map();
-    for (const street of streets)
-      if (tier.classes.includes(street.level)) cutIntoCells(cells, tier, street);
-    const size = tier.cellDegrees * SCALE;
-    let bytes = 0;
-    for (const [key, pieces] of cells) {
-      const [x, y] = key.split(' ').map((value) => Math.round(Number(value) * size));
-      const data = encode(pieces, [x, y]);
-      index.push({ tier: tier.name, x, y, size, offset, length: data.length });
-      parts.push(data);
-      offset += data.length;
-      bytes += data.length;
-    }
-    const segments = [...cells.values()].flat().reduce((n, { points }) => n + points.length - 1, 0);
-    console.log(
-      `  ${tier.name}: ${cells.size} cells, ${segments} segments, ${(bytes / 1e6).toFixed(2)} MB`,
+  let largest = 0;
+  for (const [key, pieces] of cells) {
+    const [column, row] = key.split(' ').map(Number);
+    const data = encode(pieces, [column * size, row * size]);
+    index.push(column, row, data.length);
+    parts.push(data);
+    largest = Math.max(
+      largest,
+      pieces.reduce((n, { points }) => n + points.length - 1, 0),
     );
   }
-  const json = Buffer.from(JSON.stringify(index));
+  const json = gzipSync(Buffer.from(JSON.stringify({ size, cells: index })), { level: 9 });
   const length = Buffer.alloc(4);
   length.writeUInt32LE(json.length);
   const pack = Buffer.concat([length, json, ...parts]);
   await writeFile(fileURLToPath(new URL(`../public/map/${file}`, import.meta.url)), pack);
-  console.log(`${file}: ${pack.length} bytes`);
+  const segments = [...cells.values()].flat().reduce((n, { points }) => n + points.length - 1, 0);
+  console.log(`${file}: ${pack.length} bytes, index ${json.length}, ${cells.size} cells`);
+  console.log(`  ${segments} segments, at most ${largest} in a cell`);
 }
 
 const path = await download();
-for (const { file, bounds } of AREAS) {
-  const { header, nodes, streets } = await readStreets(path, bounds);
-  const date = new Date((header.osmosis_replication_timestamp ?? 0) * 1000).toISOString();
-  console.log(
-    `OpenStreetMap data of ${date.slice(0, 10)}, ${nodes.size} nodes, ${streets.length} ways`,
-  );
-  const joined = join(streets).map(({ level, name, nodes: ids }) => ({
-    level,
-    name,
-    points: simplify(ids.map((id) => nodes.get(id))),
-  }));
-  const named = joined.filter(({ name }) => name).length;
-  console.log(`  ${joined.length} streets after joining, ${named} with a name`);
-  await writePack(file, joined);
-}
+const ways = await readWays(path);
+const nodes = await readNodes(path, ways);
+console.log(`${ways.length} ways, ${nodes.count} nodes, ${nodes.missing} missing`);
+const streets = join(ways).map(({ level, name, nodes: ids }) => ({
+  level,
+  name,
+  points: simplify(ids.map(nodes.at)),
+}));
+console.log(
+  `${streets.length} streets after joining, ${streets.filter(({ name }) => name).length} named`,
+);
+for (const pack of PACKS) await writePack(pack, streets);

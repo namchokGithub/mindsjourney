@@ -1,13 +1,11 @@
-import { type StreetCell, type StreetLines, decodeStreets } from './street-cells';
+import { type Square, type StreetLines, decodeStreets, unzip } from './street-cells';
 
-export type StreetRequest = { id: number; cell: StreetCell };
-export type StreetResponse = { id: number; lines: StreetLines };
+export type StreetRequest = { key: string; square: Square; data: Blob };
+export type StreetResponse = { key: string; lines: StreetLines };
 
-self.onmessage = async ({ data: { id, cell } }: MessageEvent<StreetRequest>) => {
-  const unzipped = cell.data.stream().pipeThrough(new DecompressionStream('gzip'));
-  const bytes = new Uint8Array(await new Response(unzipped).arrayBuffer());
-  const lines = decodeStreets(bytes, cell);
-  self.postMessage({ id, lines } satisfies StreetResponse, {
+self.onmessage = async ({ data: { key, square, data } }: MessageEvent<StreetRequest>) => {
+  const lines = decodeStreets(await unzip(data), square);
+  self.postMessage({ key, lines } satisfies StreetResponse, {
     transfer: [lines.positions.buffer, lines.levels.buffer],
   });
 };

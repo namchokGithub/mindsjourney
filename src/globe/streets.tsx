@@ -1,5 +1,5 @@
 import { useThree } from '@react-three/fiber';
-import { type RefObject, useEffect, useMemo } from 'react';
+import { type RefObject, useEffect, useMemo, useRef } from 'react';
 import {
   Color,
   Frustum,
@@ -21,10 +21,12 @@ import { EARTH_RADIUS_KM, GLOBE_RADIUS, toLatLng } from '@/domain/geo';
 import { useMapStyle } from './map-styles';
 import { startPacks, usePackStore } from './pack-store';
 import {
+  STEPS_PER_DEGREE,
   STREET_LEVELS,
-  type StreetCell,
+  type Square,
   type StreetLines,
   type StreetName,
+  type StreetPack,
   centerOf,
   readStreetPack,
 } from './street-cells';
@@ -35,15 +37,21 @@ import { useShotFrame } from './use-shot-frame';
 
 /** Each level appears below this width of visible ground. */
 const MAX_SPAN_KM = [120, 90, 60, 32, 12, 5];
-const TIER_SPAN_KM = { main: MAX_SPAN_KM[0], local: MAX_SPAN_KM[4] };
+/** Large roads and small ones come in a pack each. */
+const TIERS = {
+  roads: { maxSpanKm: MAX_SPAN_KM[0], renderOrder: 2.3 },
+  streets: { maxSpanKm: MAX_SPAN_KM[4], renderOrder: 2.2 },
+};
+type Tier = keyof typeof TIERS;
+const KM_PER_DEGREE = (EARTH_RADIUS_KM * Math.PI) / 180;
 /** Width in pixels when a level appears, and at 2 km of visible ground. */
 const FAR_WIDTHS = [1.6, 1.3, 1.1, 1, 0.8, 0.7];
 const NEAR_WIDTHS = [6, 5, 4.2, 3.4, 2.4, 1.6];
 const NEAR_SPAN_KM = 2;
 /** The coarse roads of the whole world fade out between these widths, inside the area with streets. */
-const COVER_SPAN_KM = [30, 60];
+const COVER_SPAN_KM = [50, 90];
 /** Cells outside the view stay until there are more than this, so that going back is instant. */
-const MAX_CELLS = 220;
+const MAX_CELLS = 120;
 
 /** One quad per segment. Round ends close the gaps between segments. */
 const VERTEX = `
@@ -99,19 +107,17 @@ void main() {
 }`;
 
 type Cell = {
-  source: StreetCell;
   sphere: Sphere;
-  state: 'empty' | 'loading' | 'ready';
   mesh: Mesh<InstancedBufferGeometry, ShaderMaterial> | null;
   names: StreetName[];
   seenAt: number;
 };
 
-function makeCell(source: StreetCell): Cell {
-  const halfKm = ((source.size / 1e5) * 111.2) / 2;
+function makeCell(square: Square): Cell {
+  const halfKm = ((square.size / STEPS_PER_DEGREE) * KM_PER_DEGREE) / 2;
   const radius = (halfKm * Math.SQRT2 * GLOBE_RADIUS) / EARTH_RADIUS_KM;
-  const sphere = new Sphere(new Vector3(...centerOf(source)), radius);
-  return { source, sphere, state: 'empty', mesh: null, names: [], seenAt: 0 };
+  const sphere = new Sphere(new Vector3(...centerOf(square)), radius);
+  return { sphere, mesh: null, names: [], seenAt: 0 };
 }
 
 function buildScene() {
@@ -130,11 +136,16 @@ function buildScene() {
     depthTest: false,
     depthWrite: false,
   });
-  return { plane, material, group: new Group(), cells: [] as Cell[], names: [] as StreetName[] };
+  return { plane, material, group: new Group(), cells: new Map<string, Cell>() };
 }
 type Scene = ReturnType<typeof buildScene>;
 
-function buildMesh({ plane, material }: Scene, cell: Cell, { positions, levels }: StreetLines) {
+function buildMesh(
+  { plane, material }: Scene,
+  { sphere }: Cell,
+  { positions, levels }: StreetLines,
+  tier: Tier,
+) {
   const geometry = new InstancedBufferGeometry();
   geometry.index = plane.index;
   geometry.setAttribute('position', plane.attributes.position);
@@ -144,61 +155,62 @@ function buildMesh({ plane, material }: Scene, cell: Cell, { positions, levels }
   geometry.setAttribute('to', new InterleavedBufferAttribute(ends, 3, 3));
   geometry.setAttribute('level', new InstancedBufferAttribute(levels, 1));
   const mesh = new Mesh(geometry, material);
-  mesh.position.copy(cell.sphere.center);
+  mesh.position.copy(sphere.center);
   mesh.frustumCulled = false;
   // Above the lines of the map and below the fog and the routes.
-  mesh.renderOrder = cell.source.tier === 'main' ? 2.3 : 2.2;
+  mesh.renderOrder = TIERS[tier].renderOrder;
   return mesh;
 }
 
-function release({ group }: Scene, cell: Cell) {
-  if (cell.mesh) {
-    group.remove(cell.mesh);
-    cell.mesh.geometry.dispose();
-  }
-  Object.assign(cell, { mesh: null, names: [], state: 'empty' });
+function release({ group, cells }: Scene, key: string) {
+  const mesh = cells.get(key)?.mesh;
+  cells.delete(key);
+  if (!mesh) return;
+  group.remove(mesh);
+  mesh.geometry.dispose();
 }
 
 const fadeAt = (spanKm: number, maxSpanKm: number) =>
   Math.min(1, Math.max(0, (maxSpanKm - spanKm) / (maxSpanKm * 0.3)));
 
-/** Streets of the areas that have them, with their names. Only the cells in view are drawn. */
-export function Streets({ labels }: { labels: RefObject<HTMLDivElement | null> }) {
+/** The roads of one pack. Only the cells in view are drawn. */
+function StreetTier({ tier, names }: { tier: Tier; names: RefObject<Record<Tier, StreetName[]>> }) {
   const { camera, gl, invalidate } = useThree();
-  const attempt = usePackStore((state) => state.attempts.streets);
+  const size = useThree((state) => state.size);
+  const attempt = usePackStore((state) => state.attempts[tier]);
   const scene = useMemo(() => buildScene(), []);
+  const source = useRef<{ pack: StreetPack; worker: Worker } | null>(null);
   const { street } = useMapStyle();
 
-  const worker = useMemo(() => ({ current: null as Worker | null }), []);
   useEffect(() => {
-    const thread = new Worker(new URL('./streets.worker.ts', import.meta.url), { type: 'module' });
-    thread.onmessage = ({ data: { id, lines } }: MessageEvent<StreetResponse>) => {
-      const cell = scene.cells[id];
-      if (cell?.state !== 'loading') return;
-      cell.mesh = buildMesh(scene, cell, lines);
+    const worker = new Worker(new URL('./streets.worker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data: { key, lines } }: MessageEvent<StreetResponse>) => {
+      const cell = scene.cells.get(key);
+      if (!cell || cell.mesh) return;
+      cell.mesh = buildMesh(scene, cell, lines, tier);
       cell.names = lines.names;
-      cell.state = 'ready';
       scene.group.add(cell.mesh);
       invalidate();
     };
-    worker.current = thread;
-    const stop = startPacks('streets', async (pack) => {
-      const cells = await readStreetPack(pack);
-      if (worker.current !== thread) return;
-      scene.cells.push(...cells.map(makeCell));
+    const shared = names.current;
+    let isStale = false;
+    const stop = startPacks(tier, async (blob) => {
+      const pack = await readStreetPack(blob);
+      if (isStale) return;
+      source.current = { pack, worker };
       invalidate();
     });
     return () => {
+      isStale = true;
       stop();
-      thread.terminate();
-      worker.current = null;
-      for (const cell of scene.cells) release(scene, cell);
-      scene.cells = [];
-      scene.names = [];
-      streetCover.share = 0;
+      worker.terminate();
+      source.current = null;
+      for (const key of scene.cells.keys()) release(scene, key);
+      shared[tier] = [];
+      if (tier === 'roads') streetCover.share = 0;
       invalidate();
     };
-  }, [scene, worker, attempt, invalidate]);
+  }, [scene, tier, names, attempt, invalidate]);
 
   useEffect(
     () => () => {
@@ -215,6 +227,20 @@ export function Streets({ labels }: { labels: RefObject<HTMLDivElement | null> }
   }, [scene, street, invalidate]);
 
   useShotFrame(({ center, spanKm }) => {
+    names.current[tier] = [];
+    if (!source.current) return;
+    const { pack, worker } = source.current;
+    const { lat, lng } = toLatLng(center);
+    const cellDegrees = pack.size / STEPS_PER_DEGREE;
+    const [column, row] = [Math.floor(lng / cellDegrees), Math.floor(lat / cellDegrees)];
+    if (tier === 'roads') {
+      const [covered, open] = COVER_SPAN_KM;
+      const share = Math.min(1, Math.max(0, (open - spanKm) / (open - covered)));
+      streetCover.share = pack.find(column, row) ? share : 0;
+    }
+    scene.group.visible = spanKm < TIERS[tier].maxSpanKm;
+    if (!scene.group.visible) return;
+
     const { uniforms } = scene.material;
     const near = Math.log2(NEAR_SPAN_KM);
     const scale = gl.getPixelRatio();
@@ -227,50 +253,60 @@ export function Streets({ labels }: { labels: RefObject<HTMLDivElement | null> }
       uniforms.alphas.value[level] = fadeAt(spanKm, MAX_SPAN_KM[level]);
     }
 
-    const { lat, lng } = toLatLng(center);
-    const isInside = scene.cells.some(({ source: { tier, x, y, size } }) => {
-      const [east, north] = [lng * 1e5 - x, lat * 1e5 - y];
-      return tier === 'main' && east >= 0 && east < size && north >= 0 && north < size;
-    });
-    const [covered, open] = COVER_SPAN_KM;
-    streetCover.share = isInside ? Math.min(1, Math.max(0, (open - spanKm) / (open - covered))) : 0;
-
     camera.updateMatrixWorld();
     const frustum = new Frustum().setFromProjectionMatrix(
       new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     );
+    // No part of the view is further away than this, also when the camera leans back.
+    const aspect = Math.max(size.width, size.height) / Math.min(size.width, size.height);
+    const rows = Math.ceil((spanKm * aspect) / KM_PER_DEGREE / cellDegrees) + 1;
+    const columns = Math.ceil(rows / Math.max(0.1, Math.cos((lat * Math.PI) / 180)));
     const now = performance.now();
-    const names: StreetName[] = [];
-    scene.cells.forEach((cell, id) => {
-      const isWanted =
-        spanKm < TIER_SPAN_KM[cell.source.tier] && frustum.intersectsSphere(cell.sphere);
-      if (cell.mesh) cell.mesh.visible = isWanted;
-      if (!isWanted) return;
-      cell.seenAt = now;
-      for (const name of cell.names) names.push(name);
-      if (cell.state !== 'empty') return;
-      cell.state = 'loading';
-      worker.current?.postMessage({ id, cell: cell.source } satisfies StreetRequest);
-    });
-    scene.names = names;
+    for (let c = column - columns; c <= column + columns; c++)
+      for (let r = row - rows; r <= row + rows; r++) {
+        const key = `${c} ${r}`;
+        let cell = scene.cells.get(key);
+        const square = { x: c * pack.size, y: r * pack.size, size: pack.size };
+        if (!cell) {
+          const data = pack.find(c, r);
+          if (!data) continue;
+          cell = makeCell(square);
+          if (!frustum.intersectsSphere(cell.sphere)) continue;
+          scene.cells.set(key, cell);
+          worker.postMessage({ key, square, data } satisfies StreetRequest);
+        }
+        if (!frustum.intersectsSphere(cell.sphere)) continue;
+        cell.seenAt = now;
+        for (const name of cell.names) names.current[tier].push(name);
+      }
 
-    const ready = scene.cells.filter(({ state }) => state === 'ready');
-    if (ready.length <= MAX_CELLS) return;
-    ready
-      .filter(({ seenAt }) => seenAt < now)
-      .sort((a, b) => a.seenAt - b.seenAt)
-      .slice(0, ready.length - MAX_CELLS)
-      .forEach((cell) => release(scene, cell));
+    for (const { mesh, seenAt } of scene.cells.values()) if (mesh) mesh.visible = seenAt === now;
+    if (scene.cells.size <= MAX_CELLS) return;
+    [...scene.cells]
+      .filter(([, { seenAt }]) => seenAt < now)
+      .sort(([, a], [, b]) => a.seenAt - b.seenAt)
+      .slice(0, scene.cells.size - MAX_CELLS)
+      .forEach(([key]) => release(scene, key));
   });
 
+  return <primitive object={scene.group} />;
+}
+
+/** Roads of Thailand with their names. The small ones are a large download, so they are a choice. */
+export function Streets({
+  hasSmall,
+  labels,
+}: {
+  hasSmall: boolean;
+  labels: RefObject<HTMLDivElement | null>;
+}) {
+  const camera = useThree((state) => state.camera) as PerspectiveCamera;
+  const names = useRef<Record<Tier, StreetName[]>>({ roads: [], streets: [] });
   return (
     <>
-      <primitive object={scene.group} />
-      <StreetNames
-        camera={camera as PerspectiveCamera}
-        container={labels}
-        namesInView={() => scene.names}
-      />
+      <StreetTier tier="roads" names={names} />
+      {hasSmall && <StreetTier tier="streets" names={names} />}
+      <StreetNames camera={camera} container={labels} names={names} />
     </>
   );
 }

@@ -1,6 +1,7 @@
 import type { PlaceKind, TransportMode } from '@/domain/types';
 import type { MapLayerName } from '@/globe/map-layers';
 import type { PackGroup } from '@/globe/map-packs';
+import type { StreetChoice } from '@/globe/street-store';
 import type { MapStyleName } from '@/globe/map-styles';
 import type { ImportFailure } from '@/import/messages';
 
@@ -111,10 +112,15 @@ export const copy = {
     packs: {
       geo: { name: 'Geo', failed: 'Sharp Geo pictures did not load.' },
       satellite: { name: 'Satellite', failed: 'Sharp Satellite pictures did not load.' },
-      streets: { name: 'Roads', failed: 'The roads did not load.' },
+      roads: { name: 'main roads', failed: 'The main roads did not load.' },
+      streets: { name: 'streets', failed: 'The small streets did not load.' },
     } satisfies Record<PackGroup, { name: string; failed: string }>,
-    details: 'Details',
-    streets: { name: 'Roads', hint: 'Streets and their names in Bangkok, loads 3 MB once' },
+    roads: 'Roads in Thailand',
+    streets: {
+      main: { name: 'Main roads', hint: 'With their names, loads 4 MB once' },
+      all: { name: 'All streets', hint: 'Sois too, loads another 34 MB once' },
+      off: { name: 'Off', hint: 'Only the coarse roads of the world map' },
+    } satisfies Record<StreetChoice, { name: string; hint: string }>,
     credit: '© OpenStreetMap contributors',
     retry: 'Try again',
     layer: 'Show',

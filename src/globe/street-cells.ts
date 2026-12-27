@@ -3,21 +3,25 @@ import { type Vec3, EARTH_RADIUS_KM, GLOBE_RADIUS, toUnit } from '@/domain/geo';
 /** From large to small: motorway, primary, secondary, tertiary, residential, and service road. */
 export const STREET_LEVELS = 6;
 /** Steps of the integer coordinates in one degree. */
-const SCALE = 1e5;
+export const STEPS_PER_DEGREE = 1e5;
 const RAD = Math.PI / 180;
 /** Long roads repeat their name after this distance. */
 const NAME_EVERY_METERS = 1500;
 /** The direction of a name comes from this much road to each side. */
 const NAME_REACH_METERS = 60;
 
-/** A square of the map. `x`, `y`, and `size` are integer coordinates. Large roads come in the tier `main`. */
-export type StreetCell = {
-  tier: 'main' | 'local';
-  x: number;
-  y: number;
+/** The corner and the side of a square of the map, in integer coordinates. */
+export type Square = { x: number; y: number; size: number };
+
+/** One pack of roads. `find` gives the zipped data of a cell, or null where there are no roads. */
+export type StreetPack = {
   size: number;
-  data: Blob;
+  count: number;
+  find: (column: number, row: number) => Blob | null;
 };
+
+/** More than any row number. */
+const KEY_BASE = 100_000;
 
 export type StreetName = {
   text: string;
@@ -35,34 +39,46 @@ export type StreetLines = {
   names: StreetName[];
 };
 
-const unitAt = (x: number, y: number) => toUnit(y / SCALE, x / SCALE);
+const unitAt = (x: number, y: number) => toUnit(y / STEPS_PER_DEGREE, x / STEPS_PER_DEGREE);
 
 /** The center of a cell in scene units. */
-export const centerOf = ({ x, y, size }: Pick<StreetCell, 'x' | 'y' | 'size'>): Vec3 => {
+export const centerOf = ({ x, y, size }: Square): Vec3 => {
   const [a, b, c] = unitAt(x + size / 2, y + size / 2);
   return [a * GLOBE_RADIUS, b * GLOBE_RADIUS, c * GLOBE_RADIUS];
 };
 
+export async function unzip(data: Blob): Promise<Uint8Array> {
+  const unzipped = data.stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(unzipped).arrayBuffer());
+}
+
 /** Reads the format that scripts/build-streets.mjs writes. */
-export async function readStreetPack(pack: Blob): Promise<StreetCell[]> {
-  const jsonLength = new DataView(await pack.slice(0, 4).arrayBuffer()).getUint32(0, true);
-  const start = 4 + jsonLength;
-  const index = JSON.parse(await pack.slice(4, start).text()) as (Omit<StreetCell, 'data'> & {
-    offset: number;
-    length: number;
-  })[];
-  return index.map(({ tier, x, y, size, offset, length }) => ({
-    tier,
-    x,
-    y,
+export async function readStreetPack(pack: Blob): Promise<StreetPack> {
+  const indexLength = new DataView(await pack.slice(0, 4).arrayBuffer()).getUint32(0, true);
+  let offset = 4 + indexLength;
+  const json = new TextDecoder().decode(await unzip(pack.slice(4, offset)));
+  const { size, cells } = JSON.parse(json) as { size: number; cells: number[] };
+  const ranges = new Map<number, [start: number, end: number]>();
+  for (let i = 0; i < cells.length; i += 3) {
+    const [column, row, length] = cells.slice(i, i + 3);
+    ranges.set(column * KEY_BASE + row, [offset, offset + length]);
+    offset += length;
+  }
+  return {
     size,
-    data: pack.slice(start + offset, start + offset + length),
-  }));
+    count: ranges.size,
+    find: (column, row) => {
+      const range = ranges.get(column * KEY_BASE + row);
+      return range ? pack.slice(...range) : null;
+    },
+  };
 }
 
 function placeNames(text: string, level: number, points: number[][]): StreetName[] {
-  const meterX = (EARTH_RADIUS_KM * 1000 * RAD * Math.cos((points[0][1] / SCALE) * RAD)) / SCALE;
-  const meterY = (EARTH_RADIUS_KM * 1000 * RAD) / SCALE;
+  const meterX =
+    (EARTH_RADIUS_KM * 1000 * RAD * Math.cos((points[0][1] / STEPS_PER_DEGREE) * RAD)) /
+    STEPS_PER_DEGREE;
+  const meterY = (EARTH_RADIUS_KM * 1000 * RAD) / STEPS_PER_DEGREE;
   const travelled = [0];
   for (let i = 1; i < points.length; i++) {
     const [dx, dy] = [points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]];
@@ -91,10 +107,7 @@ function placeNames(text: string, level: number, points: number[][]): StreetName
 }
 
 /** Expects the unzipped bytes of a cell. */
-export function decodeStreets(
-  bytes: Uint8Array,
-  cell: Pick<StreetCell, 'x' | 'y' | 'size'>,
-): StreetLines {
+export function decodeStreets(bytes: Uint8Array, cell: Square): StreetLines {
   let at = 0;
   const number = () => {
     let [value, factor] = [0, 1];
