@@ -212,6 +212,37 @@
   }
 }
 
+/* The vehicle left the view. The button jumps three times, and then only keeps its light. */
+.is-calling {
+  border-color: var(--ring);
+  box-shadow: 0 0 12px 1px color-mix(in srgb, var(--ring) 55%, transparent);
+}
+@keyframes call-jump {
+  0%,
+  45%,
+  100% {
+    translate: 0 0;
+  }
+  15% {
+    translate: 0 -6px;
+  }
+  32% {
+    translate: 0 -2px;
+  }
+}
+@keyframes call-glow {
+  50% {
+    box-shadow: 0 0 18px 3px color-mix(in srgb, var(--ring) 70%, transparent);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .is-calling {
+    animation:
+      call-jump 1.2s ease-out 3,
+      call-glow 2.4s ease-in-out infinite;
+  }
+}
+
 /* The native range input keeps keyboard and screen reader support. The track is a canvas behind it. */
 .scrubber {
   @apply m-0 cursor-pointer appearance-none bg-transparent outline-none;

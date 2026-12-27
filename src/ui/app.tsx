@@ -192,6 +192,17 @@ export function App() {
     return () => observer.disconnect();
   }, []);
 
+  const measureTop = useCallback((element: HTMLElement) => {
+    const observer = new ResizeObserver(() =>
+      setCovered({
+        top: element.offsetTop + element.offsetHeight,
+        edge: element.offsetLeft,
+      }),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
   const isInCountry = selection?.kind === 'progress' && selection.countryCode !== null;
   const leaveSelection = () => {
     if (isInCountry) return showProgress(null);
@@ -376,7 +387,10 @@ export function App() {
 
       {view && extent && (
         <>
-          <header className="pointer-events-none absolute top-(--edge-top) right-(--edge-right) left-(--edge-left) z-20 flex items-start justify-between gap-2 max-[350px]:gap-1 *:pointer-events-auto">
+          <header
+            ref={measureTop}
+            className="pointer-events-none absolute top-(--edge-top) right-(--edge-right) left-(--edge-left) z-20 flex items-start justify-between gap-2 max-[350px]:gap-1 *:pointer-events-auto"
+          >
             {!isFocusMode && (
               <div className="panel flex shrink-0 items-center gap-1 p-1 pl-2 sm:gap-2 sm:pl-3">
                 <Logo className="size-7" />
@@ -454,7 +468,7 @@ export function App() {
           >
             <div className="group/controls pointer-events-none! relative flex shrink-0 items-center justify-between *:pointer-events-auto">
               {isFocusMode ? (
-                <FollowButton />
+                <FollowButton view={view} />
               ) : (
                 <MapControls
                   view={view}

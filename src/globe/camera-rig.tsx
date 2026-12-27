@@ -168,7 +168,11 @@ export function CameraRig({ onClick }: { onClick: (x: number, y: number) => void
     if (Math.hypot(up, left) < 0.5 || isCalm) covered.current = target;
     else {
       const share = 1 - Math.exp(-step * 8);
-      covered.current = { bottom: bottom + up * share, right: right + left * share };
+      covered.current = {
+        ...target,
+        bottom: bottom + up * share,
+        right: right + left * share,
+      };
       invalidate();
     }
     centerInFreeSpace(camera, size.width, size.height, covered.current, viewStatus !== 'ready');

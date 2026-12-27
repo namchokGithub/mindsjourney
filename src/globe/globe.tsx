@@ -23,6 +23,7 @@ import { TripHighlight } from './trip-highlight';
 import { pickTrip } from './pick-trip';
 import { Fog } from './fog';
 import { Heatmap } from './heatmap';
+import { LostVehicleArrow, LostVehicleWatch } from './lost-vehicle';
 import { Markers } from './markers';
 import { type NamedPlace, Overlay } from './overlay';
 import { GLOBE_COLORS } from './palette';
@@ -72,6 +73,7 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
 
   const oldPicture = useRef<HTMLCanvasElement>(null);
   const labels = useRef<HTMLDivElement>(null);
+  const arrow = useRef<HTMLButtonElement>(null);
   const scaleBar = useRef<HTMLDivElement>(null);
   const scaleText = useRef<HTMLSpanElement>(null);
   const anchor = useRef<HTMLDivElement>(null);
@@ -149,6 +151,7 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
           )}
           {view && <Markers view={view} />}
           {view && <Vehicle view={view} badge={badge} />}
+          {view && <LostVehicleWatch view={view} arrow={arrow} />}
           <ClusterCounts container={labels} />
           <Overlay refs={refs} places={namedPlaces} selected={selected} />
         </Canvas>
@@ -182,6 +185,7 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
           {(hasStreets || hasPoi) && (
             // The license asks for this credit on the map.
             <a
+              data-over-globe
               href="https://www.openstreetmap.org/copyright"
               target="_blank"
               rel="noreferrer"
@@ -192,6 +196,7 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
           )}
         </div>
       </div>
+      {view && <LostVehicleArrow ref={arrow} view={view} />}
     </div>
   );
 }

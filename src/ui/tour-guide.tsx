@@ -22,6 +22,7 @@ export function TourGuide({ className, onAccept }: { className?: string; onAccep
   return (
     <AlertDialog>
       <AlertDialogTrigger
+        data-over-globe
         aria-label={copy.tour.again.open}
         className={cn(
           'cursor-pointer rounded-full outline-ring transition-transform duration-200 hover:scale-110 focus-visible:outline-2 active:scale-95 motion-reduce:transition-none',

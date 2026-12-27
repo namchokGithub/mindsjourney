@@ -11,22 +11,25 @@ import {
   shotToward,
 } from './camera-model';
 
+type Covered = { top: number; bottom: number; right: number; edge: number };
+
 /** The rig moves the camera toward `goal`. */
 export const useCameraStore = create<{
   goal: Shot;
   isFollowing: boolean;
-  /** How much of the window the panels cover, from the bottom and from the right side. */
-  covered: { bottom: number; right: number };
+  /** How much of the window the panels cover, from each of these sides. `edge` is
+   * the space that the controls keep to the left and right, because of a notch. */
+  covered: Covered;
 }>(() => ({
   goal: { center: toUnit(15, 95), spanKm: WORLD_SPAN_KM },
   isFollowing: true,
-  covered: { bottom: 0, right: 0 },
+  covered: { top: 0, bottom: 0, right: 0, edge: 0 },
 }));
 
 const { getState, setState } = useCameraStore;
 
 export const setFollowing = (isFollowing: boolean) => setState({ isFollowing });
-export const setCovered = (part: Partial<{ bottom: number; right: number }>) =>
+export const setCovered = (part: Partial<Covered>) =>
   setState(({ covered }) => ({ covered: { ...covered, ...part } }));
 /** Used by the follow logic, so it does not stop the follow. */
 export const steerTo = (goal: Shot) => setState({ goal });

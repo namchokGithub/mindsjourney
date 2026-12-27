@@ -2,6 +2,10 @@ import { Globe2, Layers, LocateFixed, Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { copy } from '@/copy';
+import { followVehicle, useLostVehicleStore } from '@/globe/lost-vehicle';
+import { usePlaybackStore } from '@/playback/store';
+import { vehicleAt } from '@/view/vehicle-at';
+import { ModeIcon } from './mode-icon';
 import { setFollowing, showCap, useCameraStore, zoomBy } from '@/globe/camera-store';
 import type { JourneyView } from '@/view/types';
 import { MapPanel, ResetMapButton } from './map-panel';
@@ -42,13 +46,22 @@ function MapPopover({
   );
 }
 
-/** Shown after the user moved the camera away from the playback. */
-export function FollowButton() {
+/** Shown after the user moved the camera away from the playback. It calls when the vehicle is lost. */
+export function FollowButton({ view }: { view: JourneyView }) {
+  const isLost = useLostVehicleStore((state) => state.isLost);
+  const mode = usePlaybackStore(({ seconds }) => vehicleAt(view, seconds)?.mode);
   const isFollowing = useCameraStore((state) => state.isFollowing);
   if (isFollowing) return null;
   return (
-    <Button data-follow size="sm" variant="secondary" onClick={() => setFollowing(true)}>
-      <LocateFixed />
+    <Button
+      data-follow
+      size="sm"
+      variant="secondary"
+      aria-label={isLost ? copy.camera.followLost : copy.camera.follow}
+      className={isLost ? 'is-calling' : undefined}
+      onClick={() => followVehicle(view)}
+    >
+      {isLost && mode ? <ModeIcon mode={mode} className="mx-1 size-4" /> : <LocateFixed />}
       <span className="max-sm:sr-only max-md:group-data-side/stack:sr-only">
         {copy.camera.follow}
       </span>
@@ -129,7 +142,7 @@ export function MapControls({
         )}
         <VehicleMenu />
       </div>
-      <FollowButton />
+      <FollowButton view={view} />
     </div>
   );
 }

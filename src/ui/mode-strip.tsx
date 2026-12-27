@@ -27,6 +27,7 @@ export function ModeStrip({
   return (
     <div
       role="group"
+      data-over-globe
       aria-label={copy.stats.transport}
       // The rest of the height belongs to the top bar and the space around the panels.
       style={{ maxHeight: `calc(100dvh - ${coveredBottom}px - 5.25rem - var(--edge-top))` }}

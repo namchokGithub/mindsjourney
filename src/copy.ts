@@ -207,6 +207,7 @@ export const copy = {
     zoomOut: 'Zoom out',
     showAll: 'Show the whole journey',
     follow: 'Follow',
+    followLost: 'Follow the vehicle, which is out of view',
   },
   vehicle: {
     label: 'Vehicle style',

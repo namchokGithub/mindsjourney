@@ -9,6 +9,7 @@ import {
 import { TRANSPORT_MODES, type TransportMode } from '@/domain/types';
 import { makeVehicleMaterial } from './vehicle-material';
 import { modelOf } from './vehicle-models';
+import { TURNS } from './model-pictures';
 
 /** Sharp at 40 pixels on a phone with three device pixels for each one. */
 const PIXELS = 128;
@@ -21,6 +22,8 @@ const CORNER: Angle = { turn: 40 * RAD, tilt: 55 * RAD };
 const SIDE: Angle = { turn: 90 * RAD, tilt: 82 * RAD };
 /** Seen from the side, people are tall and vehicles are long. This keeps people from towering. */
 const MAX_SIDE_HEIGHT = 0.7;
+/** One of the turned pictures, which are shown at about 32 pixels. */
+const TURNED_PIXELS = 96;
 const PAUSE_MS = 30;
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
@@ -52,6 +55,7 @@ function frame(camera: OrthographicCamera, { attributes }: BufferGeometry, isSid
 /** Draws each model once, with a pause after each one, so that the page stays responsive. */
 export async function drawModels(
   onPictures: (mode: TransportMode, corner: string, side: string) => void,
+  onTurned: (mode: TransportMode, strip: string) => void,
 ) {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
   const material = makeVehicleMaterial();
@@ -69,10 +73,40 @@ export async function drawModels(
     shape.dispose();
     return renderer.domElement.toDataURL();
   };
+  /** All directions next to each other in one picture. The first one goes right, then clockwise. */
+  const drawTurned = (mode: TransportMode) => {
+    const strip = document.createElement('canvas');
+    strip.width = TURNED_PIXELS * TURNS;
+    strip.height = TURNED_PIXELS;
+    const context = strip.getContext('2d');
+    const shape = modelOf(mode).shape.clone().center();
+    shape.computeBoundingSphere();
+    const half = shape.boundingSphere?.radius ?? 1;
+    const mesh = new Mesh(shape, material);
+    aim(camera, CORNER.tilt);
+    Object.assign(camera, { left: -half, right: half, bottom: -half, top: half });
+    camera.updateProjectionMatrix();
+    scene.add(mesh);
+    for (let i = 0; i < TURNS; i++) {
+      const angle = (i / TURNS) * 2 * Math.PI;
+      // The camera sees the ground at a slant, so the way down the picture is longer on the ground.
+      mesh.rotation.y = Math.atan2(Math.cos(angle), Math.sin(angle) / Math.cos(CORNER.tilt));
+      renderer.render(scene, camera);
+      context?.drawImage(renderer.domElement, i * TURNED_PIXELS, 0);
+    }
+    scene.remove(mesh);
+    shape.dispose();
+    return strip.toDataURL();
+  };
   try {
     renderer.setSize(PIXELS, PIXELS, false);
     for (const mode of TRANSPORT_MODES) {
       onPictures(mode, draw(mode, CORNER), draw(mode, SIDE));
+      await pause();
+    }
+    renderer.setSize(TURNED_PIXELS, TURNED_PIXELS, false);
+    for (const mode of TRANSPORT_MODES) {
+      onTurned(mode, drawTurned(mode));
       await pause();
     }
   } finally {
