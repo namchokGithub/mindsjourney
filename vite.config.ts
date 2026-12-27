@@ -29,10 +29,9 @@ const contentSecurityPolicy: Plugin = {
   ],
 };
 
-/** The preview that chat apps show for a link. They never see the card, because it is after the `#`. */
+/** The preview that chat apps show for a link. They never see the recap, because it is after the `#`. */
 const TITLE = 'MindsJourney';
-const DESCRIPTION =
-  'See this journey on a card, or replay your own Google Maps Timeline on a globe.';
+const DESCRIPTION = 'See this Journey Recap, or replay your own Google Maps Timeline on a globe.';
 
 const linkPreview: Plugin = {
   name: 'link-preview',

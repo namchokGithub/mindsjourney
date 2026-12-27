@@ -24,8 +24,8 @@ Shared instructions for AI coding agents working in this repository, regardless 
 - Select a date range and display recorded travel paths and visited locations on a 3D globe.
 - Animate camera movement and travel routes chronologically.
 - Control playback with play, pause, restart, speed, and timeline scrubbing.
-- Make a picture of the routes to share, without home and work.
-- Make a link that holds a share card in itself, always without home and work.
+- Make a Journey Recap, a picture of the routes to share, without home and work.
+- Make a link that holds a Journey Recap in itself, always without home and work.
 - Display travel statistics, including distance, visited locations, and transportation types.
 - Show every day of the whole timeline in a calendar, and open a day, month, or year from it.
 
@@ -58,7 +58,7 @@ Deliver a reliable import pipeline and smooth, interactive travel visualization 
 - **Database & Storage:** IndexedDB through Dexie.js
 - **Validation:** Zod
 - **3D Visualization:** Three.js, React Three Fiber, three-globe
-- **Share Card:** d3-geo and canvas
+- **Journey Recap:** d3-geo and canvas
 - **Map Data:** Natural Earth as locally bundled GeoJSON
 - **Animation:** GSAP
 - **Background Processing:** Web Workers
@@ -111,7 +111,7 @@ mindsjourney/
     import/         # Import worker and its store
     view/           # Worker that turns stored records into what the UI draws
     globe/          # React Three Fiber scene, camera and labels
-    share/          # Share card: route selection, hidden places, layout, canvas, SVG, links
+    share/          # Journey Recap: route selection, hidden places, layout, canvas, SVG, links
     playback/       # Playback state machine and GSAP clock
     ui/             # Panels and controls
     components/ui/  # shadcn/ui components

@@ -99,7 +99,7 @@ export function App() {
     // Without a journey there is nothing to focus on.
     setIsFocusMode(isOn && useViewStore.getState().view !== null);
   }, []);
-  /** The open share card. Without a trip it shows the whole date range. */
+  /** The open Journey Recap. Without a trip it shows the whole date range. */
   const [share, setShare] = useState<{ trip: TripRange | null } | null>(null);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const closeCalendar = useCallback(() => setIsCalendarOpen(false), []);
