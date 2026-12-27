@@ -17,6 +17,8 @@ export type MapStyle = {
   label: string;
   border: LineLook;
   detail: Record<DetailLayerName, LineLook>;
+  /** From the largest roads to the smallest, and the names on them. */
+  street: { large: string; small: string; name: string };
 };
 
 export const DARK_SURFACE: FlatSurface = { kind: 'flat', sea: '#050a15', land: '#111c31' };
@@ -24,6 +26,7 @@ export const DARK_SURFACE: FlatSurface = { kind: 'flat', sea: '#050a15', land: '
 export const MAP_STYLES = {
   dark: {
     surface: DARK_SURFACE,
+    street: { large: '#50658f', small: '#33435f', name: '#a9b8d4' },
     label: '#9db1d3',
     border: { color: '#33507c', opacity: 1 },
     detail: {
@@ -37,6 +40,7 @@ export const MAP_STYLES = {
   },
   geo: {
     surface: { kind: 'picture', file: 'relief.webp', tint: '#646c7c' },
+    street: { large: '#8b8473', small: '#69665c', name: '#f3ecdc' },
     label: '#e3eaf6',
     border: { color: '#e9e4d4', opacity: 0.45 },
     // Rivers and shores are off by up to a few hundred meters, which shows on the sharp relief.
@@ -51,6 +55,7 @@ export const MAP_STYLES = {
   },
   satellite: {
     surface: { kind: 'picture', file: 'satellite.webp', tint: '#a4a8b0' },
+    street: { large: '#827d70', small: '#625f57', name: '#ffffff' },
     label: '#eef3fb',
     border: { color: '#ffffff', opacity: 0.35 },
     // These lines are off by up to a few hundred meters, which shows next to the sharp pictures.
@@ -65,6 +70,7 @@ export const MAP_STYLES = {
   },
   mono: {
     surface: { kind: 'flat', sea: '#080808', land: '#1b1b1b' },
+    street: { large: '#565656', small: '#333333', name: '#b5b5b5' },
     label: '#b4b4b4',
     border: { color: '#565656', opacity: 1 },
     detail: {

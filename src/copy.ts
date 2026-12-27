@@ -1,5 +1,6 @@
 import type { PlaceKind, TransportMode } from '@/domain/types';
 import type { MapLayerName } from '@/globe/map-layers';
+import type { PackGroup } from '@/globe/map-packs';
 import type { MapStyleName } from '@/globe/map-styles';
 import type { ImportFailure } from '@/import/messages';
 
@@ -107,7 +108,14 @@ export const copy = {
     } satisfies Record<MapStyleName, { name: string; hint: string }>,
     loading: (style: string) => `Loading ${style}`,
     loaded: (done: number, total: number) => `${done} of ${total} MB`,
-    failed: (style: string) => `Sharp ${style} pictures did not load.`,
+    packs: {
+      geo: { name: 'Geo', failed: 'Sharp Geo pictures did not load.' },
+      satellite: { name: 'Satellite', failed: 'Sharp Satellite pictures did not load.' },
+      streets: { name: 'Roads', failed: 'The roads did not load.' },
+    } satisfies Record<PackGroup, { name: string; failed: string }>,
+    details: 'Details',
+    streets: { name: 'Roads', hint: 'Streets and their names in Bangkok, loads 3 MB once' },
+    credit: '© OpenStreetMap contributors',
     retry: 'Try again',
     layer: 'Show',
     layers: {

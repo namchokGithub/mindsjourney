@@ -1,6 +1,7 @@
 import { Canvas } from '@react-three/fiber';
 import { type CSSProperties, useCallback, useMemo, useRef, useState } from 'react';
 import type { PerspectiveCamera } from 'three';
+import { copy } from '@/copy';
 import { toUnit } from '@/domain/geo';
 import type { LatLng } from '@/domain/types';
 import { cn } from '@/lib/utils';
@@ -26,6 +27,8 @@ import { type NamedPlace, Overlay } from './overlay';
 import { GLOBE_COLORS } from './palette';
 import { Routes } from './routes';
 import { SharpGround } from './sharp-ground';
+import { useStreetsStore } from './street-store';
+import { Streets } from './streets';
 import { ShotContext } from './use-shot-frame';
 
 const PICK_PIXELS = 18;
@@ -42,7 +45,8 @@ type GlobeProps = {
 
 export default function Globe({ namedPlaces, selected, canSelect, onError }: GlobeProps) {
   const view = useViewStore((state) => state.view);
-  const { label } = useMapStyle();
+  const { label, street } = useMapStyle();
+  const hasStreets = useStreetsStore((state) => state.name) === 'on';
   const style = useMapStyleStore((state) => state.name);
   const layer = useMapLayerStore((state) => state.name);
   const selection = useViewStore((state) => state.selection);
@@ -101,7 +105,7 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
         'absolute inset-0 overflow-hidden transition-opacity duration-700 motion-reduce:transition-none',
         !isReady && 'opacity-0',
       )}
-      style={{ '--map-label': label } as CSSProperties}
+      style={{ '--map-label': label, '--map-street': street.name } as CSSProperties}
     >
       <ShotContext value={shot}>
         <Canvas
@@ -120,6 +124,7 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
           <CameraRig onClick={handleClick} />
           <Earth hasDetail={() => hasDetail.current} onReady={handleReady} onError={onError} />
           {(style === 'geo' || style === 'satellite') && <SharpGround key={style} style={style} />}
+          {hasStreets && <Streets labels={labels} />}
           <Detail onReady={() => (hasDetail.current = true)} />
           {view && layer === 'heatmap' && <Heatmap view={view} />}
           {view && layer === 'exploration' && <Fog view={view} />}
@@ -140,13 +145,27 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
         )}
       </div>
       <div
-        aria-hidden
         hidden={!view}
         className="pointer-events-none absolute left-4 text-xs text-(--map-label)"
         style={{ bottom: coveredBottom + SCALE_BAR_GAP }}
       >
-        <span ref={scaleText} className="tabular-nums" />
-        <div ref={scaleBar} className="mt-1 h-1 border border-t-0 border-current opacity-70" />
+        <div className="flex items-end gap-4">
+          <div aria-hidden>
+            <span ref={scaleText} className="tabular-nums" />
+            <div ref={scaleBar} className="mt-1 h-1 border border-t-0 border-current opacity-70" />
+          </div>
+          {hasStreets && (
+            // The license asks for this credit on the map.
+            <a
+              href="https://www.openstreetmap.org/copyright"
+              target="_blank"
+              rel="noreferrer"
+              className="pointer-events-auto rounded-sm bg-background/70 px-1 py-0.5 leading-none underline-offset-2 outline-ring hover:underline focus-visible:outline-2"
+            >
+              {copy.map.credit}
+            </a>
+          )}
+        </div>
       </div>
     </div>
   );

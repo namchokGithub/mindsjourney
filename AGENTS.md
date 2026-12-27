@@ -78,6 +78,7 @@ pnpm format        # Format with Prettier
 pnpm map-data      # Download Natural Earth and rebuild public/map/
 pnpm relief        # Download the relief for the Geo style, about 0.5 GB (macOS, needs cwebp and dwebp)
 pnpm satellite     # Download the pictures for the Satellite style, about 2 GB (macOS, needs cwebp)
+pnpm streets       # Download the OpenStreetMap extract of Thailand, about 0.3 GB, and rebuild the roads (Node 24)
 pnpm sample-data   # Rebuild the synthetic sample in public/sample/
 ```
 

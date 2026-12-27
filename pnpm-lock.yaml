@@ -69,6 +69,9 @@ importers:
         specifier: ~5.1.1
         version: 5.1.1(@types/react@19.3.4)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
     devDependencies:
+      '@osmix/pbf':
+        specifier: ~0.1.0
+        version: 0.1.0
       '@tailwindcss/vite':
         specifier: ~4.3.5
         version: 4.3.5(vite@8.4.6(@types/node@22.20.8)(jiti@2.7.0)(terser@5.51.4))
@@ -796,6 +799,10 @@ packages:
   '@opentelemetry/api@1.9.1':
     resolution: {integrity: sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q==}
     engines: {node: '>=8.0.0'}
+
+  '@osmix/pbf@0.1.0':
+    resolution: {integrity: sha512-qVxlOl1Iun4knY7GSUWUv8aeGz4zqPdGObyuwP5J2EEheJ5B1EPsfZsP6ZKSLWZlVmKnEWewppboV1mW3KSTYg==}
+    engines: {node: '>=24'}
 
   '@oxc-project/types@0.164.0':
     resolution: {integrity: sha512-1JjEcP70HexWwqyVcprAljkmeuPuX455ayiUrqnbXEt3NeN/N0+qxCkln3Gywccyd625TfmrqY3nwoLyKO6r6g==}
@@ -5103,6 +5110,8 @@ snapshots:
       fastq: 1.20.5
 
   '@opentelemetry/api@1.9.1': {}
+
+  '@osmix/pbf@0.1.0': {}
 
   '@oxc-project/types@0.164.0': {}
 

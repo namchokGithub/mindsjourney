@@ -9,6 +9,7 @@ import {
   DETAIL_SPAN_KM,
 } from './detail-layers';
 import { useMapStyle } from './map-styles';
+import { streetCover } from './street-store';
 import { useShotFrame } from './use-shot-frame';
 
 const LOAD_RADIUS = 1800 / EARTH_RADIUS_KM;
@@ -79,7 +80,9 @@ export function Detail({ onReady }: { onReady: () => void }) {
     for (const { name, lines, material, maxSpanKm } of layers) {
       const fade = Math.min(1, Math.max(0, (maxSpanKm - spanKm) / (maxSpanKm * 0.35)));
       lines.visible = fade > 0 && lines.geometry.hasAttribute('position');
-      material.opacity = detail[name].opacity * fade;
+      // The streets show the same roads in the right place.
+      const uncovered = name === 'roads' ? 1 - streetCover.share : 1;
+      material.opacity = detail[name].opacity * fade * uncovered;
     }
     if (spanKm > DETAIL_SPAN_KM) return;
     const last = requested.current.center;

@@ -5,9 +5,10 @@ import { copy } from '@/copy';
 import { setFollowing, showCap, useCameraStore, zoomBy } from '@/globe/camera-store';
 import { MAP_LAYER_NAMES, setMapLayer, useMapLayerStore } from '@/globe/map-layers';
 import { MAP_STYLE_NAMES, setMapStyle, useMapStyleStore } from '@/globe/map-styles';
+import { setStreets, useStreetsStore } from '@/globe/street-store';
 import { cn } from '@/lib/utils';
 import type { JourneyView } from '@/view/types';
-import { PictureStatus } from './picture-status';
+import { PackStatus } from './pack-status';
 
 function Choices<Name extends string>({
   title,
@@ -41,6 +42,42 @@ function Choices<Name extends string>({
   );
 }
 
+function StreetsSwitch() {
+  const isOn = useStreetsStore((state) => state.name) === 'on';
+  return (
+    <div role="group" aria-label={copy.map.details} className="flex flex-col gap-1">
+      <h3 className="text-xs font-medium text-muted-foreground">{copy.map.details}</h3>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={isOn}
+        aria-label={copy.map.streets.name}
+        onClick={() => setStreets(isOn ? 'off' : 'on')}
+        className="row-button mx-0 flex w-full items-center gap-3 text-left"
+      >
+        <span className="flex-1">
+          <span className="block font-medium">{copy.map.streets.name}</span>
+          <span className="block text-xs text-muted-foreground">{copy.map.streets.hint}</span>
+        </span>
+        <span
+          aria-hidden
+          className={cn(
+            'flex h-5 w-9 shrink-0 rounded-full p-0.5 transition-colors',
+            isOn ? 'bg-ring' : 'bg-white/15',
+          )}
+        >
+          <span
+            className={cn(
+              'size-4 rounded-full bg-foreground transition-transform motion-reduce:transition-none',
+              isOn && 'translate-x-4',
+            )}
+          />
+        </span>
+      </button>
+    </div>
+  );
+}
+
 function MapPicker() {
   const style = useMapStyleStore((state) => state.name);
   const layer = useMapLayerStore((state) => state.name);
@@ -63,6 +100,7 @@ function MapPicker() {
           current={style}
           onChoose={setMapStyle}
         />
+        <StreetsSwitch />
         <Choices
           title={copy.map.layer}
           names={MAP_LAYER_NAMES}
@@ -92,7 +130,7 @@ export function MapControls({ view }: { view: JourneyView }) {
   return (
     <div className="relative flex items-center gap-2">
       {/* Above the scale bar. Out of the flow, so that the globe does not move for it. */}
-      <PictureStatus className="absolute bottom-full left-0 mb-12" />
+      <PackStatus className="absolute bottom-full left-0 mb-12" />
       <div className="panel flex p-1">
         <Button
           size="icon-sm"

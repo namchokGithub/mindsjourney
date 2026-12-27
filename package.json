@@ -18,6 +18,7 @@
     "map-data": "node scripts/build-map-data.mjs",
     "relief": "sh scripts/build-relief.sh && node scripts/build-relief-detail.mjs",
     "satellite": "sh scripts/build-satellite.sh && node scripts/build-satellite-detail.mjs && node scripts/build-satellite-region.mjs",
+    "streets": "node scripts/build-streets.mjs",
     "sample-data": "node scripts/build-sample.mjs"
   },
   "dependencies": {
@@ -43,6 +44,7 @@
     "zustand": "~5.1.1"
   },
   "devDependencies": {
+    "@osmix/pbf": "~0.1.0",
     "@tailwindcss/vite": "~4.3.5",
     "@types/node": "^22.20.8",
     "@types/react": "~19.3.4",

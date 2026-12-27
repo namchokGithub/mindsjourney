@@ -13,8 +13,8 @@ import {
 } from 'three';
 import { type Vec3, GLOBE_RADIUS, angleBetween, toUnit } from '@/domain/geo';
 import { MAP_STYLES } from './map-styles';
-import { type PackImage, type SharpStyleName, loadPacks } from './picture-pack';
-import { setPictureDownload, usePictureStore } from './picture-store';
+import { startPacks, usePackStore } from './pack-store';
+import { type PackImage, readPack } from './picture-pack';
 import { useShotFrame } from './use-shot-frame';
 
 /** Share of a picture over which its border fades into the ground around it. */
@@ -121,38 +121,26 @@ function release(patch: Patch) {
 }
 
 /** Sharper pictures of Thailand over the picture of the world. */
-export function SharpGround({ style }: { style: SharpStyleName }) {
+export function SharpGround({ style }: { style: 'geo' | 'satellite' }) {
   const { camera, gl, invalidate } = useThree();
   const size = useThree((state) => state.size);
-  const attempt = usePictureStore((state) => state.attempt);
-  const scene = useMemo(() => ({ group: new Group(), patches: [] as Patch[], isGone: false }), []);
+  const attempt = usePackStore((state) => state.attempts[style]);
+  const scene = useMemo(() => ({ group: new Group(), patches: [] as Patch[] }), []);
 
   useEffect(() => {
-    scene.isGone = false;
-    const controller = new AbortController();
-    const { signal } = controller;
+    let isStale = false;
     // Without any pack the picture of the world stays, for example when the first use is offline.
-    void loadPacks(style, {
-      signal,
-      onLoad: (images) => {
-        if (signal.aborted) return;
-        const patches = images.map(makePatch);
-        scene.patches.push(...patches);
-        scene.group.add(...patches.map(({ mesh }) => mesh));
-        invalidate();
-      },
-      onProgress: (loadedBytes, totalBytes) => {
-        if (signal.aborted) return;
-        setPictureDownload({ status: 'loading', style, loadedBytes, totalBytes });
-      },
-    }).then((isComplete) => {
-      if (signal.aborted) return;
-      setPictureDownload(isComplete ? { status: 'idle' } : { status: 'failed', style });
+    const stop = startPacks(style, async (pack) => {
+      const images = await readPack(pack);
+      if (isStale) return;
+      const patches = images.map(makePatch);
+      scene.patches.push(...patches);
+      scene.group.add(...patches.map(({ mesh }) => mesh));
+      invalidate();
     });
     return () => {
-      controller.abort();
-      setPictureDownload({ status: 'idle' });
-      scene.isGone = true;
+      isStale = true;
+      stop();
       for (const patch of scene.patches) {
         release(patch);
         patch.mesh.geometry.dispose();

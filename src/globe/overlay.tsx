@@ -7,6 +7,7 @@ import { fetchCities } from '@/places/map-files';
 import { diameterOf, drawn } from './cluster-store';
 import { niceDistance } from './camera-model';
 import { project } from './camera-rig';
+import { type LabelBox, labelSpace } from './label-space';
 import { useShotFrame } from './use-shot-frame';
 
 const MAX_LABELS = 28;
@@ -76,7 +77,7 @@ export function Overlay({
   }, [places, cities, selected, invalidate]);
 
   const pick = (spanKm: number) => {
-    const taken: { x: number; y: number; width: number }[] = [];
+    const taken: LabelBox[] = [];
     const picked: Label[] = [];
     // A place inside a cluster has no dot of its own, so it gets no name either.
     const absorbed = new Set<string>();
@@ -109,6 +110,7 @@ export function Overlay({
       taken.push({ ...at, width });
       picked.push(label);
     }
+    labelSpace.boxes = taken;
     const previous = new Map(shown.current.map((entry) => [entry.label, entry]));
     shown.current = picked.map((label) => {
       const existing = previous.get(label);
@@ -141,7 +143,8 @@ export function Overlay({
     const km = niceDistance(kmPerPixel * SCALE_BAR_PIXELS);
     if (refs.scaleBar.current) refs.scaleBar.current.style.width = `${km / kmPerPixel}px`;
     if (refs.scaleText.current)
-      refs.scaleText.current.textContent = `${km.toLocaleString('en-GB')} km`;
+      refs.scaleText.current.textContent =
+        km < 1 ? `${Math.round(km * 1000)} m` : `${km.toLocaleString('en-GB')} km`;
 
     const card = refs.anchor.current;
     if (!card) return;

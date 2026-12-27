@@ -13,9 +13,10 @@ import {
 /** `spanKm` is the width of ground that fits the smaller side of the viewport. */
 export type Shot = { center: Vec3; spanKm: number };
 
-/** The follow camera never goes closer, because the map has no streets. */
+/** The follow camera never goes closer, because most of the map has no streets. */
 export const MIN_FOLLOW_SPAN_KM = 20;
-export const MIN_SPAN_KM = 4;
+/** Close enough to read the names of small streets on a phone. */
+export const MIN_SPAN_KM = 1;
 export const WORLD_SPAN_KM = 16_000;
 export const FIELD_OF_VIEW = 45;
 

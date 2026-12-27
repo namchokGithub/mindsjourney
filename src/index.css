@@ -95,6 +95,12 @@
   .globe-count {
     @apply absolute top-0 left-0 text-[0.6875rem] leading-none font-semibold text-background tabular-nums will-change-transform;
   }
+  .globe-street {
+    @apply absolute top-0 left-0 text-[0.6875rem] leading-none whitespace-nowrap text-(--map-street) will-change-transform;
+    text-shadow:
+      0 0 3px #04070f,
+      0 0 2px #04070f;
+  }
   .globe-label-place::before {
     content: none;
   }
