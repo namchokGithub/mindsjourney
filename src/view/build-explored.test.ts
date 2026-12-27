@@ -2,12 +2,12 @@ import { expect, it } from 'vitest';
 import { GLOBE_RADIUS, toUnit } from '@/domain/geo';
 import { type LatLng, type TransportMode, TRANSPORT_MODES } from '@/domain/types';
 import { buildExplored } from './build-explored';
-import type { JourneyItem, SegmentSet } from './types';
+import type { JourneyItem, PlaceSummary, SegmentSet } from './types';
 
 /** Degrees of latitude in 100 km. */
 const NORTH_100_KM = 100 / 111.195;
 
-function makeSet(lines: [LatLng, LatLng, TransportMode?][]): SegmentSet {
+function makeSet(lines: [LatLng, LatLng, TransportMode?][], trips = 1): SegmentSet {
   return {
     positions: Float32Array.from(
       lines.flatMap(([a, b]) =>
@@ -19,7 +19,7 @@ function makeSet(lines: [LatLng, LatLng, TransportMode?][]): SegmentSet {
     ends: Float64Array.from(lines, (_, i) => i + 1),
     modes: Uint8Array.from(lines, ([, , mode = 'car']) => TRANSPORT_MODES.indexOf(mode)),
     items: Uint32Array.from(lines, (_, i) => i),
-    trips: new Float32Array(lines.length),
+    trips: new Float32Array(lines.length).fill(trips),
   };
 }
 
@@ -74,4 +74,55 @@ it('ignores the path of a flight but keeps both ends of the trip', () => {
   expect([...starts]).toEqual([0, 1]);
   expect(km2).toBeGreaterThan(1);
   expect(km2).toBeLessThan(2.4);
+});
+
+it.each([
+  [2, 1],
+  [8, 2],
+  [500, 3],
+])('makes a road with %i trips %i km wide', (trips, widthKm) => {
+  const road = makeSet(
+    [
+      [
+        { lat: 13, lng: 100 },
+        { lat: 13 + NORTH_100_KM, lng: 100 },
+      ],
+    ],
+    trips,
+  );
+  within(buildExplored(road, [], []).km2, 100 * widthKm, 0.06);
+});
+
+const HOUR = 3_600_000;
+const HOME: PlaceSummary = {
+  placeKey: 'home',
+  at: { lat: 13, lng: 100 },
+  kind: 'home',
+  countryCode: null,
+  nearestCity: null,
+  visits: 2,
+  milliseconds: 0,
+  firstVisit: 0,
+};
+const stay = (startHour: number, endHour: number): JourneyItem => ({
+  kind: 'visit',
+  placeKey: 'home',
+  start: startHour * HOUR,
+  end: endHour * HOUR,
+  utcOffsetMinutes: 0,
+  cap: { center: toUnit(13, 100), radius: 0 },
+});
+const circle = (radiusKm: number) => Math.PI * radiusKm ** 2;
+
+it('gives a place more ground for every hour, up to 5 km', () => {
+  const areaAfter = (...stays: JourneyItem[]) => buildExplored(makeSet([]), stays, [HOME]).km2;
+  within(areaAfter(stay(0, 0.1)), circle(0.51), 0.1);
+  within(areaAfter(stay(0, 30)), circle(2), 0.05);
+  within(areaAfter(stay(0, 10), stay(20, 40)), circle(2), 0.05);
+  within(areaAfter(stay(0, 9000)), circle(5), 0.03);
+});
+
+it('lets a place grow from visit to visit', () => {
+  const { radiiKm } = buildExplored(makeSet([]), [stay(0, 6), stay(10, 34)], [HOME]);
+  expect([...radiiKm]).toEqual([0.5, 1, 1, 2]);
 });

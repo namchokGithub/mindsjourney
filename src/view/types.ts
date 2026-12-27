@@ -23,6 +23,8 @@ export type SegmentSet = {
 export type Explored = {
   /** x, y, z of both ends of each line. */
   positions: Float32Array;
+  /** How far the ground is explored around each line, at its start time and at its end time. */
+  radiiKm: Float32Array;
   starts: Float64Array;
   ends: Float64Array;
   km2: number;

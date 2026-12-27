@@ -24,8 +24,11 @@ import { renderOffscreen } from './offscreen';
 import { FOG_COLORS } from './palette';
 import { useShotFrame } from './use-shot-frame';
 
-const RADIUS = (EXPLORED_RADIUS_KM / EARTH_RADIUS_KM) * GLOBE_RADIUS;
-/** Keeps explored ground visible when 500 m is less than a pixel. */
+const KM = GLOBE_RADIUS / EARTH_RADIUS_KM;
+/**
+ * Keeps explored ground visible when 500 m is less than a pixel. A larger reach gets more, so that
+ * long stays stand out from far away too.
+ */
 const MIN_RADIUS_PIXELS = 6;
 
 /** One quad per line, wide enough for a round brush that moves from one end to the other. */
@@ -33,6 +36,7 @@ const BRUSH_VERTEX = `
 attribute vec3 from;
 attribute vec3 to;
 attribute vec2 times;
+attribute vec2 radiiKm;
 uniform float now;
 uniform vec2 viewport;
 varying vec2 vAt;
@@ -58,7 +62,9 @@ void main() {
   vec2 start = a.xy / a.w * viewport * 0.5;
   vec2 end = b.xy / b.w * viewport * 0.5;
   float scale = projectionMatrix[1][1] * viewport.y * 0.5 / min(a.w, b.w);
-  vRadius = max(${MIN_RADIUS_PIXELS.toFixed(1)}, ${RADIUS.toFixed(6)} * scale);
+  float km = mix(radiiKm.x, radiiKm.y, played);
+  float least = ${MIN_RADIUS_PIXELS.toFixed(1)} * sqrt(km / ${EXPLORED_RADIUS_KM.toFixed(1)});
+  vRadius = max(least, km * ${KM.toFixed(6)} * scale);
   vLength = distance(start, end);
   vec2 along = vLength > 0.001 ? (end - start) / vLength : vec2(1.0, 0.0);
   vec2 across = vec2(-along.y, along.x);
@@ -104,6 +110,7 @@ function buildFog({ explored }: JourneyView) {
   const ends = new InstancedInterleavedBuffer(explored.positions, 6);
   geometry.setAttribute('from', new InterleavedBufferAttribute(ends, 3, 0));
   geometry.setAttribute('to', new InterleavedBufferAttribute(ends, 3, 3));
+  geometry.setAttribute('radiiKm', new InstancedBufferAttribute(explored.radiiKm, 2));
   // Seconds from the first record, because epoch times do not fit in 32-bit floats.
   const origin = explored.starts.reduce((min, start) => Math.min(min, start), Infinity);
   const times = new Float32Array(explored.starts.length * 2);

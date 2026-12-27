@@ -133,7 +133,8 @@ export const copy = {
     estimated: 'Estimated, no points in the file',
     trips: 'Trips on the same road',
     explored: 'explored',
-    exploredHint: 'Ground within 500 m of recorded routes and places. Flights do not count.',
+    exploredHint:
+      'Ground within 500 m of recorded routes and places. Roads you use often reach up to 1.5 km, and places where you stay long up to 5 km. Flights do not count.',
     flow: 'Trips between two places',
     flowHint: 'Thicker is more trips, in both directions together. Curves are not the real way.',
     noFlow: 'No trips between two known places in this date range.',
