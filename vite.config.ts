@@ -32,19 +32,25 @@ const contentSecurityPolicy: Plugin = {
 /** The preview that chat apps show for a link. They never see the recap, because it is after the `#`. */
 const TITLE = 'MindsJourney';
 const DESCRIPTION = 'See this Journey Recap, or replay your own Google Maps Timeline on a globe.';
+const GUIDE = {
+  file: 'guide.html',
+  title: 'Feature guide · MindsJourney',
+  description: 'What MindsJourney can do with your Google Maps Timeline, feature by feature.',
+};
 
 const linkPreview: Plugin = {
   name: 'link-preview',
-  transformIndexHtml: () => {
+  transformIndexHtml: (_html, { path }) => {
     const site = process.env.SITE_URL;
+    const isGuide = path.endsWith(GUIDE.file);
     const tags: Record<string, string> = {
       'og:type': 'website',
       'og:site_name': TITLE,
-      'og:title': TITLE,
-      'og:description': DESCRIPTION,
+      'og:title': isGuide ? GUIDE.title : TITLE,
+      'og:description': isGuide ? GUIDE.description : DESCRIPTION,
       // These two work only as full addresses.
       ...(site && {
-        'og:url': site,
+        'og:url': isGuide ? new URL(GUIDE.file, site).href : site,
         'og:image': new URL('images/link-preview.jpg', site).href,
         'og:image:width': '1200',
         'og:image:height': '630',
@@ -60,6 +66,8 @@ const linkPreview: Plugin = {
     ];
   },
 };
+
+const GUIDE_PICTURES = 'assets/guide';
 
 export default defineConfig({
   plugins: [
@@ -93,6 +101,8 @@ export default defineConfig({
           '**/*.{js,css,html,svg,woff2,bin,json,webp}',
           'images/{favicon.ico,mindsjourney-64x64.png,mindsjourney-128x128.png}',
         ],
+        // The pictures of the feature guide load when someone opens it, not with the app.
+        globIgnores: [`${GUIDE_PICTURES}/**`],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },
     }),
@@ -100,5 +110,16 @@ export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   worker: { format: 'es' },
   // The globe is one lazy chunk of about 1.5 MB, mostly Three.js.
-  build: { chunkSizeWarningLimit: 2000 },
+  build: {
+    chunkSizeWarningLimit: 2000,
+    rolldownOptions: {
+      input: ['index.html', GUIDE.file],
+      output: {
+        assetFileNames: ({ originalFileNames }) =>
+          originalFileNames.some((name) => name.includes('docs/images/feature-guide/'))
+            ? `${GUIDE_PICTURES}/[name]-[hash][extname]`
+            : 'assets/[name]-[hash][extname]',
+      },
+    },
+  },
 });

@@ -375,7 +375,7 @@ After an import, select the last 30 days that have data and fit the camera to th
 - Use a near-black blue background, muted land, and bright color only for routes. Do not rely on color alone to separate recorded from estimated.
 - Support the keyboard: Space toggles playback, the arrow keys scrub, F toggles the focus mode, Escape leaves the selected place or trip, and every control has a visible focus state and a label.
 - Buttons and rows are at least 44 pixels high on touch screens.
-- Write the UI in English. Keep all UI text in `src/copy.ts` so that a translation can replace it.
+- Write the UI in English. Keep all UI text in `src/copy.ts` so that a translation can replace it. The feature guide keeps its own texts in `src/guide/content.ts`, so that they do not load with the app.
 - Confirm before deleting a dataset.
 
 ## Privacy
@@ -433,6 +433,7 @@ src/
   playback/                   # Store and GSAP clock
   view/                       # Worker that builds route segments, schedule and statistics for a range
   ui/                         # Panels, controls, shadcn/ui components
+  guide/                      # Feature guide, a page of its own at /guide.html. Offline it has no pictures
   copy.ts
 ```
 

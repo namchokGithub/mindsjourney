@@ -92,6 +92,7 @@ pnpm sample-routes # Find the routes of the sample again after a change in scrip
 ```
 
 - `/vehicle-preview.html` in `pnpm dev` shows all 3D vehicle models. Drag to turn them. Add `?turn=130`, `?span=200` (real size), or `?ground=geo`.
+- `/guide.html` is the feature guide in English, also in the build. `FEATURE_GUIDE.md` has the same content in Thai. Change both together.
 - `node scripts/build-sample.mjs --out FILE --format ios` writes an iOS export. Add `--mb 100` for a large file. Write test files outside the repository.
 
 - Use existing project scripts, tooling, package manager, and lockfile conventions.
@@ -119,8 +120,10 @@ mindsjourney/
     share/          # Journey Recap: route selection, hidden places, layout, canvas, SVG, links
     playback/       # Playback state machine and GSAP clock
     ui/             # Panels and controls
+    guide/          # Feature guide page, with its own texts
     components/ui/  # shadcn/ui components
-    copy.ts         # Every text in the interface
+    copy.ts         # Every text in the app
+  docs/images/      # Screenshots for the feature guide, from the synthetic sample
   docs/sample/      # Personal export for local checks. Git ignores it.
   CONTEXT.md        # Product and technical specification
 ```
