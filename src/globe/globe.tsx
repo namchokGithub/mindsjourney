@@ -31,6 +31,7 @@ import { usePoiStore } from './poi-store';
 import { PoiSymbols } from './poi-symbols';
 import { Routes } from './routes';
 import { SharpGround } from './sharp-ground';
+import { Stars } from './stars';
 import { useStreetsStore } from './street-store';
 import { Streets } from './streets';
 import { Vehicle, VehicleBadge } from './vehicle';
@@ -132,6 +133,7 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
         >
           <CameraRig onClick={handleClick} />
           <Crossfade canvas={oldPicture} />
+          <Stars />
           <Earth hasDetail={() => hasDetail.current} onReady={handleReady} onError={onError} />
           {(style === 'geo' || style === 'satellite') && <SharpGround key={style} style={style} />}
           {/* The first screen shows only the whole globe, so it needs no roads yet. */}

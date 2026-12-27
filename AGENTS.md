@@ -62,7 +62,7 @@ Deliver a reliable import pipeline and smooth, interactive travel visualization 
 - **3D Visualization:** Three.js, React Three Fiber, three-globe
 - **Journey Recap:** d3-geo and canvas
 - **Map Data:** Natural Earth as locally bundled GeoJSON
-- **Animation:** GSAP
+- **Animation:** GSAP, and lottie-web for the logo on the welcome screen
 - **Background Processing:** Web Workers
 - **Date Handling:** date-fns
 - **Offline Support:** vite-plugin-pwa
@@ -102,7 +102,7 @@ pnpm sample-data   # Rebuild the synthetic sample in public/sample/
 mindsjourney/
   scripts/          # Map data and synthetic sample generators
   public/map/       # Generated map data. Edit only LICENSES.md by hand.
-  public/images/    # Logo, app icons, and map style previews
+  public/images/    # Logo and its animation, app icons, and map style previews
   public/sample/    # Generated synthetic Timeline export
   src/
     domain/         # Types, geometry, time and search helpers

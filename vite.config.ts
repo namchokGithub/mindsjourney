@@ -93,8 +93,6 @@ export default defineConfig({
           '**/*.{js,css,html,svg,woff2,bin,json,webp}',
           'images/{favicon.ico,mindsjourney-64x64.png,mindsjourney-128x128.png}',
         ],
-        // Nothing uses the animation yet.
-        globIgnores: ['images/lottie.json'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },
     }),

@@ -344,7 +344,7 @@ After an import, select the last 30 days that have data and fit the camera to th
 ## Interface
 
 - The globe fills the window. Controls float above it.
-- **Logo:** the files are in `public/images/`. The welcome screen and the top bar show `mindsjourney-256x256.webp`, the Journey Recap the PNG with 128 pixels. `app-icon-512x512.png` and `apple-touch-icon.png` have the background of the app, because phones cut or fill transparent icons. Nothing uses `lottie.json` yet, so the precache leaves it out.
+- **Logo:** the files are in `public/images/`. The top bar shows `mindsjourney-256x256.webp`, the Journey Recap the PNG with 128 pixels. `app-icon-512x512.png` and `apple-touch-icon.png` have the background of the app, because phones cut or fill transparent icons. The welcome screen plays `lottie.json`, the logo with vehicles that pass by, through `src/ui/mascot.tsx`. It loads the file and the light SVG player of `lottie-web` only there. The still logo stands in its place until then, without the file, and with reduced motion. The precache holds both, so it also plays offline.
 - **Link preview:** chat apps show `link-preview.jpg`, made with the synthetic sample, and the texts from `vite.config.ts`. They never receive the part after the `#`, so the preview is the same for every link. A preview of the card itself needs a server. The picture needs a full address, which the build takes from `SITE_URL`.
 - **Top left:** the logo, the app name, and the dataset menu, which lists, adds, and deletes datasets.
 - **Top right:** the date range, the button for the journey calendar, and the button for the focus mode.
@@ -367,7 +367,7 @@ After an import, select the last 30 days that have data and fit the camera to th
 - **Bottom:** play or pause, restart, speed, the scrubber, and the current local date and time.
 - **Distance by date:** a button in the player opens a bar for each year, month, or day of the date range. Up to 62 days start with days, up to 24 months with months, and longer ranges with years. A year or month opens the next level, a day moves the playhead there, and the path above the bars leads back. The date range itself does not change. The height is the cube root of the distance, so that a flight does not flatten the other days.
 - **Scrubber preview:** pointing at the scrubber opens a card above that part, and a ring marks it on the globe. The distance is the largest text, then come the transport mode in its color, the time it took, and both ends with a home, work, or place sign. A picture of the 3D model stands beside them with every vehicle style. A visit shows its place and how long it was. A frame marks the part on the track, and an arrow with a line points to its middle. The card stays inside the window while the arrow keeps its place. A mouse has to stay on the track for 150 ms before the card opens, and then the card follows at once. It fades in and rises by 4 pixels in 140 ms, or just appears with reduced motion. The playhead and the camera do not move. A touch drag and the arrow keys show the same preview. A pointer within 4 pixels of a visit picks the visit, because visits are only a few pixels wide. Trip ends take the name of the visit next to them when it is within 2 km, otherwise the nearest city.
-- **Empty state:** the globe turns slowly behind a drop zone. The text explains how to export from Android and from iOS, and says that the file stays on the device. A **Try sample data** button loads synthetic data.
+- **Empty state:** the globe turns slowly behind a drop zone. Faint stars stand still behind it (`src/globe/stars.tsx`) and fade out when a journey opens. The text explains how to export from Android and from iOS, and says that the file stays on the device. A **Try sample data** button loads synthetic data.
 - Use a near-black blue background, muted land, and bright color only for routes. Do not rely on color alone to separate recorded from estimated.
 - Support the keyboard: Space toggles playback, the arrow keys scrub, F toggles the focus mode, Escape leaves the selected place or trip, and every control has a visible focus state and a label.
 - Buttons and rows are at least 44 pixels high on touch screens.
@@ -400,6 +400,7 @@ These versions were installed together without peer dependency conflicts on 2026
 | Import | `@streamparser/json` 0.0.26 |
 | Journey Recap | `d3-geo` 3.1, the version that `three-globe` also uses |
 | 3D | `three` 0.188, `@react-three/fiber` 9.8, `three-globe` 2.45, `gsap` 3.15 |
+| Welcome animation | `lottie-web` 5.13, the light player without `eval` |
 | UI | `tailwindcss` 4.3, `@tailwindcss/vite` 4.3, `lucide-react` 1.96, and shadcn/ui through the `shadcn` CLI 4.24 |
 | Build | `vite` 8.4, `@vitejs/plugin-react` 6.4, `typescript` 6.0, `vite-plugin-pwa` 2.0, `workbox-build` 7.4, `workbox-window` 7.4 |
 | Checks | `vitest` 5.1, `fake-indexeddb` 6.2, `eslint` 10, `typescript-eslint` 8.77, `eslint-plugin-react-hooks` 7.1, `prettier` 3.10 |
