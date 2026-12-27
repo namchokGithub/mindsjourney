@@ -1,5 +1,6 @@
 import fontUrl from '@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url';
 import type { Card, Paint, Shape } from './card';
+import { LOGO_URL } from './logo';
 
 /** Other programs may ignore the font in the file, so name some that they may have. */
 const FONTS = "'Geist Variable', Geist, Inter, 'Helvetica Neue', Arial, sans-serif";
@@ -14,8 +15,11 @@ const tag = (name: string, attributes: Attributes, content = '') => {
   return `<${name}${list.join('')}${content ? `>${content}</${name}>` : '/>'}`;
 };
 
-/** The same picture as `paintCard`. `font` is a data address with the font file. */
-export function toSvg({ width, height, shapes }: Card, font: string | null): string {
+/** The same picture as `paintCard`. The font and the logo are data addresses. */
+export function toSvg(
+  { width, height, shapes }: Card,
+  { font, logo }: { font: string | null; logo: string | null },
+): string {
   const definitions = new Map<string, string>();
   const define = (key: string, make: (id: string) => string) => {
     if (!definitions.has(key)) definitions.set(key, make(`d${definitions.size}`));
@@ -41,6 +45,10 @@ export function toSvg({ width, height, shapes }: Card, font: string | null): str
 
   const draw = (shape: Shape): string => {
     switch (shape.kind) {
+      case 'logo': {
+        const { x, y, size } = shape;
+        return logo ? tag('image', { x, y, width: size, height: size, href: logo }) : '';
+      }
       case 'rect': {
         const { x, y, width, height, radius, fill } = shape;
         return tag('rect', { x, y, width, height, rx: radius, fill: paint(fill) });
@@ -102,12 +110,21 @@ export function toSvg({ width, height, shapes }: Card, font: string | null): str
   );
 }
 
-/** Reads the font of the app, so that the file shows it without an internet connection. */
-export async function readCardFont(): Promise<string> {
-  const response = await fetch(fontUrl);
-  if (!response.ok) throw new Error(`The font is missing (${response.status})`);
+async function readAsData(url: string, type: string): Promise<string> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url} is missing (${response.status})`);
   const bytes = new Uint8Array(await response.arrayBuffer());
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return `data:font/woff2;base64,${btoa(binary)}`;
+  return `data:${type};base64,${btoa(binary)}`;
+}
+
+/** The files of the app that an SVG needs inside, so that it works everywhere on its own. */
+export async function readCardFiles() {
+  const [font, logo] = await Promise.all([
+    // Without the font other fonts take its place.
+    readAsData(fontUrl, 'font/woff2').catch(() => null),
+    readAsData(LOGO_URL, 'image/png'),
+  ]);
+  return { font, logo };
 }

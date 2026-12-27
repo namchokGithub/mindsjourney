@@ -333,7 +333,8 @@ After an import, select the last 30 days that have data and fit the camera to th
 ## Interface
 
 - The globe fills the window. Controls float above it.
-- **Top left:** the app name and the dataset menu, which lists, adds, and deletes datasets.
+- **Logo:** the files are in `public/images/`. The welcome screen and the top bar show `mindsjourney-256x256.webp`, the share card the PNG with 128 pixels. `app-icon-512x512.png` and `apple-touch-icon.png` have the background of the app, because phones cut or fill transparent icons. Nothing uses `lottie.json` yet, so the precache leaves it out.
+- **Top left:** the logo, the app name, and the dataset menu, which lists, adds, and deletes datasets.
 - **Top right:** the date range and the button for the focus mode.
 - **Loading:** `index.html` draws a ring where the globe will be, before any script runs, and the globe fades in over it. The first screen never waits for the globe. A small panel above the map controls shows how much of the sharp map pictures has arrived, and offers to try again when they fail. Choosing another map style stops the download. A line at the top edge runs when a new date range takes longer than 0.3 seconds.
 - **Dates:** the app draws its own calendar instead of the native date input. The month name opens a list of months to jump to. The arrow keys move by day and week, Page Up and Page Down by month, Home and End to the ends of the week.

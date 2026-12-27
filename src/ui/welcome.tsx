@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { copy } from '@/copy';
 import { useImportStore } from '@/import/store';
 import { useViewStore } from '@/view/store';
+import { Logo } from './logo';
 
 export function Welcome({
   onChooseFile,
@@ -28,6 +29,7 @@ export function Welcome({
   return (
     <main className="pointer-events-none absolute inset-0 z-10 flex items-end justify-center overflow-y-auto p-4 sm:items-center sm:justify-start sm:p-12 lg:p-20">
       <div className="pointer-events-auto flex w-full max-w-md flex-col gap-5">
+        <Logo className="-mb-2 size-20 sm:size-28" />
         <h1 className="text-4xl leading-[1.05] font-semibold tracking-tight text-balance sm:text-6xl">
           {copy.empty.title}
         </h1>

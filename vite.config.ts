@@ -43,10 +43,25 @@ export default defineConfig({
         theme_color: '#04070f',
         background_color: '#04070f',
         display: 'standalone',
-        icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+        icons: [
+          { src: 'images/mindsjourney-192x192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'images/mindsjourney-512x512.png', sizes: '512x512', type: 'image/png' },
+          // Android cuts this one into its own shape, so the logo keeps away from the edges.
+          {
+            src: 'images/app-icon-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,woff2,bin,json,webp}'],
+        globPatterns: [
+          '**/*.{js,css,html,svg,woff2,bin,json,webp}',
+          'images/{favicon.ico,mindsjourney-64x64.png,mindsjourney-128x128.png}',
+        ],
+        // Nothing uses the animation yet.
+        globIgnores: ['images/lottie.json'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },
     }),

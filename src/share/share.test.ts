@@ -210,9 +210,7 @@ describe('buildCard', () => {
     ],
     times: [T0, T0 + HOUR],
   });
-  /** Without the curve in the logo. */
-  const routesOf = ({ shapes }: Card) =>
-    shapes.filter((shape) => shape.kind === 'path').filter(({ width }) => width !== 3);
+  const routesOf = ({ shapes }: Card) => shapes.filter((shape) => shape.kind === 'path');
   const draw = (lines: RouteLine[], changes: Partial<CardOptions> = {}) => {
     const card = buildCard(
       { items: view.items, lines, stops: [MALL, FAR] },
@@ -300,9 +298,13 @@ describe('buildCard', () => {
 
   it('writes the same shapes as SVG, with safe text and each path only once', () => {
     const { card, paths } = draw(subject.lines, { ...inStyle('neon'), watermark: '<b>&"' });
-    const svg = toSvg(card, 'data:font/woff2;base64,AA');
+    const svg = toSvg(card, {
+      font: 'data:font/woff2;base64,AA',
+      logo: 'data:image/png;base64,AA',
+    });
     expect(svg).toContain('&#60;b&#62;&#38;&#34;');
     expect(svg).not.toContain('<b>');
+    expect(svg.match(/<image /g)).toHaveLength(1);
     expect(svg.split(paths[0].d)).toHaveLength(2);
     expect(svg.match(/<text /g)).toHaveLength(
       card.shapes.filter(({ kind }) => kind === 'text').length,

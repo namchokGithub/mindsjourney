@@ -28,11 +28,12 @@ import {
   buildCard,
 } from '@/share/card';
 import { hidePlaces } from '@/share/hide-places';
+import { loadLogo } from '@/share/logo';
 import { type Outlines, loadOutlines } from '@/share/outlines';
 import { createMeasure, loadCardFont, paintCard } from '@/share/paint';
 import { type Figures, computeFigures, findBusiestPlace, selectSubject } from '@/share/route';
 import { readShareSalt } from '@/share/salt';
-import { readCardFont, toSvg } from '@/share/svg';
+import { readCardFiles, toSvg } from '@/share/svg';
 import type { TripRange } from '@/view/store';
 import type { JourneyItem, JourneyView } from '@/view/types';
 import {
@@ -157,6 +158,7 @@ export default function ShareEditor({
     trip ? ['distance', 'time'] : ['distance', 'trips', 'places', 'days'],
   );
   const [problem, setProblem] = useState<string | null>(null);
+  const [logo, setLogo] = useState<HTMLImageElement | null>(null);
   const [isFontReady, setIsFontReady] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   /** What the canvas shows now. */
@@ -182,6 +184,7 @@ export default function ShareEditor({
   }, [view, whole, trip, chosen]);
 
   useEffect(() => {
+    loadLogo().then(setLogo, () => undefined);
     // Without the font the card still works, with the default one.
     loadCardFont().then(
       () => setIsFontReady(true),
@@ -200,14 +203,11 @@ export default function ShareEditor({
       watermark: copy.appName,
     };
     card.current = buildCard(subject, trip !== null, options, texts, createMeasure(context));
-    paintCard(context, card.current);
-  }, [subject, trip, style, look, ratio, hasOutlines, outlines, texts, isFontReady]);
+    paintCard(context, card.current, logo);
+  }, [subject, trip, style, look, ratio, hasOutlines, outlines, texts, isFontReady, logo]);
 
   const makeSvg = async () =>
-    // Without the font other fonts take its place.
-    new Blob([toSvg(card.current!, await readCardFont().catch(() => null))], {
-      type: 'image/svg+xml',
-    });
+    new Blob([toSvg(card.current!, await readCardFiles())], { type: 'image/svg+xml' });
   const makePng = () =>
     new Promise<Blob>((resolve, reject) =>
       canvas.current!.toBlob(

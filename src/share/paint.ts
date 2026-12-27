@@ -20,8 +20,15 @@ function toStyle(context: CanvasRenderingContext2D, paint: Paint) {
   return gradient;
 }
 
-function paintShape(context: CanvasRenderingContext2D, shape: Shape) {
+function paintShape(
+  context: CanvasRenderingContext2D,
+  shape: Shape,
+  logo: CanvasImageSource | null,
+) {
   switch (shape.kind) {
+    case 'logo':
+      if (logo) context.drawImage(logo, shape.x, shape.y, shape.size, shape.size);
+      return;
     case 'rect':
       context.fillStyle = toStyle(context, shape.fill);
       context.beginPath();
@@ -52,7 +59,11 @@ function paintShape(context: CanvasRenderingContext2D, shape: Shape) {
 }
 
 /** Draws the card in its full size. A transparent card leaves the canvas empty behind it. */
-export function paintCard(context: CanvasRenderingContext2D, { width, height, shapes }: Card) {
+export function paintCard(
+  context: CanvasRenderingContext2D,
+  { width, height, shapes }: Card,
+  logo: CanvasImageSource | null,
+) {
   // Setting the size also clears the canvas.
   context.canvas.width = width;
   context.canvas.height = height;
@@ -60,7 +71,7 @@ export function paintCard(context: CanvasRenderingContext2D, { width, height, sh
   context.lineJoin = 'round';
   for (const shape of shapes) {
     context.save();
-    paintShape(context, shape);
+    paintShape(context, shape, logo);
     context.restore();
   }
 }

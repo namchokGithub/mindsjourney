@@ -110,6 +110,7 @@ export type Paint =
   string | { colors: readonly string[]; from: [number, number]; to: [number, number] };
 
 export type Shape =
+  | { kind: 'logo'; x: number; y: number; size: number }
   | {
       kind: 'rect';
       x: number;
@@ -416,25 +417,19 @@ const drawTimeBar = (x: number, y: number, width: number): Shape => ({
   fill: { colors: TIME_COLORS, from: [x, 0], to: [x + width, 0] },
 });
 
+const LOGO_SIZE = 76;
+
+/** `y` is the middle of the row. */
 function drawWatermark(name: string, x: number, y: number, ink: string): Shape[] {
   return [
-    { kind: 'circle', x: x + 20, y, radius: 18, fill: '#111c31', outline: '#3f7fd0' },
-    {
-      kind: 'path',
-      d: `M${x + 9} ${y + 6}C${x + 13} ${y - 9} ${x + 25} ${y - 13} ${x + 32} ${y - 6}`,
-      stroke: '#56c4ff',
-      width: 3,
-      opacity: 1,
-      isDashed: false,
-    },
-    { kind: 'circle', x: x + 9, y: y + 6, radius: 3.5, fill: '#ffd9a0' },
-    { kind: 'circle', x: x + 32, y: y - 6, radius: 3.5, fill: '#ffffff' },
+    // The picture has some empty space at its left side.
+    { kind: 'logo', x: x - 4, y: y - LOGO_SIZE / 2, size: LOGO_SIZE },
     {
       kind: 'text',
-      x: x + 52,
-      y: y + 10,
+      x: x + LOGO_SIZE + 10,
+      y: y + 12,
       text: name,
-      size: 29,
+      size: 32,
       weight: 600,
       fill: ink,
       opacity: 0.85,
@@ -554,7 +549,7 @@ export function buildCard(
     const at = { kind: 'text', x: MARGIN, fill: ink, align: 'left' } as const;
     const titleY = headline - size * 0.8 - 24;
     const legend = drawLegend(titleY, textWidth);
-    const routeTop = top + 70;
+    const routeTop = top + 90;
     const routeBox = isLandscape
       ? { x: MARGIN + inner * 0.5, y: top, width: inner * 0.5, height: bottom - top }
       : {
@@ -577,7 +572,7 @@ export function buildCard(
     const titleY = figuresTop - 32;
     const legend = drawLegend(titleY, inner);
     const textTop = hasTimeBar ? titleY - 66 : titleY - 36 - legend.height;
-    const routeTop = top + 70;
+    const routeTop = top + 90;
     shapes.push(
       ...drawRoute(
         subject,

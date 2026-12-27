@@ -23,6 +23,7 @@ import { ErrorBoundary } from './error-boundary';
 import { formatKm, formatRange, formatTime, placeName } from './format';
 import { Hint } from './hint';
 import { ImportStatus } from './import-status';
+import { Logo } from './logo';
 import { FollowButton, MapControls } from './map-controls';
 import { ModeStrip } from './mode-strip';
 import { PlaceInspector } from './place-inspector';
@@ -291,7 +292,8 @@ export function App() {
         <>
           <header className="pointer-events-none absolute inset-x-3 top-3 z-20 flex items-start justify-between gap-2 sm:inset-x-4 sm:top-4 *:pointer-events-auto">
             {!isFocusMode && (
-              <div className="panel flex shrink-0 items-center gap-1 p-1 sm:pl-3">
+              <div className="panel flex shrink-0 items-center gap-1 p-1 pl-2 sm:gap-2 sm:pl-3">
+                <Logo className="size-7" />
                 <h1 className="hidden text-sm font-semibold sm:block">{copy.appName}</h1>
                 <DatasetMenu onChooseFile={chooseFile} />
               </div>
