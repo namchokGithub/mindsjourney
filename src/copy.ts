@@ -4,7 +4,15 @@ import type { PackGroup } from '@/globe/map-packs';
 import type { StreetChoice } from '@/globe/street-store';
 import type { MapStyleName } from '@/globe/map-styles';
 import type { ImportFailure } from '@/import/messages';
-import type { Background, StyleName, Tone } from '@/share/card';
+import type {
+  Background,
+  Coloring,
+  Gradient,
+  LineColor,
+  LineWidth,
+  StyleName,
+  Tone,
+} from '@/share/card';
 
 /** Every text in the interface. Replace this file to translate the app. */
 export const copy = {
@@ -233,6 +241,41 @@ export const copy = {
       forest: 'Forest',
       ocean: 'Ocean',
     } satisfies Record<Tone, string>,
+    coloring: 'Route color',
+    colorings: {
+      single: 'One color',
+      gradient: 'Gradient',
+      mode: 'Transport',
+      time: 'Time',
+    } satisfies Record<Coloring, string>,
+    lineColors: {
+      ink: 'Text color',
+      coral: 'Coral',
+      amber: 'Amber',
+      green: 'Green',
+      sky: 'Sky',
+      pink: 'Pink',
+    } satisfies Record<LineColor, string>,
+    gradients: { neon: 'Neon', sunset: 'Sunset', aurora: 'Aurora' } satisfies Record<
+      Gradient,
+      string
+    >,
+    lineWidth: 'Route width',
+    lineWidths: { thin: 'Thin', normal: 'Normal', thick: 'Thick' } satisfies Record<
+      LineWidth,
+      string
+    >,
+    glow: { name: 'Glow', hint: 'Soft light around the routes' },
+    stops: {
+      name: 'Stops',
+      hint: 'Numbers the places with the longest stays',
+      trip: 'Marks the start and the end',
+    },
+    outlines: {
+      name: 'Map outline',
+      hint: 'Coasts and borders. A short route may have none nearby.',
+      failed: 'The map outline did not load. Try again.',
+    },
     figures: 'Numbers, up to 4',
     figure: {
       distance: () => 'Distance',
@@ -254,7 +297,7 @@ export const copy = {
     empty: 'No routes to draw. Choose other dates.',
     allHidden: 'All routes are close to home or work, so nothing is left to draw.',
     send: 'Share',
-    download: 'Download PNG',
+    download: { png: 'Download PNG', svg: 'Download SVG' },
     failed: 'The picture could not be shared. Download it instead.',
     saveFailed: 'The picture could not be made. Try again.',
   },

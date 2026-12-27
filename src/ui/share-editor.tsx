@@ -7,23 +7,32 @@ import { dayToIso, localDay } from '@/domain/time';
 import type { DayRange } from '@/domain/types';
 import { cn } from '@/lib/utils';
 import {
-  type Background,
   BACKGROUNDS,
+  COLORINGS,
+  type Card,
+  type CardOptions,
   type CardTexts,
+  GRADIENTS,
+  GRADIENT_NAMES,
+  LINE_COLORS,
+  LINE_COLOR_NAMES,
+  LINE_WIDTH_NAMES,
+  type Look,
   RATIO_NAMES,
   type Ratio,
-  STYLE_DEFAULTS,
+  STYLE_LOOKS,
   STYLE_NAMES,
   type StyleName,
   TONES,
   TONE_NAMES,
-  type Tone,
   buildCard,
 } from '@/share/card';
 import { hidePlaces } from '@/share/hide-places';
+import { type Outlines, loadOutlines } from '@/share/outlines';
 import { createMeasure, loadCardFont, paintCard } from '@/share/paint';
 import { type Figures, computeFigures, findBusiestPlace, selectSubject } from '@/share/route';
 import { readShareSalt } from '@/share/salt';
+import { readCardFont, toSvg } from '@/share/svg';
 import type { TripRange } from '@/view/store';
 import type { JourneyItem, JourneyView } from '@/view/types';
 import {
@@ -93,6 +102,36 @@ function Choice({
   );
 }
 
+function Swatches<Name extends string>({
+  names,
+  texts,
+  current,
+  fillOf,
+  onChoose,
+}: {
+  names: readonly Name[];
+  texts: Record<Name, string>;
+  current: Name;
+  fillOf: (name: Name) => string;
+  onChoose: (name: Name) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {names.map((name) => (
+        <button
+          key={name}
+          type="button"
+          aria-label={texts[name]}
+          aria-pressed={name === current}
+          onClick={() => onChoose(name)}
+          className="size-8 cursor-pointer rounded-full border border-white/25 outline-none focus-visible:ring-3 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-foreground aria-pressed:ring-offset-2 aria-pressed:ring-offset-popover pointer-coarse:size-11"
+          style={{ background: fillOf(name) }}
+        />
+      ))}
+    </div>
+  );
+}
+
 /** Makes a picture of the routes. Nothing leaves the device until the user shares the file. */
 export default function ShareEditor({
   view,
@@ -106,11 +145,14 @@ export default function ShareEditor({
   onClose: () => void;
 }) {
   const [style, setStyle] = useState<StyleName>('minimal');
-  const [background, setBackground] = useState<Background>(STYLE_DEFAULTS.minimal.background);
-  const [tone, setTone] = useState<Tone>(STYLE_DEFAULTS.minimal.tone);
+  const [look, setLook] = useState<Look>(STYLE_LOOKS.minimal);
+  const change = (changes: Partial<Look>) => setLook({ ...look, ...changes });
+  const { background, tone, coloring } = look;
   const [ratio, setRatio] = useState<Ratio>('4:5');
   const [isBusiestOnly, setIsBusiestOnly] = useState(false);
   const [isHiding, setIsHiding] = useState(true);
+  const [hasOutlines, setHasOutlines] = useState(false);
+  const [outlines, setOutlines] = useState<Outlines | null>(null);
   const [hasWatermark, setHasWatermark] = useState(true);
   const [chosen, setChosen] = useState<FigureName[]>(
     trip ? ['distance', 'time'] : ['distance', 'trips', 'places', 'days'],
@@ -118,6 +160,8 @@ export default function ShareEditor({
   const [problem, setProblem] = useState<string | null>(null);
   const [isFontReady, setIsFontReady] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
+  /** What the canvas shows now. */
+  const card = useRef<Card>(null);
   const [salt] = useState(readShareSalt);
 
   const busiest = useMemo(() => (trip ? null : findBusiestPlace(view.places)), [view, trip]);
@@ -131,6 +175,7 @@ export default function ShareEditor({
     const figures = computeFigures(view, whole.items);
     return {
       ...describeTime(view.range, whole.items, trip !== null),
+      modes: copy.modes,
       figures: FIGURE_NAMES.filter((name) => chosen.includes(name)).map((name) =>
         describeFigure(name, figures),
       ),
@@ -148,24 +193,39 @@ export default function ShareEditor({
   useEffect(() => {
     const context = canvas.current?.getContext('2d');
     if (!context) return;
-    const watermark = hasWatermark ? copy.appName : null;
-    const options = { style, background, tone, ratio, watermark };
-    paintCard(context, buildCard(subject, trip !== null, options, texts, createMeasure(context)));
-  }, [subject, trip, style, background, tone, ratio, hasWatermark, texts, isFontReady]);
+    const options: CardOptions = {
+      ...look,
+      style,
+      ratio,
+      outlines: hasOutlines ? outlines : null,
+      watermark: hasWatermark ? copy.appName : null,
+    };
+    card.current = buildCard(subject, trip !== null, options, texts, createMeasure(context));
+    paintCard(context, card.current);
+  }, [subject, trip, style, look, ratio, hasOutlines, outlines, hasWatermark, texts, isFontReady]);
 
-  const makeFile = async (): Promise<File> => {
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.current!.toBlob(resolve, 'image/png'),
+  const makeSvg = async () =>
+    // Without the font other fonts take its place.
+    new Blob([toSvg(card.current!, await readCardFont().catch(() => null))], {
+      type: 'image/svg+xml',
+    });
+  const makePng = () =>
+    new Promise<Blob>((resolve, reject) =>
+      canvas.current!.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error('The canvas gave no picture'))),
+        'image/png',
+      ),
     );
-    if (!blob) throw new Error('The canvas gave no picture');
+  const makeFile = async (format: 'png' | 'svg'): Promise<File> => {
+    const blob = await (format === 'svg' ? makeSvg() : makePng());
     const { fromDay, toDay } = view.range;
     const dates = trip ? 'trip' : [...new Set([dayToIso(fromDay), dayToIso(toDay)])].join('-to-');
-    return new File([blob], `mindsjourney-${dates}.png`, { type: 'image/png' });
+    return new File([blob], `mindsjourney-${dates}.${format}`, { type: blob.type });
   };
-  const download = async () => {
+  const download = async (format: 'png' | 'svg') => {
     setProblem(null);
     try {
-      const file = await makeFile();
+      const file = await makeFile(format);
       const url = URL.createObjectURL(file);
       const link = document.createElement('a');
       link.href = url;
@@ -180,7 +240,7 @@ export default function ShareEditor({
   const send = async () => {
     setProblem(null);
     try {
-      await navigator.share({ files: [await makeFile()] });
+      await navigator.share({ files: [await makeFile('png')] });
     } catch (error) {
       // The user closed the menu of the device.
       if (error instanceof DOMException && error.name === 'AbortError') return;
@@ -194,8 +254,19 @@ export default function ShareEditor({
 
   const chooseStyle = (name: StyleName) => {
     setStyle(name);
-    setBackground(STYLE_DEFAULTS[name].background);
-    setTone(STYLE_DEFAULTS[name].tone);
+    setLook(STYLE_LOOKS[name]);
+  };
+  const toggleOutlines = (isOn: boolean) => {
+    setProblem(null);
+    setHasOutlines(isOn);
+    if (!isOn || outlines) return;
+    loadOutlines().then(
+      (loaded) => setOutlines(() => loaded),
+      () => {
+        setHasOutlines(false);
+        setProblem(copy.share.outlines.failed);
+      },
+    );
   };
   const toggleFigure = (name: FigureName) =>
     setChosen(chosen.includes(name) ? chosen.filter((each) => each !== name) : [...chosen, name]);
@@ -304,13 +375,73 @@ export default function ShareEditor({
                     ))}
                   </div>
                 </Field>
+                <Field title={copy.share.coloring}>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {COLORINGS.map((name) => (
+                      <Choice
+                        key={name}
+                        isOn={name === coloring}
+                        onClick={() => change({ coloring: name })}
+                      >
+                        {copy.share.colorings[name]}
+                      </Choice>
+                    ))}
+                  </div>
+                  {coloring === 'single' && (
+                    <Swatches
+                      names={LINE_COLOR_NAMES}
+                      texts={copy.share.lineColors}
+                      current={look.lineColor}
+                      fillOf={(name) => LINE_COLORS[name] ?? TONES[tone].ink}
+                      onChoose={(lineColor) => change({ lineColor })}
+                    />
+                  )}
+                  {coloring === 'gradient' && (
+                    <Swatches
+                      names={GRADIENT_NAMES}
+                      texts={copy.share.gradients}
+                      current={look.gradient}
+                      fillOf={(name) => `linear-gradient(45deg, ${GRADIENTS[name].join(', ')})`}
+                      onChoose={(gradient) => change({ gradient })}
+                    />
+                  )}
+                </Field>
+                <Field title={copy.share.lineWidth}>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {LINE_WIDTH_NAMES.map((name) => (
+                      <Choice
+                        key={name}
+                        isOn={name === look.lineWidth}
+                        onClick={() => change({ lineWidth: name })}
+                      >
+                        {copy.share.lineWidths[name]}
+                      </Choice>
+                    ))}
+                  </div>
+                </Field>
+                <div className="-mx-2">
+                  <Switch
+                    text={copy.share.glow}
+                    isOn={look.hasGlow}
+                    onChange={(hasGlow) => change({ hasGlow })}
+                  />
+                  <Switch
+                    text={{
+                      name: copy.share.stops.name,
+                      hint: trip ? copy.share.stops.trip : copy.share.stops.hint,
+                    }}
+                    isOn={look.hasStops}
+                    onChange={(hasStops) => change({ hasStops })}
+                  />
+                  <Switch text={copy.share.outlines} isOn={hasOutlines} onChange={toggleOutlines} />
+                </div>
                 <Field title={copy.share.background}>
                   <div className="grid grid-cols-3 gap-1.5">
                     {BACKGROUNDS.map((name) => (
                       <Choice
                         key={name}
                         isOn={name === background}
-                        onClick={() => setBackground(name)}
+                        onClick={() => change({ background: name })}
                       >
                         {copy.share.backgrounds[name]}
                       </Choice>
@@ -318,25 +449,17 @@ export default function ShareEditor({
                   </div>
                 </Field>
                 <Field title={background === 'transparent' ? copy.share.textTone : copy.share.tone}>
-                  <div className="flex gap-2">
-                    {TONE_NAMES.map((name) => (
-                      <button
-                        key={name}
-                        type="button"
-                        aria-label={copy.share.tones[name]}
-                        title={copy.share.tones[name]}
-                        aria-pressed={name === tone}
-                        onClick={() => setTone(name)}
-                        className="size-8 cursor-pointer rounded-full border border-white/25 outline-none focus-visible:ring-3 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-foreground aria-pressed:ring-offset-2 aria-pressed:ring-offset-popover pointer-coarse:size-11"
-                        style={{
-                          background:
-                            background === 'transparent'
-                              ? TONES[name].ink
-                              : `linear-gradient(135deg, ${TONES[name].ground}, ${TONES[name].end})`,
-                        }}
-                      />
-                    ))}
-                  </div>
+                  <Swatches
+                    names={TONE_NAMES}
+                    texts={copy.share.tones}
+                    current={tone}
+                    fillOf={(name) =>
+                      background === 'transparent'
+                        ? TONES[name].ink
+                        : `linear-gradient(135deg, ${TONES[name].ground}, ${TONES[name].end})`
+                    }
+                    onChoose={(tone) => change({ tone })}
+                  />
                 </Field>
                 <Field title={copy.share.figures}>
                   <div className="flex flex-wrap gap-1.5">
@@ -377,15 +500,19 @@ export default function ShareEditor({
                       {copy.share.send}
                     </Button>
                   )}
-                  <Button
-                    className="flex-1"
-                    variant={canSend ? 'secondary' : 'default'}
-                    disabled={isEmpty}
-                    onClick={download}
-                  >
-                    <Download />
-                    {copy.share.download}
-                  </Button>
+                  {(['png', 'svg'] as const).map((format) => (
+                    <Button
+                      key={format}
+                      className={cn(!canSend && 'flex-1')}
+                      variant={canSend || format === 'svg' ? 'secondary' : 'default'}
+                      aria-label={copy.share.download[format]}
+                      disabled={isEmpty}
+                      onClick={() => download(format)}
+                    >
+                      <Download />
+                      {format.toUpperCase()}
+                    </Button>
+                  ))}
                 </div>
               </div>
             </div>

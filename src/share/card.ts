@@ -1,6 +1,8 @@
 import { type GeoProjection, geoMercator, geoPath } from 'd3-geo';
+import { MODE_COLORS } from '@/globe/palette';
 import { EARTH_RADIUS_KM, toLatLng, toUnit } from '@/domain/geo';
-import type { LatLng } from '@/domain/types';
+import type { LatLng, TransportMode } from '@/domain/types';
+import type { Outlines } from './outlines';
 import type { RouteLine, Subject } from './route';
 
 export const RATIOS = {
@@ -29,15 +31,63 @@ export const TONES = {
 export type Tone = keyof typeof TONES;
 export const TONE_NAMES = Object.keys(TONES) as Tone[];
 
-/** Each style is only a set of these choices plus the way it draws, so the user can change them. */
-export const STYLE_DEFAULTS: Record<StyleName, { background: Background; tone: Tone }> = {
-  minimal: { background: 'solid', tone: 'paper' },
-  neon: { background: 'gradient', tone: 'dusk' },
-  stats: { background: 'gradient', tone: 'ocean' },
-  chronological: { background: 'solid', tone: 'night' },
+export const COLORINGS = ['single', 'gradient', 'mode', 'time'] as const;
+export type Coloring = (typeof COLORINGS)[number];
+
+/** `ink` takes the text color of the tone. */
+export const LINE_COLORS = {
+  ink: null,
+  coral: '#ff5f4a',
+  amber: '#f5a623',
+  green: '#2fc98a',
+  sky: '#3fa9ff',
+  pink: '#ff4fa3',
+} as const;
+export type LineColor = keyof typeof LINE_COLORS;
+export const LINE_COLOR_NAMES = Object.keys(LINE_COLORS) as LineColor[];
+
+/** From the bottom left to the top right of the route. */
+export const GRADIENTS = {
+  neon: ['#ff4fd8', '#8f6bff', '#33e1ff'],
+  sunset: ['#ffcf4a', '#ff7a45', '#e8387f'],
+  aurora: ['#35e08c', '#2cc3d8', '#5a7bff'],
+} as const;
+export type Gradient = keyof typeof GRADIENTS;
+export const GRADIENT_NAMES = Object.keys(GRADIENTS) as Gradient[];
+
+export const LINE_WIDTHS = { thin: 0.55, normal: 1, thick: 1.8 } as const;
+export type LineWidth = keyof typeof LINE_WIDTHS;
+export const LINE_WIDTH_NAMES = Object.keys(LINE_WIDTHS) as LineWidth[];
+
+/** What a style decides. The user can change each choice afterwards. */
+export type Look = {
+  background: Background;
+  tone: Tone;
+  coloring: Coloring;
+  lineColor: LineColor;
+  gradient: Gradient;
+  lineWidth: LineWidth;
+  hasGlow: boolean;
+  hasStops: boolean;
 };
 
-const NEON_COLORS = ['#ff4fd8', '#8f6bff', '#33e1ff'];
+const PLAIN: Look = {
+  background: 'solid',
+  tone: 'paper',
+  coloring: 'single',
+  lineColor: 'ink',
+  gradient: 'neon',
+  lineWidth: 'normal',
+  hasGlow: false,
+  hasStops: false,
+};
+export const STYLE_LOOKS: Record<StyleName, Look> = {
+  minimal: PLAIN,
+  neon: { ...PLAIN, background: 'gradient', tone: 'dusk', coloring: 'gradient', hasGlow: true },
+  stats: { ...PLAIN, background: 'gradient', tone: 'ocean' },
+  chronological: { ...PLAIN, tone: 'night', coloring: 'time', hasStops: true },
+};
+
 /** From the start of the range to its end. */
 const TIME_COLORS = ['#ffb03a', '#ff5f6d', '#b06bff', '#3fa9ff'];
 const TIME_STEPS = 24;
@@ -85,11 +135,11 @@ export type Shape =
 
 export type Card = { width: number; height: number; shapes: Shape[] };
 
-export type CardOptions = {
+export type CardOptions = Look & {
   style: StyleName;
-  background: Background;
-  tone: Tone;
   ratio: Ratio;
+  /** Coasts and borders behind the route, or null without them. */
+  outlines: Outlines | null;
   /** The app name, or null without the watermark. */
   watermark: string | null;
 };
@@ -99,6 +149,7 @@ export type CardTexts = {
   /** Names of the first and the last color of the chronological route. */
   start: string;
   end: string;
+  modes: Record<TransportMode, string>;
   figures: { value: string; label: string }[];
 };
 
@@ -151,49 +202,107 @@ function fitProjection(lines: RouteLine[], box: Box): GeoProjection {
   return projection;
 }
 
-function pathOf(projection: GeoProjection, coordinates: [number, number][][]): string {
-  return geoPath(projection).digits(1)({ type: 'MultiLineString', coordinates }) ?? '';
+type Point = readonly [number, number];
+
+/** SVG path data. Leaves out points that nobody could tell apart, so that the file stays small. */
+function pathOf(projection: GeoProjection, lines: Iterable<Iterable<Point>>, minStep = 0.8) {
+  const halfWorld = Math.PI * projection.scale();
+  const parts: string[] = [];
+  const write = (command: string, [x, y]: Point) =>
+    parts.push(`${command}${Math.round(x * 10) / 10} ${Math.round(y * 10) / 10}`);
+  for (const line of lines) {
+    let written: Point | null = null;
+    let last: Point | null = null;
+    for (const at of line) {
+      const point = projection(at as [number, number])!;
+      // The line leaves the map at one side and comes back at the other one.
+      if (last && Math.abs(point[0] - last[0]) > halfWorld) {
+        if (last !== written) write('L', last);
+        written = null;
+      }
+      last = point;
+      if (!written) write('M', point);
+      else if (Math.hypot(point[0] - written[0], point[1] - written[1]) >= minStep)
+        write('L', point);
+      else continue;
+      written = point;
+    }
+    if (last && last !== written) write('L', last);
+  }
+  return parts.join('');
 }
 
-/** Cuts the lines where the time passes from one color to the next. Later lines cover earlier ones. */
-function drawByTime(projection: GeoProjection, lines: RouteLine[], width: number): Shape[] {
+type Stroke = { lines: Point[][]; stroke: Paint; isDashed: boolean };
+
+const byKind = (lines: RouteLine[], stroke: Paint): Stroke[] =>
+  [true, false].map((isDashed) => ({
+    lines: lines.filter(({ isEstimated }) => isEstimated === isDashed).map(({ points }) => points),
+    stroke,
+    isDashed,
+  }));
+
+/** Cuts the lines where the time passes from one color to the next. */
+function strokesByTime(lines: RouteLine[]): Stroke[] {
   const start = lines.reduce((min, { times }) => Math.min(min, times[0]), Infinity);
   const end = lines.reduce((max, { times }) => Math.max(max, times[times.length - 1]), -Infinity);
-  const steps = Array.from({ length: TIME_STEPS }, () => ({
-    recorded: [] as [number, number][][],
-    estimated: [] as [number, number][][],
-  }));
+  const strokes = Array.from({ length: TIME_STEPS }, (_, step) =>
+    byKind([], mix(TIME_COLORS, step / (TIME_STEPS - 1))),
+  );
   for (const { points, times, isEstimated } of lines) {
-    let part: [number, number][] = [];
+    let part: Point[] = [];
     let lastStep = -1;
     for (let i = 1; i < points.length; i++) {
       const share = (times[i] - start) / (end - start || 1);
       const step = Math.min(TIME_STEPS - 1, Math.floor(share * TIME_STEPS));
       if (step !== lastStep) {
         part = [points[i - 1]];
-        steps[step][isEstimated ? 'estimated' : 'recorded'].push(part);
+        strokes[step][isEstimated ? 0 : 1].lines.push(part);
         lastStep = step;
       }
       part.push(points[i]);
     }
   }
-  return steps.flatMap(({ recorded, estimated }, step) => {
-    const stroke = mix(TIME_COLORS, step / (TIME_STEPS - 1));
-    return [estimated, recorded].flatMap((parts, i): Shape[] =>
-      parts.length === 0
-        ? []
-        : [
-            {
-              kind: 'path',
-              d: pathOf(projection, parts),
-              stroke,
-              width,
-              opacity: 1,
-              isDashed: i === 0,
-            },
-          ],
-    );
-  });
+  return strokes.flat();
+}
+
+/** The colors of the globe are made for dark ground. */
+const modeColor = (mode: TransportMode, tone: Tone) =>
+  tone === 'paper' ? mix([MODE_COLORS[mode], TONES.paper.ink], 0.35) : MODE_COLORS[mode];
+
+/** Longest way on the card first. */
+function findModes(subject: Subject): TransportMode[] {
+  const drawn = new Set(subject.lines.map(({ mode }) => mode));
+  const meters = new Map<TransportMode, number>();
+  for (const item of subject.items) {
+    if (item.kind === 'leg' && drawn.has(item.mode))
+      meters.set(item.mode, (meters.get(item.mode) ?? 0) + item.distanceMeters);
+  }
+  return [...meters].sort((a, b) => b[1] - a[1]).map(([mode]) => mode);
+}
+
+/** From back to front: later times, and shorter ways, cover the others. */
+function findStrokes(subject: Subject, options: CardOptions, box: Box): Stroke[] {
+  const { lines } = subject;
+  const { coloring, lineColor, gradient, tone } = options;
+  switch (coloring) {
+    case 'single':
+      return byKind(lines, LINE_COLORS[lineColor] ?? TONES[tone].ink);
+    case 'gradient':
+      return byKind(lines, {
+        colors: GRADIENTS[gradient],
+        from: [box.x, box.y + box.height],
+        to: [box.x + box.width, box.y],
+      });
+    case 'mode':
+      return findModes(subject).flatMap((mode) =>
+        byKind(
+          lines.filter((line) => line.mode === mode),
+          modeColor(mode, tone),
+        ),
+      );
+    case 'time':
+      return strokesByTime(lines);
+  }
 }
 
 /** Numbered in time order. A stop that would cover an earlier one is left out. */
@@ -223,45 +332,89 @@ function drawStops(projection: GeoProjection, stops: LatLng[], tone: Tone): Shap
 }
 
 function drawRoute(
-  { lines, stops }: Subject,
-  { style, tone }: CardOptions,
+  subject: Subject,
+  options: CardOptions,
   isTrip: boolean,
   box: Box,
+  [width, height]: readonly [number, number],
 ): Shape[] {
-  if (lines.length === 0) return [];
-  const projection = fitProjection(lines, box);
-  const width = isTrip ? 9 : 5;
-  if (style === 'chronological')
-    return [...drawByTime(projection, lines, width), ...drawStops(projection, stops, tone)];
-  return [true, false].flatMap((isDashed): Shape[] => {
-    const parts = lines.filter(({ isEstimated }) => isEstimated === isDashed);
-    if (parts.length === 0) return [];
-    const d = pathOf(
-      projection,
-      parts.map(({ points }) => points),
-    );
-    if (style !== 'neon') {
-      const opacity = isDashed ? 0.6 : 0.92;
-      return [{ kind: 'path', d, stroke: TONES[tone].ink, width, opacity, isDashed }];
+  if (subject.lines.length === 0) return [];
+  const { outlines, tone, coloring, hasGlow, hasStops, lineWidth } = options;
+  const projection = fitProjection(subject.lines, box);
+  const lineSize = (isTrip ? 9 : 5) * LINE_WIDTHS[lineWidth];
+  const strokes = findStrokes(subject, options, box)
+    .filter(({ lines }) => lines.length > 0)
+    .map(({ lines, stroke, isDashed }) => ({ d: pathOf(projection, lines), stroke, isDashed }));
+  const shapes: Shape[] = [];
+  if (outlines) {
+    const d = pathOf(projection, outlines(projection, width, height), 1.5);
+    const stroke = TONES[tone].ink;
+    if (d) shapes.push({ kind: 'path', d, stroke, width: 2, opacity: 0.2, isDashed: false });
+  }
+  if (hasGlow)
+    for (const [times, opacity] of GLOW)
+      for (const { d, stroke } of strokes)
+        shapes.push({ kind: 'path', d, stroke, width: lineSize * times, opacity, isDashed: false });
+  for (const { d, stroke, isDashed } of strokes) {
+    const opacity = isDashed && coloring === 'single' ? 0.6 : 1;
+    shapes.push({ kind: 'path', d, stroke, width: lineSize, opacity, isDashed });
+  }
+  if (hasStops) shapes.push(...drawStops(projection, subject.stops, tone));
+  return shapes;
+}
+
+const LEGEND_SIZE = 27;
+
+const LEGEND_ROW = 42;
+
+/** Rows with a dot and a name for each color. `y` is the line of the last row. */
+function drawModes(
+  modes: TransportMode[],
+  { names, tone }: { names: Record<TransportMode, string>; tone: Tone },
+  { x, y, width }: Pick<Box, 'x' | 'y' | 'width'>,
+  measure: Measure,
+): { shapes: Shape[]; rows: number } {
+  let left = x;
+  let rows = 1;
+  const placed = modes.map((mode) => {
+    const size = 30 + measure(names[mode], LEGEND_SIZE, 500);
+    if (left > x && left + size > x + width) {
+      left = x;
+      rows++;
     }
-    const stroke: Paint = {
-      colors: NEON_COLORS,
-      from: [box.x, box.y + box.height],
-      to: [box.x + box.width, box.y],
-    };
+    const at = { mode, left, row: rows };
+    left += size + 34;
+    return at;
+  });
+  const shapes = placed.flatMap(({ mode, left, row }): Shape[] => {
+    const bottom = y - (rows - row) * LEGEND_ROW;
     return [
-      ...GLOW.map(([times, opacity]): Shape => ({
-        kind: 'path',
-        d,
-        stroke,
-        width: width * times,
-        opacity,
-        isDashed: false,
-      })),
-      { kind: 'path', d, stroke, width, opacity: 1, isDashed },
+      { kind: 'circle', x: left + 9, y: bottom - 9, radius: 9, fill: modeColor(mode, tone) },
+      {
+        kind: 'text',
+        x: left + 30,
+        y: bottom,
+        text: names[mode],
+        size: LEGEND_SIZE,
+        weight: 500,
+        fill: TONES[tone].ink,
+        opacity: 0.85,
+        align: 'left',
+      },
     ];
   });
+  return { shapes, rows };
 }
+
+const drawTimeBar = (x: number, y: number, width: number): Shape => ({
+  kind: 'rect',
+  x,
+  y,
+  width,
+  height: 10,
+  radius: 5,
+  fill: { colors: TIME_COLORS, from: [x, 0], to: [x + width, 0] },
+});
 
 function drawWatermark(name: string, x: number, y: number, ink: string): Shape[] {
   return [
@@ -343,8 +496,9 @@ export function buildCard(
   texts: CardTexts,
   measure: Measure,
 ): Card {
-  const { style, background, tone, ratio, watermark } = options;
-  const [width, height] = RATIOS[ratio];
+  const { style, background, tone, ratio, watermark, coloring } = options;
+  const canvas = RATIOS[ratio];
+  const [width, height] = canvas;
   const { ground, end, ink } = TONES[tone];
   const { figures } = texts;
   const isLandscape = width > height;
@@ -374,6 +528,22 @@ export function buildCard(
     align: 'left',
   });
 
+  const isEmpty = subject.lines.length === 0;
+  const hasTimeBar = coloring === 'time' && !isEmpty;
+  const hasModes = coloring === 'mode' && !isEmpty;
+  /** The names of the transport colors above a title at `titleY`, and the height that they take. */
+  const drawLegend = (titleY: number, space: number) => {
+    if (!hasModes) return { shapes: [], height: 0 };
+    const box = { x: MARGIN, y: titleY - 56, width: space };
+    const { shapes, rows } = drawModes(
+      findModes(subject),
+      { names: texts.modes, tone },
+      box,
+      measure,
+    );
+    return { shapes, height: 20 + rows * LEGEND_ROW };
+  };
+
   if (style === 'stats' && figures.length > 0) {
     // The first number is the headline. In landscape the text stands next to the route.
     const [first, ...rest] = figures;
@@ -382,33 +552,44 @@ export function buildCard(
     const headline = bottom - restHeight - 78;
     const size = fitSize([first.value], isLandscape ? 190 : 230, 700, textWidth, measure);
     const at = { kind: 'text', x: MARGIN, fill: ink, align: 'left' } as const;
+    const titleY = headline - size * 0.8 - 24;
+    const legend = drawLegend(titleY, textWidth);
     const routeTop = watermark ? top + 70 : top;
     const routeBox = isLandscape
       ? { x: MARGIN + inner * 0.5, y: top, width: inner * 0.5, height: bottom - top }
-      : { x: MARGIN, y: routeTop, width: inner, height: headline - size - 90 - routeTop };
+      : {
+          x: MARGIN,
+          y: routeTop,
+          width: inner,
+          height: headline - size - 90 - (hasTimeBar ? 40 : legend.height) - routeTop,
+        };
     shapes.push(
-      ...drawRoute(subject, options, isTrip, routeBox),
-      title(MARGIN, headline - size * 0.8 - 24, textWidth),
+      ...drawRoute(subject, options, isTrip, routeBox, canvas),
+      ...(hasTimeBar ? [drawTimeBar(MARGIN, titleY - 62, textWidth)] : []),
+      ...legend.shapes,
+      title(MARGIN, titleY, textWidth),
       { ...at, y: headline, text: first.value, size, weight: 700, opacity: 1 },
       { ...at, y: headline + 66, text: first.label, size: 32, weight: 450, opacity: 0.75 },
       ...drawFigures(rest, { x: MARGIN, y: bottom, width: textWidth }, 58, ink, measure),
     );
   } else {
     const figuresTop = figures.length > 0 ? bottom - 38 - 62 : bottom + 32;
-    const hasScale = style === 'chronological' && subject.lines.length > 0;
     const titleY = figuresTop - 32;
-    // The scale already names both dates.
-    const textTop = hasScale ? titleY - 66 : titleY - 36;
+    const legend = drawLegend(titleY, inner);
+    const textTop = hasTimeBar ? titleY - 66 : titleY - 36 - legend.height;
     const routeTop = watermark ? top + 70 : top;
     shapes.push(
-      ...drawRoute(subject, options, isTrip, {
-        x: MARGIN,
-        y: routeTop,
-        width: inner,
-        height: textTop - 56 - routeTop,
-      }),
+      ...drawRoute(
+        subject,
+        options,
+        isTrip,
+        { x: MARGIN, y: routeTop, width: inner, height: textTop - 56 - routeTop },
+        canvas,
+      ),
+      ...legend.shapes,
     );
-    if (hasScale) {
+    if (hasTimeBar) {
+      // The ends of the bar already name both dates.
       const label = {
         kind: 'text',
         y: titleY,
@@ -418,15 +599,7 @@ export function buildCard(
         opacity: 0.85,
       } as const;
       shapes.push(
-        {
-          kind: 'rect',
-          x: MARGIN,
-          y: titleY - 60,
-          width: inner,
-          height: 10,
-          radius: 5,
-          fill: { colors: TIME_COLORS, from: [MARGIN, 0], to: [right, 0] },
-        },
+        drawTimeBar(MARGIN, titleY - 60, inner),
         { ...label, x: MARGIN, text: texts.start, align: 'left' },
         { ...label, x: right, text: texts.end, align: 'right' },
       );

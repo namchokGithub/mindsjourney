@@ -108,7 +108,7 @@ mindsjourney/
     import/         # Import worker and its store
     view/           # Worker that turns stored records into what the UI draws
     globe/          # React Three Fiber scene, camera and labels
-    share/          # Share card: route selection, hidden places, layout, canvas
+    share/          # Share card: route selection, hidden places, layout, canvas, SVG
     playback/       # Playback state machine and GSAP clock
     ui/             # Panels and controls
     components/ui/  # shadcn/ui components

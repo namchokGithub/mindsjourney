@@ -1,13 +1,24 @@
 import { describe, expect, it } from 'vitest';
+import { copy } from '@/copy';
 import { haversineKm } from '@/domain/geo';
 import { localDay } from '@/domain/time';
-import type { LatLng } from '@/domain/types';
+import { type LatLng, TRANSPORT_MODES } from '@/domain/types';
 import { HOUR, T0, makeActivity, makeBlock, makeVisit } from '@/test-support';
 import { buildTrack } from '@/timeline/build-legs';
 import { buildView } from '@/view/build-view';
-import { type CardOptions, buildCard } from './card';
+import {
+  COLORINGS,
+  type CardOptions,
+  RATIO_NAMES,
+  STYLE_LOOKS,
+  STYLE_NAMES,
+  type StyleName,
+  buildCard,
+} from './card';
 import { HIDDEN_KM, hidePlaces } from './hide-places';
+import { createOutlines } from './outlines';
 import { type RouteLine, computeFigures, findBusiestPlace, selectSubject } from './route';
+import { toSvg } from './svg';
 
 const day = localDay(T0, 0);
 const range = { fromDay: day, toDay: day };
@@ -174,13 +185,19 @@ describe('hidePlaces', () => {
 
 describe('buildCard', () => {
   const options: CardOptions = {
+    ...STYLE_LOOKS.minimal,
     style: 'minimal',
-    background: 'solid',
-    tone: 'night',
     ratio: '4:5',
+    outlines: null,
     watermark: null,
   };
-  const texts = { title: 'Title', start: 'A', end: 'B', figures: [{ value: '1', label: 'One' }] };
+  const texts = {
+    title: 'Title',
+    start: 'A',
+    end: 'B',
+    modes: copy.modes,
+    figures: [{ value: '1', label: 'One' }],
+  };
   const measure = (text: string, size: number) => text.length * size * 0.6;
   const numbersOf = (d: string) => (d.match(/-?[\d.]+/g) ?? []).map(Number);
   const lineTo = (from: LatLng, to: LatLng): RouteLine => ({
@@ -194,7 +211,7 @@ describe('buildCard', () => {
   });
   const draw = (lines: RouteLine[], changes: Partial<CardOptions> = {}) => {
     const card = buildCard(
-      { items: [], lines, stops: [] },
+      { items: view.items, lines, stops: [MALL, FAR] },
       true,
       { ...options, ...changes },
       texts,
@@ -204,19 +221,23 @@ describe('buildCard', () => {
     return { card, paths, numbers: paths.flatMap(({ d }) => numbersOf(d)) };
   };
 
-  it('keeps every route inside the card, in all styles and sizes', () => {
-    for (const style of ['minimal', 'neon', 'stats', 'chronological'] as const) {
-      for (const ratio of ['1:1', '4:5', '9:16', '16:9'] as const) {
-        const { card, paths } = draw(subject.lines, { style, ratio });
-        expect(paths.length).toBeGreaterThan(0);
-        for (const { d } of paths) {
-          const numbers = numbersOf(d);
-          expect(numbers.every(Number.isFinite)).toBe(true);
-          for (let i = 0; i < numbers.length; i += 2) {
-            expect(numbers[i]).toBeGreaterThanOrEqual(79);
-            expect(numbers[i]).toBeLessThanOrEqual(card.width - 79);
-            expect(numbers[i + 1]).toBeGreaterThanOrEqual(79);
-            expect(numbers[i + 1]).toBeLessThanOrEqual(card.height - 79);
+  const inStyle = (style: StyleName): Partial<CardOptions> => ({ ...STYLE_LOOKS[style], style });
+
+  it('keeps every route inside the card, in all styles, sizes and colorings', () => {
+    for (const style of STYLE_NAMES) {
+      for (const ratio of RATIO_NAMES) {
+        for (const coloring of COLORINGS) {
+          const { card, paths } = draw(subject.lines, { ...inStyle(style), ratio, coloring });
+          expect(paths.length).toBeGreaterThan(0);
+          for (const { d } of paths) {
+            const numbers = numbersOf(d);
+            expect(numbers.every(Number.isFinite)).toBe(true);
+            for (let i = 0; i < numbers.length; i += 2) {
+              expect(numbers[i]).toBeGreaterThanOrEqual(79);
+              expect(numbers[i]).toBeLessThanOrEqual(card.width - 79);
+              expect(numbers[i + 1]).toBeGreaterThanOrEqual(79);
+              expect(numbers[i + 1]).toBeLessThanOrEqual(card.height - 79);
+            }
           }
         }
       }
@@ -232,6 +253,58 @@ describe('buildCard', () => {
     const { numbers } = draw([lineTo(HOME, { lat: 10.0001, lng: 20 })]);
     expect(numbers.every(Number.isFinite)).toBe(true);
     expect(Math.abs(numbers[1] - numbers[3])).toBeLessThan(40);
+  });
+
+  it('names the transport modes that it colors, longest way first', () => {
+    const lines = [lineTo(HOME, MALL), { ...lineTo(MALL, FAR), mode: 'flight' as const }];
+    const items = [
+      { ...view.items.find((item) => item.kind === 'leg')!, mode: 'ferry', distanceMeters: 5 },
+      { ...view.items.find((item) => item.kind === 'leg')!, mode: 'flight', distanceMeters: 9 },
+    ] as typeof view.items;
+    const look = { ...options, coloring: 'mode' } as const;
+    const { shapes } = buildCard({ items, lines, stops: [] }, true, look, texts, measure);
+    const words = shapes.flatMap((shape) => (shape.kind === 'text' ? [shape.text] : []));
+    expect(words.filter((word) => word === 'Ferry' || word === 'Flight')).toEqual([
+      'Flight',
+      'Ferry',
+    ]);
+    const colors = shapes.flatMap((shape) => (shape.kind === 'path' ? [shape.stroke] : []));
+    expect(new Set(colors).size).toBe(2);
+  });
+
+  it('names every color, also when one row is too short', () => {
+    const leg = view.items.find((item) => item.kind === 'leg')!;
+    const lines = TRANSPORT_MODES.map((mode) => ({ ...lineTo(HOME, MALL), mode }));
+    const items = TRANSPORT_MODES.map((mode) => ({ ...leg, mode })) as typeof view.items;
+    for (const style of STYLE_NAMES) {
+      const look: CardOptions = { ...options, style, ratio: '16:9', coloring: 'mode' };
+      const { shapes } = buildCard({ items, lines, stops: [] }, true, look, texts, measure);
+      const words = shapes.flatMap((shape) => (shape.kind === 'text' ? [shape.text] : []));
+      for (const mode of TRANSPORT_MODES) expect(words).toContain(copy.modes[mode]);
+    }
+  });
+
+  it('draws only the borders that the picture can show', () => {
+    const near = Float64Array.of(20, 10.05, 20.05, 10.05);
+    const far = Float64Array.of(120, 40, 121, 40);
+    const outlines = createOutlines([near, far, Float64Array.of(-180, -90, 180, -90)], []);
+    const without = draw([lineTo(HOME, MALL)]).paths;
+    const withLines = draw([lineTo(HOME, MALL)], { outlines }).paths;
+    expect(withLines).toHaveLength(without.length + 1);
+    expect(withLines[0].d.match(/M/g)).toHaveLength(1);
+  });
+
+  it('writes the same shapes as SVG, with safe text and each path only once', () => {
+    const { card, paths } = draw(subject.lines, { ...inStyle('neon'), watermark: '<b>&"' });
+    const svg = toSvg(card, 'data:font/woff2;base64,AA');
+    expect(svg).toContain('&#60;b&#62;&#38;&#34;');
+    expect(svg).not.toContain('<b>');
+    expect(svg.split(paths[0].d)).toHaveLength(2);
+    expect(svg.match(/<text /g)).toHaveLength(
+      card.shapes.filter(({ kind }) => kind === 'text').length,
+    );
+    for (const [, id] of svg.matchAll(/(?:href="|url\()#(d\d+)/g))
+      expect(svg.match(new RegExp(`id="${id}"`, 'g'))).toHaveLength(1);
   });
 
   it('has no background when transparent, and no route without lines', () => {
@@ -259,8 +332,8 @@ describe('buildCard', () => {
 
   it('tells estimated routes from recorded ones', () => {
     const lines = [lineTo(HOME, MALL), { ...lineTo(MALL, FAR), isEstimated: true }];
-    for (const style of ['minimal', 'neon', 'stats', 'chronological'] as const) {
-      const { paths } = draw(lines, { style });
+    for (const style of STYLE_NAMES) {
+      const { paths } = draw(lines, inStyle(style));
       expect(paths.some(({ isDashed }) => isDashed)).toBe(true);
       expect(paths.some(({ isDashed }) => !isDashed)).toBe(true);
     }
