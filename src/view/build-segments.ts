@@ -14,7 +14,7 @@ import type { SegmentSet } from './types';
 const MAX_STEP = 25 / EARTH_RADIUS_KM;
 const ARC_STEPS = 64;
 
-type LegSegments = Omit<SegmentSet, 'trips'> & { legs: Uint32Array };
+type LegSegments = Omit<SegmentSet, 'trips' | 'items'> & { legs: Uint32Array };
 
 function buildKind(legs: Leg[], kind: StretchKind): LegSegments {
   const positions: number[] = [];
@@ -73,16 +73,18 @@ function buildKind(legs: Leg[], kind: StretchKind): LegSegments {
   };
 }
 
-export function buildSegments(legs: Leg[]): Record<StretchKind, SegmentSet> {
+/** `itemOf` gives the index in the items of the view for each leg. */
+export function buildSegments(legs: Leg[], itemOf: number[]): Record<StretchKind, SegmentSet> {
   const sets = [buildKind(legs, 'recorded'), buildKind(legs, 'estimated')];
   const trips = countTrips(sets);
   const [recorded, estimated] = sets.map(
-    ({ positions, distances, starts, ends, modes }, i): SegmentSet => ({
+    ({ positions, distances, starts, ends, modes, legs }, i): SegmentSet => ({
       positions,
       distances,
       starts,
       ends,
       modes,
+      items: legs.map((leg) => itemOf[leg]),
       trips: trips[i],
     }),
   );

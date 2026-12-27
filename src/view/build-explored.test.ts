@@ -18,6 +18,7 @@ function makeSet(lines: [LatLng, LatLng, TransportMode?][]): SegmentSet {
     starts: Float64Array.from(lines, (_, i) => i),
     ends: Float64Array.from(lines, (_, i) => i + 1),
     modes: Uint8Array.from(lines, ([, , mode = 'car']) => TRANSPORT_MODES.indexOf(mode)),
+    items: Uint32Array.from(lines, (_, i) => i),
     trips: new Float32Array(lines.length),
   };
 }

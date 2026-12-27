@@ -3,7 +3,7 @@ import { type CSSProperties, useCallback, useMemo, useRef, useState } from 'reac
 import type { PerspectiveCamera } from 'three';
 import { toUnit } from '@/domain/geo';
 import type { LatLng } from '@/domain/types';
-import { selectPlace, useViewStore } from '@/view/store';
+import { clearSelection, selectPlace, selectTrip, useViewStore } from '@/view/store';
 import { CameraRig, project } from './camera-rig';
 import { FIELD_OF_VIEW, type Shot } from './camera-model';
 import { useCameraStore } from './camera-store';
@@ -12,6 +12,8 @@ import { Earth } from './earth';
 import { useMapLayerStore } from './map-layers';
 import { useMapStyle, useMapStyleStore } from './map-styles';
 import { FlowMap } from './flow';
+import { TripHighlight } from './trip-highlight';
+import { pickTrip } from './pick-trip';
 import { Fog } from './fog';
 import { Heatmap } from './heatmap';
 import { Markers } from './markers';
@@ -36,6 +38,7 @@ export default function Globe({ namedPlaces, selected, onError }: GlobeProps) {
   const { label } = useMapStyle();
   const style = useMapStyleStore((state) => state.name);
   const layer = useMapLayerStore((state) => state.name);
+  const selection = useViewStore((state) => state.selection);
   const coveredPixels = useCameraStore((state) => state.coveredPixels);
   const shot = useRef<Shot>(useCameraStore.getState().goal);
   const camera = useRef<PerspectiveCamera | null>(null);
@@ -61,7 +64,10 @@ export default function Globe({ namedPlaces, selected, onError }: GlobeProps) {
       const pixels = at ? Math.hypot(at.x - x, at.y - y) : Infinity;
       if (pixels < bestPixels) [best, bestPixels] = [place.placeKey, pixels];
     }
-    selectPlace(best);
+    if (best) return selectPlace(best);
+    const trip = pickTrip(view, camera.current, box, x, y);
+    if (trip) selectTrip(trip);
+    else clearSelection();
   }, []);
 
   return (
@@ -92,6 +98,9 @@ export default function Globe({ namedPlaces, selected, onError }: GlobeProps) {
           {view && layer === 'exploration' && <Fog view={view} />}
           {view && <Routes view={view} />}
           {view && layer === 'flow' && <FlowMap view={view} />}
+          {view && selection?.kind === 'trip' && (
+            <TripHighlight view={view} trip={selection.trip} />
+          )}
           {view && <Markers view={view} />}
           <Overlay refs={refs} places={namedPlaces} selected={selected} />
         </Canvas>

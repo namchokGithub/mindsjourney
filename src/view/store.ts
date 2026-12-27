@@ -4,13 +4,19 @@ import { sendPlayback } from '@/playback/store';
 import { durationOf } from '@/timeline/build-schedule';
 import type { JourneyView, ViewRequest, ViewResponse } from './types';
 
+/** First and last leg of a trip, as indexes into the items of the view. */
+export type TripRange = { first: number; last: number };
+
+/** What the details show instead of the summary. */
+export type Selection = { kind: 'place'; placeKey: string } | { kind: 'trip'; trip: TripRange };
+
 type ViewState = {
   /** `empty` means that the database has no records. */
   status: 'loading' | 'empty' | 'ready' | 'failed';
   view: JourneyView | null;
   extent: DayRange | null;
   hiddenModes: TransportMode[];
-  selectedPlaceKey: string | null;
+  selection: Selection | null;
 };
 
 export const useViewStore = create<ViewState>(() => ({
@@ -18,7 +24,7 @@ export const useViewStore = create<ViewState>(() => ({
   view: null,
   extent: null,
   hiddenModes: [],
-  selectedPlaceKey: null,
+  selection: null,
 }));
 
 let worker: Worker | null = null;
@@ -27,7 +33,7 @@ let latestId = 0;
 function handleResponse({ data }: MessageEvent<ViewResponse>) {
   if (data.id !== latestId) return;
   const { view, extent } = data;
-  useViewStore.setState({ status: view ? 'ready' : 'empty', view, extent, selectedPlaceKey: null });
+  useViewStore.setState({ status: view ? 'ready' : 'empty', view, extent, selection: null });
   sendPlayback({ type: 'load', duration: view ? durationOf(view.schedule) : 0 });
 }
 
@@ -60,6 +66,10 @@ export function toggleMode(mode: TransportMode) {
   if (view) request({ reload: false, range: view.range });
 }
 
-export function selectPlace(placeKey: string | null) {
-  useViewStore.setState({ selectedPlaceKey: placeKey });
-}
+export const selectPlace = (placeKey: string) =>
+  useViewStore.setState({ selection: { kind: 'place', placeKey } });
+
+export const selectTrip = ({ first, last }: TripRange) =>
+  useViewStore.setState({ selection: { kind: 'trip', trip: { first, last } } });
+
+export const clearSelection = () => useViewStore.setState({ selection: null });

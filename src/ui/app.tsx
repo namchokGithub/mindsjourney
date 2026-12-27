@@ -6,26 +6,36 @@ import { copy } from '@/copy';
 import { setCovered, setFollowing, showCap } from '@/globe/camera-store';
 import { type CountryEntry } from '@/places/map-files';
 import { database } from '@/storage/database';
-import { reloadView, selectPlace, useViewStore } from '@/view/store';
-import type { NameablePlace } from '@/view/types';
+import { type Selection, clearSelection, reloadView, useViewStore } from '@/view/store';
+import { tripAt } from '@/view/trips';
+import type { JourneyView, NameablePlace } from '@/view/types';
 import { DatasetMenu } from './dataset-menu';
 import { DetailsColumn, DetailsSheet } from './details-panel';
 import { ErrorBoundary } from './error-boundary';
-import { formatRange, formatTime, placeName } from './format';
+import { formatKm, formatRange, formatTime, placeName } from './format';
 import { ImportStatus } from './import-status';
 import { MapControls } from './map-controls';
 import { PlaceInspector } from './place-inspector';
 import { Player } from './player';
 import { RangePicker } from './range-picker';
 import { Summary } from './summary';
+import { TripInspector } from './trip-inspector';
 import { UpdatePrompt } from './update-prompt';
+import { useEndNames } from './use-end-names';
 import { importSample, useFileImport } from './use-file-import';
 import { useIsWide } from './use-is-wide';
 import { useShortcuts } from './use-shortcuts';
 import { Welcome } from './welcome';
 
-/** Key of the summary among the keys of places. */
 const SUMMARY = 'summary';
+
+/** Identifies what the details show. */
+const keyOf = (selection: Selection | null) =>
+  selection === null
+    ? SUMMARY
+    : selection.kind === 'place'
+      ? `place ${selection.placeKey}`
+      : `trip ${selection.trip.first}`;
 
 const Globe = lazy(() => import('@/globe/globe'));
 
@@ -43,7 +53,7 @@ function useCountryNames(): ReadonlyMap<string, string> {
 }
 
 export function App() {
-  const { status, view, extent, hiddenModes, selectedPlaceKey } = useViewStore();
+  const { status, view, extent, hiddenModes, selection } = useViewStore();
   const labelRows = useLiveQuery(() => database.placeLabels.toArray());
   const labels = useMemo(
     () => new Map(labelRows?.map(({ placeKey, label }) => [placeKey, label])),
@@ -85,16 +95,25 @@ export function App() {
         .map((place) => ({ name: nameOf(place), at: place.at })),
     [view, labels, nameOf],
   );
-  const selected = view?.places.find((place) => place.placeKey === selectedPlaceKey) ?? null;
+  const detailsKey = keyOf(selection);
+  const place =
+    selection?.kind === 'place'
+      ? view?.places.find(({ placeKey }) => placeKey === selection.placeKey)
+      : undefined;
+  const trip = useMemo(
+    () => (view && selection?.kind === 'trip' ? tripAt(view.items, selection.trip.first) : null),
+    [view, selection],
+  );
+  const endNames = useEndNames(view, trip, nameOf);
   const onGlobeError = useCallback(() => setHasGlobeFailed(true), []);
 
   const details = useRef<HTMLElement>(null);
-  const focusedKey = useRef<string | null>(null);
+  const focusedKey = useRef(SUMMARY);
   useEffect(() => {
     // The button that changed the panel is gone, so the panel takes the focus.
-    if (focusedKey.current !== selectedPlaceKey) details.current?.focus({ preventScroll: true });
-    focusedKey.current = selectedPlaceKey;
-  }, [selectedPlaceKey]);
+    if (focusedKey.current !== detailsKey) details.current?.focus({ preventScroll: true });
+    focusedKey.current = detailsKey;
+  }, [detailsKey]);
 
   const measureBottom = useCallback((element: HTMLDivElement) => {
     const observer = new ResizeObserver(() => setCovered(element.offsetHeight));
@@ -102,46 +121,61 @@ export function App() {
     return () => observer.disconnect();
   }, []);
 
-  const detailsKey = selected?.placeKey ?? SUMMARY;
-  const leavePlace = () => {
-    selectPlace(null);
+  const leaveSelection = () => {
+    clearSelection();
     // The user came from the list in the summary, so show that list again.
     setExpandedKey(SUMMARY);
   };
   const closeSheet = () => {
-    selectPlace(null);
+    clearSelection();
     setIsSummaryOpen(false);
   };
   const toggleSummary = () => {
-    if (isSummaryOpen && !selected) return closeSheet();
-    selectPlace(null);
+    if (isSummaryOpen && !selection) return closeSheet();
+    clearSelection();
     setIsSummaryOpen(true);
     setExpandedKey(SUMMARY);
   };
-  const heading = view && {
-    title: selected ? nameOf(selected) : copy.stats.title,
-    subtitle: selected
-      ? copy.place.totals(copy.place.visits(selected.visits), formatTime(selected.milliseconds))
-      : formatRange(view.range),
+  const describe = (view: JourneyView) => {
+    if (place)
+      return {
+        title: nameOf(place),
+        subtitle: copy.place.totals(
+          copy.place.visits(place.visits),
+          formatTime(place.milliseconds),
+        ),
+        body: (
+          <PlaceInspector
+            key={detailsKey}
+            view={view}
+            place={place}
+            label={labels.get(place.placeKey) ?? ''}
+          />
+        ),
+      };
+    if (trip)
+      return {
+        title: endNames ? copy.player.route(endNames.from, endNames.to) : copy.trip.title,
+        subtitle: copy.trip.amounts(
+          formatKm(trip.distanceMeters),
+          formatTime(trip.end - trip.start),
+        ),
+        body: <TripInspector key={detailsKey} view={view} trip={trip} nameOf={nameOf} />,
+      };
+    return {
+      title: copy.stats.title,
+      subtitle: formatRange(view.range),
+      body: (
+        <Summary
+          view={view}
+          hiddenModes={hiddenModes}
+          nameOf={nameOf}
+          countryNames={countryNames}
+        />
+      ),
+    };
   };
-  const body =
-    view &&
-    (selected ? (
-      <PlaceInspector
-        key={selected.placeKey}
-        view={view}
-        place={selected}
-        label={labels.get(selected.placeKey) ?? ''}
-      />
-    ) : (
-      <Summary
-        view={view}
-        hiddenModes={hiddenModes}
-        nameOf={nameOf}
-        countryNames={countryNames}
-        onShowGlobe={() => setExpandedKey(null)}
-      />
-    ));
+  const { body, ...heading } = view ? describe(view) : { title: '', subtitle: '', body: null };
 
   return (
     <div className="fixed inset-0 overflow-hidden">
@@ -152,11 +186,7 @@ export function App() {
       ) : (
         <ErrorBoundary onError={onGlobeError}>
           <Suspense>
-            <Globe
-              namedPlaces={namedPlaces}
-              selected={selected?.at ?? null}
-              onError={onGlobeError}
-            />
+            <Globe namedPlaces={namedPlaces} selected={place?.at ?? null} onError={onGlobeError} />
           </Suspense>
         </ErrorBoundary>
       )}
@@ -189,7 +219,7 @@ export function App() {
         <Welcome onChooseFile={chooseFile} onSample={() => void importSample()} />
       )}
 
-      {view && extent && heading && (
+      {view && extent && (
         <>
           <header className="pointer-events-none absolute inset-x-3 top-3 z-20 flex items-start justify-between gap-2 sm:inset-x-4 sm:top-4 *:pointer-events-auto">
             <div className="panel flex items-center gap-1 p-1 sm:pl-3">
@@ -205,8 +235,8 @@ export function App() {
             <DetailsColumn
               ref={details}
               {...heading}
-              onBack={selected ? leavePlace : undefined}
-              onEscape={leavePlace}
+              onBack={selection ? leaveSelection : undefined}
+              onEscape={leaveSelection}
             >
               {body}
             </DetailsColumn>
@@ -222,7 +252,7 @@ export function App() {
                 <Button
                   size="sm"
                   variant="secondary"
-                  aria-expanded={isSummaryOpen && !selected}
+                  aria-expanded={isSummaryOpen && !selection}
                   onClick={toggleSummary}
                 >
                   <ChartNoAxesColumn />
@@ -230,14 +260,14 @@ export function App() {
                 </Button>
               )}
             </div>
-            {!isWide && (selected || isSummaryOpen) && (
+            {!isWide && (selection || isSummaryOpen) && (
               <DetailsSheet
                 ref={details}
                 {...heading}
                 isExpanded={expandedKey === detailsKey}
                 onExpandedChange={(isExpanded) => setExpandedKey(isExpanded ? detailsKey : null)}
-                onBack={selected && isSummaryOpen ? leavePlace : undefined}
-                onEscape={selected ? leavePlace : closeSheet}
+                onBack={selection && isSummaryOpen ? leaveSelection : undefined}
+                onEscape={selection ? leaveSelection : closeSheet}
                 onClose={closeSheet}
               >
                 {body}

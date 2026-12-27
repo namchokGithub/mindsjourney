@@ -71,7 +71,7 @@ export const copy = {
     speed: 'Playback speed',
     position: 'Position in the journey',
     trip: (mode: string, distance: string, time: string) => `${mode} · ${distance} · ${time}`,
-    route: (from: string, to: string) => `${from} → ${to}`,
+    route: (from: string, to: string) => (from === to ? from : `${from} → ${to}`),
     noData: 'No visits or trips in this date range.',
   },
   camera: {
@@ -124,9 +124,30 @@ export const copy = {
     stay: 'Time spent in one area',
     hours: (hours: string) => `${hours} h`,
   },
-  details: { expand: 'Show more', collapse: 'Show less', close: 'Close details' },
-  place: {
+  details: {
+    expand: 'Show more',
+    collapse: 'Show less',
+    close: 'Close details',
     back: 'Back to the summary',
+    more: (count: string) => `Show more (${count} left)`,
+  },
+  trip: {
+    title: 'Trip',
+    play: 'Play from here',
+    start: 'Start',
+    end: 'End',
+    distance: 'Distance',
+    time: 'Time',
+    amounts: (distance: string, time: string) => `${distance}, ${time}`,
+    estimated: 'Dashed parts are estimated. The file has no points there.',
+    unknownEnd:
+      'The file has no visit at one end of this trip, so the app cannot count trips like it.',
+    count: (count: string, trips: number) =>
+      trips === 1 ? '1 trip between these places' : `${count} trips between these places`,
+    countHint: 'In this date range, in both directions.',
+    row: (to: string, distance: string, time: string) => `To ${to}, ${distance}, ${time}`,
+  },
+  place: {
     rename: 'Name',
     addName: 'Add a name',
     changeName: 'Change the name',
@@ -137,7 +158,6 @@ export const copy = {
     last: 'Last visit',
     average: 'Average stay',
     history: 'Visits in this date range',
-    more: (count: string) => `Show more (${count} left)`,
     totals: (visits: string, time: string) => `${visits}, ${time}`,
     visits: (count: number) => (count === 1 ? '1 visit' : `${count} visits`),
     near: (city: string) => `Near ${city}`,

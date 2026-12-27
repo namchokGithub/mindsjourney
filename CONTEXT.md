@@ -309,7 +309,7 @@ A button next to the zoom controls opens two choices. The style is the ground. T
 
 - The flow map draws curves between the 30 pairs of places with the most trips in the date range. Width and color show the number of trips in both directions together. Playback does not change it.
 - All legs between two visits are one trip. It counts only when the legs start and end at those visits, because after a gap in the data the way is unknown. Hiding a transport mode removes the trips that start or end with it, unless the rest still reaches both places.
-- The curves bend to the side on the ground, so that they do not look like recorded routes. The summary lists the 5 most frequent pairs, and a click moves the camera to the pair.
+- The curves bend to the side on the ground, so that they do not look like recorded routes. The summary lists the 5 most frequent pairs, and a click opens the newest trip of the pair.
 
 ## Playback
 
@@ -333,12 +333,13 @@ After an import, select the last 30 days that have data and fit the camera to th
 - **Top right:** the date range.
 - **Right side on desktop, bottom sheet on tablet and mobile:** statistics and the legend. The legend toggles transport modes.
 - **Place details:** a click on a place replaces the statistics with its visits in the date range: first, last, average stay, and a list with the newest first. A click on a visit moves the playhead there. A ring marks the place on the globe.
-- **Bottom sheet:** it sits above the player and does not block the globe. Collapsed, it shows only its heading. A place opens collapsed, the summary opens expanded. Buttons do everything that a swipe does. The camera centers the globe in the part of the window that stays free.
+- **Trip details:** a click on a route opens the trip: all legs between two visits. It shows the start, end, distance, time, and transport of each leg, and lists every trip between the same two places, in both directions, with the newest first. The count follows the rules of the flow map, so a trip with an unknown end and a round trip have none. A white edge marks the trip on the globe. A place wins over a route under the same click. On the flow map, a click on a curve opens the newest trip of that pair.
+- **Bottom sheet:** it sits above the player and does not block the globe. Collapsed, it shows only its heading. A place or a trip opens collapsed, the summary opens expanded. Buttons do everything that a swipe does. The camera centers the globe in the part of the window that stays free.
 - **Bottom:** play or pause, restart, speed, the scrubber, and the current local date and time.
 - **Scrubber preview:** pointing at the scrubber shows the date, the transport mode, and the place names of that part, and a ring marks it on the globe. The playhead and the camera do not move. A touch drag and the arrow keys show the same preview. A pointer within 4 pixels of a visit picks the visit, because visits are only a few pixels wide. Trip ends take the name of the visit next to them when it is within 2 km, otherwise the nearest city.
 - **Empty state:** the globe turns slowly behind a drop zone. The text explains how to export from Android and from iOS, and says that the file stays on the device. A **Try sample data** button loads synthetic data.
 - Use a near-black blue background, muted land, and bright color only for routes. Do not rely on color alone to separate recorded from estimated.
-- Support the keyboard: Space toggles playback, the arrow keys scrub, Escape leaves the selected place, and every control has a visible focus state and a label.
+- Support the keyboard: Space toggles playback, the arrow keys scrub, Escape leaves the selected place or trip, and every control has a visible focus state and a label.
 - Buttons and rows are at least 44 pixels high on touch screens.
 - Write the UI in English. Keep all UI text in `src/copy.ts` so that a translation can replace it.
 - Confirm before deleting a dataset.

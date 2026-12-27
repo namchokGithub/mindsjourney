@@ -9,7 +9,7 @@ type DetailsProps = {
   ref: Ref<HTMLElement>;
   title: string;
   subtitle: string;
-  /** Leaves the place and shows the summary again. */
+  /** Leaves the place or trip and shows the summary again. */
   onBack?: () => void;
   onEscape: () => void;
   children: ReactNode;
@@ -19,12 +19,12 @@ function Heading({ title, subtitle, onBack }: Pick<DetailsProps, 'title' | 'subt
   return (
     <>
       {onBack && (
-        <Button size="icon-sm" variant="ghost" aria-label={copy.place.back} onClick={onBack}>
+        <Button size="icon-sm" variant="ghost" aria-label={copy.details.back} onClick={onBack}>
           <ArrowLeft />
         </Button>
       )}
       <div className="min-w-0 flex-1">
-        <h2 className="truncate font-medium">{title}</h2>
+        <h2 className="line-clamp-2 leading-snug font-medium text-balance">{title}</h2>
         <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
       </div>
     </>

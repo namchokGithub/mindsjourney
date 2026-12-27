@@ -1,25 +1,19 @@
 import { cn } from '@/lib/utils';
 import { copy } from '@/copy';
 import type { TransportMode } from '@/domain/types';
-import { mergeCaps, toUnit } from '@/domain/geo';
-import { setFollowing, showCap, showPlace } from '@/globe/camera-store';
+import { showPlace } from '@/globe/camera-store';
 import { useMapLayerStore } from '@/globe/map-layers';
 import { HEAT_COLORS, MODE_COLORS, TRIP_COLORS } from '@/globe/palette';
 import { selectPlace, toggleMode } from '@/view/store';
-import type { Flow, JourneyView, PlaceSummary } from '@/view/types';
+import { sameTrips } from '@/view/trips';
+import type { JourneyView, PlaceSummary } from '@/view/types';
 import { Figure } from './figure';
 import { formatCount, formatKm, formatKm2, formatTime } from './format';
 import { MODE_ICONS } from './mode-icons';
+import { showTrip } from './show-trip';
 
 const TOP_PLACES = 5;
 const TOP_FLOWS = 5;
-
-const capOfPlace = ({ at }: PlaceSummary) => ({ center: toUnit(at.lat, at.lng), radius: 0 });
-
-function showFlow({ from, to }: Flow) {
-  setFollowing(false);
-  showCap(mergeCaps(capOfPlace(from), capOfPlace(to)));
-}
 
 function Ramp(props: { title: string; colors: string[]; from: string; to: string }) {
   return (
@@ -43,14 +37,11 @@ export function Summary({
   hiddenModes,
   nameOf,
   countryNames,
-  onShowGlobe,
 }: {
   view: JourneyView;
   hiddenModes: TransportMode[];
   nameOf: (place: PlaceSummary) => string;
   countryNames: ReadonlyMap<string, string>;
-  /** Called when the globe moves to something that the summary could cover. */
-  onShowGlobe?: () => void;
 }) {
   const { statistics, places } = view;
   const layer = useMapLayerStore((state) => state.name);
@@ -120,10 +111,9 @@ export function Summary({
                     <button
                       type="button"
                       className="row-button flex items-baseline justify-between gap-3"
-                      onClick={() => {
-                        showFlow(flow);
-                        onShowGlobe?.();
-                      }}
+                      onClick={() =>
+                        showTrip(view, sameTrips(view.items, { from: flow.from, to: flow.to })[0])
+                      }
                     >
                       <span className="text-left">
                         {copy.stats.flowPair(nameOf(flow.from), nameOf(flow.to))}

@@ -24,7 +24,7 @@ const MAX_PIECE_KM = 25;
 const WIDTH = { min: 1.5, max: 8 };
 
 /** A curve on the ground, so that it does not look like a recorded route. */
-function curveOf({ from, to }: Flow): number[] {
+export function curveOf({ from, to }: Pick<Flow, 'from' | 'to'>): number[] {
   const a = toUnit(from.at.lat, from.at.lng);
   const b = toUnit(to.at.lat, to.at.lng);
   const angle = angleBetween(a, b);

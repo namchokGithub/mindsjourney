@@ -90,18 +90,19 @@ export function buildView(
       inRange(range, activity.start, activity.utcOffsetMinutes),
   );
   const legs = buildLegs(activities, track);
+  const legItems = legs.map((leg, i): JourneyItem => ({
+    kind: 'leg',
+    mode: leg.mode,
+    start: leg.start,
+    end: leg.end,
+    utcOffsetMinutes: leg.utcOffsetMinutes,
+    distanceMeters: leg.distanceMeters,
+    cap: legCap(leg),
+    from: { at: activities[i].from, placeKey: null },
+    to: { at: activities[i].to, placeKey: null },
+  }));
   const items = [
-    ...legs.map((leg, i): JourneyItem => ({
-      kind: 'leg',
-      mode: leg.mode,
-      start: leg.start,
-      end: leg.end,
-      utcOffsetMinutes: leg.utcOffsetMinutes,
-      distanceMeters: leg.distanceMeters,
-      cap: legCap(leg),
-      from: { at: activities[i].from, placeKey: null },
-      to: { at: activities[i].to, placeKey: null },
-    })),
+    ...legItems,
     ...visits.map((visit): JourneyItem => ({
       kind: 'visit',
       placeKey: visit.placeKey,
@@ -113,7 +114,11 @@ export function buildView(
   ].sort((a, b) => a.start - b.start || a.end - b.end);
   const places = summarizePlaces(visits);
   linkLegEnds(items, places);
-  const { recorded, estimated } = buildSegments(legs);
+  const indexOf = new Map(items.map((item, i) => [item, i]));
+  const { recorded, estimated } = buildSegments(
+    legs,
+    legItems.map((item) => indexOf.get(item)!),
+  );
 
   return {
     range,

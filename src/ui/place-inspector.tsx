@@ -11,10 +11,9 @@ import { itemAt } from '@/timeline/build-schedule';
 import { placeHistory } from '@/view/place-history';
 import type { JourneyView, PlaceSummary } from '@/view/types';
 import { Figure } from './figure';
-import { formatCount, formatDay, formatMoments, formatTime } from './format';
+import { formatDay, formatMoments, formatTime } from './format';
+import { PagedList } from './paged-list';
 import { seekTo } from './seek';
-
-const ROWS_PER_PAGE = 20;
 
 function RenameForm({
   placeKey,
@@ -77,7 +76,6 @@ export function PlaceInspector({
   label: string;
 }) {
   const [isRenaming, setIsRenaming] = useState(false);
-  const [rows, setRows] = useState(ROWS_PER_PAGE);
   const history = useMemo(() => placeHistory(view, place.placeKey), [view, place.placeKey]);
   const playing = usePlaybackStore((state) => itemAt(view.schedule, state.seconds));
   const [last, first] = [history[0], history[history.length - 1]];
@@ -104,38 +102,26 @@ export function PlaceInspector({
       </dl>
       <section>
         <h3 className="mb-1.5 font-medium">{copy.place.history}</h3>
-        <ul className="flex flex-col">
-          {history.slice(0, rows).map((visit) => {
+        <PagedList items={history} keyOf={(visit) => visit.itemIndex}>
+          {(visit) => {
             const isPlaying = visit.itemIndex === playing;
             return (
-              <li key={visit.itemIndex}>
-                <button
-                  type="button"
-                  aria-current={isPlaying || undefined}
-                  className={cn('row-button text-left', isPlaying && 'bg-white/8')}
-                  onClick={() => seekTo(visit.seconds)}
-                >
-                  <span className="block tabular-nums">
-                    {formatMoments(visit.start, visit.end, visit.utcOffsetMinutes)}
-                  </span>
-                  <span className="block text-xs text-muted-foreground">
-                    {formatTime(visit.end - visit.start)}
-                  </span>
-                </button>
-              </li>
+              <button
+                type="button"
+                aria-current={isPlaying || undefined}
+                className={cn('row-button text-left', isPlaying && 'bg-white/8')}
+                onClick={() => seekTo(visit.seconds)}
+              >
+                <span className="block tabular-nums">
+                  {formatMoments(visit.start, visit.end, visit.utcOffsetMinutes)}
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  {formatTime(visit.end - visit.start)}
+                </span>
+              </button>
             );
-          })}
-        </ul>
-        {history.length > rows && (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="mt-1 w-full"
-            onClick={() => setRows(rows + ROWS_PER_PAGE)}
-          >
-            {copy.place.more(formatCount(history.length - rows))}
-          </Button>
-        )}
+          }}
+        </PagedList>
       </section>
     </div>
   );

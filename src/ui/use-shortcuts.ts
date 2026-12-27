@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { sendPlayback, usePlaybackStore } from '@/playback/store';
-import { selectPlace } from '@/view/store';
+import { clearSelection } from '@/view/store';
 import { seekTo } from './seek';
 
 const STEP_SHARE = 0.02;
@@ -8,7 +8,7 @@ const STEP_SHARE = 0.02;
 const INTERACTIVE =
   'input, textarea, select, button, a, summary, [role="dialog"], [role="listbox"]';
 
-/** Space toggles playback. The arrow keys scrub. Escape leaves the selected place. */
+/** Space toggles playback. The arrow keys scrub. Escape leaves the selected place or trip. */
 export function useShortcuts() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -19,7 +19,7 @@ export function useShortcuts() {
       if (event.key === ' ') sendPlayback({ type: 'toggle' });
       else if (event.key === 'ArrowRight') seekTo(Math.min(duration, seconds + step));
       else if (event.key === 'ArrowLeft') seekTo(Math.max(0, seconds - step));
-      else if (event.key === 'Escape') selectPlace(null);
+      else if (event.key === 'Escape') clearSelection();
       else return;
       event.preventDefault();
     };

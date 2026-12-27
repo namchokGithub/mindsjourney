@@ -31,7 +31,7 @@ const DASH_SHARE = 0.014;
 /** Each layer costs time per segment. Longer journeys go without the glow to stay smooth. */
 const MAX_GLOW_SEGMENTS = 40_000;
 
-function setDistances(geometry: LineSegmentsGeometry, distances: Float32Array) {
+export function setDistances(geometry: LineSegmentsGeometry, distances: Float32Array) {
   const buffer = new InstancedInterleavedBuffer(distances, 2, 1);
   geometry.setAttribute('instanceDistanceStart', new InterleavedBufferAttribute(buffer, 1, 0));
   geometry.setAttribute('instanceDistanceEnd', new InterleavedBufferAttribute(buffer, 1, 1));
@@ -69,7 +69,10 @@ function buildTrace(set: SegmentSet, colors: Float32Array) {
 
 type Style = { width: number; opacity: number; dashed?: boolean; isGlow?: boolean };
 
-function makeLines(
+/** Keeps the dashes at the same size on the screen. */
+export const dashScaleFor = (spanKm: number) => 1 / ((spanKm / 63.71) * DASH_SHARE);
+
+export function makeLines(
   geometry: LineSegmentsGeometry,
   { width, opacity, dashed = false, isGlow = false }: Style,
 ) {
@@ -162,7 +165,7 @@ export function Routes({ view }: { view: JourneyView }) {
     // Before the first play and after the end, the whole journey is lit.
     const showsAll = status === 'ended' || (status === 'paused' && seconds === 0);
     const at = showsAll ? null : locate(view, seconds);
-    const dashScale = 1 / ((spanKm / 63.71) * DASH_SHARE);
+    const dashScale = dashScaleFor(spanKm);
     for (const { set, colors, geometry, trace, glow, line, tip } of routes) {
       const count = at ? upperBound(set.ends, at.time) : set.starts.length;
       geometry.instanceCount = count;

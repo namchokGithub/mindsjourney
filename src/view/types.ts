@@ -13,6 +13,8 @@ export type SegmentSet = {
   ends: Float64Array;
   /** Index into TRANSPORT_MODES. */
   modes: Uint8Array;
+  /** Index of the leg that each segment belongs to, in the items of the view. */
+  items: Uint32Array;
   /** How many trips in the range use the same road, averaged along the segment. */
   trips: Float32Array;
 };
