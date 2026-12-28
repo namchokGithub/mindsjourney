@@ -1,6 +1,6 @@
 import { Check, TriangleAlert } from 'lucide-react';
 import { Checkbox, RadioGroup } from 'radix-ui';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -15,42 +15,10 @@ import { copy } from '@/copy';
 import { chooseImport, type ImportState, skipImport, useImportStore } from '@/import/store';
 import { database } from '@/storage/database';
 import { formatCount, formatRange } from './format';
+import { RadioOption } from './radio-option';
 
 type Choice = 'new' | 'stored' | 'remove' | 'all';
 type Choosing = Extract<ImportState, { status: 'choosing' }>;
-
-function Option({
-  value,
-  name,
-  hint,
-  badge,
-}: {
-  value: Choice;
-  name: string;
-  hint: string;
-  badge?: ReactNode;
-}) {
-  return (
-    <RadioGroup.Item
-      value={value}
-      className="flex w-full cursor-pointer items-start gap-3 rounded-lg border border-border p-3 text-left outline-none hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-ring data-[state=checked]:border-ring data-[state=checked]:bg-ring/10"
-    >
-      <span
-        aria-hidden
-        className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border border-muted-foreground"
-      >
-        <RadioGroup.Indicator className="size-2 rounded-full bg-ring" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-x-2 font-medium">
-          {name}
-          {badge}
-        </span>
-        <span className="mt-0.5 block text-muted-foreground">{hint}</span>
-      </span>
-    </RadioGroup.Item>
-  );
-}
 
 function Question({ state }: { state: Choosing }) {
   const { fileName, conflicts, storedCount } = state;
@@ -96,7 +64,7 @@ function Question({ state }: { state: Choosing }) {
           onValueChange={(value) => setChoice(value as Choice)}
           className="flex flex-col gap-2"
         >
-          <Option
+          <RadioOption
             value="new"
             {...options.new}
             badge={
@@ -105,8 +73,8 @@ function Question({ state }: { state: Choosing }) {
               </span>
             }
           />
-          <Option value="stored" {...options.stored} />
-          <Option value="remove" {...options.remove} />
+          <RadioOption value="stored" {...options.stored} />
+          <RadioOption value="remove" {...options.remove} />
           {choice === 'remove' && (
             <div role="group" aria-label={copy.conflict.files} className="flex flex-col pl-10">
               {conflicts.map(({ dataset }) => (
@@ -132,7 +100,7 @@ function Question({ state }: { state: Choosing }) {
               ))}
             </div>
           )}
-          <Option value="all" name={options.all.name} hint={options.all.hint(storedCount)} />
+          <RadioOption value="all" name={options.all.name} hint={options.all.hint(storedCount)} />
         </RadioGroup.Root>
       </div>
       <AlertDialogFooter className="shrink-0">

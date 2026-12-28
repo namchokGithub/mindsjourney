@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import { createSavedChoice } from '@/globe/saved-choice';
-import { dismissImport, useImportStore } from '@/import/store';
 import { clearSelection, useViewStore } from '@/view/store';
 
 /** Each control that a step lights up carries the name of the step in `data-tour`. */
@@ -24,8 +23,6 @@ export const endTour = () => useTourStore.setState({ step: null });
 export function nextTourStep() {
   const { step } = useTourStore.getState();
   if (step === null) return;
-  // The result of the import stands on the globe, which the second step shows.
-  if (useImportStore.getState().state.status === 'done') dismissImport();
   useTourStore.setState({ step: step + 1 < TOUR_STEPS.length ? step + 1 : null });
 }
 

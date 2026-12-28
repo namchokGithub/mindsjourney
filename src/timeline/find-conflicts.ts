@@ -15,8 +15,8 @@ export type Conflict = {
 const MIN_SAME_SHARE = 0.8;
 const MAX_EDGE_RECORDS = 2;
 
-type Unsaved<T extends RecordBase> = Omit<T, 'datasetIds'>;
-type Segments<V, A> = { visits: V[]; activities: A[] };
+export type Unsaved<T extends RecordBase> = Omit<T, 'datasetIds'>;
+export type Segments<V, A> = { visits: V[]; activities: A[] };
 
 type Segment = Unsaved<Visit> | Unsaved<Activity>;
 
@@ -36,22 +36,29 @@ function compare(records: Segment[], others: Segment[]) {
   return { differing, isSame };
 }
 
-/** The pairs of stored files that say something else about the same time. */
-export function findOverlaps(
-  datasets: Dataset[],
+/**
+ * The visits and trips of both sides that say something else about the shared time. Empty when the
+ * new file is another export of the same Timeline.
+ */
+export function differencesTo(
+  incoming: Segments<Unsaved<Visit>, Unsaved<Activity>>,
+  { id }: Dataset,
   stored: Segments<Visit, Activity>,
-): [string, string][] {
-  return datasets.flatMap(({ id }, i) => {
-    const isOwn = ({ datasetIds }: RecordBase) => datasetIds.includes(id);
-    const own = {
-      visits: stored.visits.filter(isOwn),
-      activities: stored.activities.filter(isOwn),
-    };
-    return findConflicts(own, datasets.slice(i + 1), stored).map(
-      ({ dataset }): [string, string] => [id, dataset.id],
-    );
-  });
+): Segment[] {
+  const added = topLevelOf(incoming);
+  const own = topLevelOf(stored).filter(({ datasetIds }) => datasetIds.includes(id));
+  const sides = [compare(added, own), compare(own, added)];
+  return sides.every(({ isSame }) => isSame) ? [] : sides.flatMap(({ differing }) => differing);
 }
+
+const daysOf = (records: Segment[]): DayRange =>
+  records.reduce<DayRange>(
+    ({ fromDay, toDay }, { start, end, utcOffsetMinutes }) => ({
+      fromDay: Math.min(fromDay, localDay(start, utcOffsetMinutes)),
+      toDay: Math.max(toDay, localDay(end, utcOffsetMinutes)),
+    }),
+    { fromDay: Infinity, toDay: -Infinity },
+  );
 
 /** Finds the stored files to ask about. A newer export of the same Timeline is not a conflict. */
 export function findConflicts(
@@ -59,23 +66,24 @@ export function findConflicts(
   datasets: Dataset[],
   stored: Segments<Visit, Activity>,
 ): Conflict[] {
-  const added = topLevelOf(incoming);
-  const rows = topLevelOf(stored);
   return datasets.flatMap((dataset) => {
-    const own = rows.filter(({ datasetIds }) => datasetIds.includes(dataset.id));
-    const sides = [compare(added, own), compare(own, added)];
-    if (sides.every(({ isSame }) => isSame)) return [];
-    const differing = sides.flatMap((side) => side.differing);
-    return {
-      dataset,
-      differing: differing.length,
-      range: differing.reduce<DayRange>(
-        ({ fromDay, toDay }, { start, end, utcOffsetMinutes }) => ({
-          fromDay: Math.min(fromDay, localDay(start, utcOffsetMinutes)),
-          toDay: Math.max(toDay, localDay(end, utcOffsetMinutes)),
-        }),
-        { fromDay: Infinity, toDay: -Infinity },
-      ),
+    const records = differencesTo(incoming, dataset, stored);
+    return records.length > 0 ? { dataset, differing: records.length, range: daysOf(records) } : [];
+  });
+}
+
+/** Two stored files that say something else about the same time. */
+export type Overlap = Omit<Conflict, 'dataset'> & { ids: [string, string] };
+
+export function findOverlaps(datasets: Dataset[], stored: Segments<Visit, Activity>): Overlap[] {
+  return datasets.flatMap(({ id }, i) => {
+    const isOwn = ({ datasetIds }: RecordBase) => datasetIds.includes(id);
+    const own = {
+      visits: stored.visits.filter(isOwn),
+      activities: stored.activities.filter(isOwn),
     };
+    return findConflicts(own, datasets.slice(i + 1), stored).map(
+      ({ dataset, ...rest }): Overlap => ({ ids: [id, dataset.id], ...rest }),
+    );
   });
 }

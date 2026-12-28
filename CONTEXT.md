@@ -190,7 +190,7 @@ One module worker runs the whole import. The UI thread sends a `File` and receiv
 5. Compute `countryCode` and `nearestCity` for each visit.
 6. Write everything in one Dexie `rw` transaction. A crash or a cancel before the commit leaves the database unchanged.
 
-The import state is a discriminated union: `idle`, `reading` with bytes read and total bytes, `saving`, `done` with a summary, and `failed` with a message. Cancel terminates the worker.
+The import state is a discriminated union: `idle`, `reading` with bytes read and total bytes, `saving`, `choosing` with the conflicts, and `done` with the summaries and the files that failed. Cancel terminates the worker.
 
 Fail the import if it yields no records. Show the skipped count in the summary.
 
@@ -205,7 +205,9 @@ People export again every few months, so files overlap. Handle duplicates in two
 
 **The question at the import.** Before it saves, the import worker compares the file with each stored one (`src/timeline/find-conflicts.ts`). When more than 2 visits and trips differ in the shared time, and more than 20% of them, it waits and a window asks what to do. The user can take the new file for these days, keep the stored files for them, remove the files that overlap, replace all files, or leave the new file out. Files are deleted in the same transaction that saves the new one, so a failed import deletes nothing. A newer export of the same Timeline does not ask.
 
-**Changing the choice.** The dataset menu shows which file counts for the days that overlap, and a button makes another one count (`preferDataset`). Only files that differ show this. The dates of the globe stay.
+**The result.** A card stays until the user closes it. On the first journey it comes after the tour. For each file it counts new trips, updated trips, duplicates, new places, and conflicts (`src/timeline/summarize-import.ts`), and shows the date of the import. An updated trip is one that an earlier export of the same Timeline has with other content: both share more than half of the shorter one. Records in conflict count only as conflicts. A file that is already in never asks.
+
+**Changing the choice.** With conflicts, the card has a button that opens all files that differ, with their days, to choose one for each pair. The dataset menu also shows which file counts for the days that overlap, and a button makes another one count (`preferDataset`). Only files that differ show this. The chosen file goes before all others, not only the one of the pair. The dates of the globe stay.
 
 **Several files at once** go in one after another, each with its own question. The view loads once, after the last one.
 

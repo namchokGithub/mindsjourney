@@ -85,8 +85,8 @@ async function respondWithRecords({ id }: RecordsRequest) {
 
 async function respondWithOverlaps({ id }: OverlapsRequest) {
   const { datasets, ...segments } = await loadSegments(database);
-  const pairs = findOverlaps(datasets, segments);
-  self.postMessage({ kind: 'overlaps', id, pairs } satisfies OverlapsResponse);
+  const overlaps = findOverlaps(datasets, segments);
+  self.postMessage({ kind: 'overlaps', id, overlaps } satisfies OverlapsResponse);
 }
 
 let regionMap: RegionMap | null = null;

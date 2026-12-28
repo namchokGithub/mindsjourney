@@ -2,8 +2,9 @@ import { TimelineParseError, parseTimeline } from '@/parser/parse-timeline';
 import { fetchCities, fetchCountries } from '@/places/map-files';
 import { type PlaceContext, createPlaceLookup } from '@/places/place-lookup';
 import { database } from '@/storage/database';
-import { type SaveOptions, loadSegments, saveImport } from '@/storage/repository';
+import { type SaveOptions, datasetIdOf, loadSegments, saveImport } from '@/storage/repository';
 import { findConflicts } from '@/timeline/find-conflicts';
+import { summarizeImport } from '@/timeline/summarize-import';
 import type { ImportMessage, ImportRequest } from './messages';
 
 const PROGRESS_INTERVAL_MS = 80;
@@ -37,17 +38,21 @@ async function runImport(file: File) {
     contexts.set(visit.placeKey, context);
     return { ...visit, ...context };
   });
+  const input = { ...parsed, visits, fileName: file.name, importedAt: Date.now() };
   const { datasets, ...stored } = await loadSegments(database);
-  const conflicts = findConflicts({ ...parsed, visits }, datasets, stored);
+  const id = await datasetIdOf(input);
+  // A file that is already in changes nothing, so there is nothing to ask.
+  const isKnown = datasets.some((dataset) => dataset.id === id);
+  const conflicts = isKnown ? [] : findConflicts(input, datasets, stored);
   let options: SaveOptions | undefined;
   if (conflicts.length > 0) {
     send({ type: 'conflict', conflicts, storedCount: datasets.length });
     options = await new Promise<SaveOptions>((resolve) => (handleChoice = resolve));
     send({ type: 'saving' });
   }
-  const input = { ...parsed, visits, fileName: file.name, importedAt: Date.now() };
-  const result = await saveImport(database, input, options);
-  send({ type: 'done', result });
+  const summary = summarizeImport(input, datasets, stored, options?.remove);
+  const { dataset, alreadyImported } = await saveImport(database, input, options);
+  send({ type: 'done', result: { dataset, alreadyImported, summary } });
 }
 
 self.onmessage = ({ data }: MessageEvent<ImportRequest>) => {

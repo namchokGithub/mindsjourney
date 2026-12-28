@@ -1,3 +1,4 @@
+import type { Overlap } from '@/timeline/find-conflicts';
 import { create } from 'zustand';
 import type { DayRange, TransportMode } from '@/domain/types';
 import { sendPlayback } from '@/playback/store';
@@ -59,8 +60,8 @@ type ViewState = {
   records: Records | null;
   /** The visited countries and regions, or null until the user asks for them. */
   progress: Progress | null;
-  /** Pairs of files that say something else about the same days, or null until the menu asks. */
-  overlaps: [string, string][] | null;
+  /** Files that say something else about the same days, or null until the menu asks. */
+  overlaps: Overlap[] | null;
   /** Goes up when `openRange` is done, also when the date range stays the same. */
   openCount: number;
 };
@@ -132,7 +133,7 @@ function handleResponse({
   } else if (data.kind === 'records') {
     if (data.id === latestRecordsId) useViewStore.setState({ records: data.records });
   } else if (data.kind === 'overlaps') {
-    if (data.id === latestOverlapsId) useViewStore.setState({ overlaps: data.pairs });
+    if (data.id === latestOverlapsId) useViewStore.setState({ overlaps: data.overlaps });
   } else if (data.kind === 'progress') {
     if (data.id === latestProgressId) useViewStore.setState({ progress: data.progress });
   } else if (data.id === latestTotalsId)

@@ -50,6 +50,10 @@ export const sections: Section[] = [
             text: 'Imports several files at once, keeps them, and deletes them one by one. A record that is in two files counts once, so your numbers stay right.',
           },
           {
+            name: 'Import result',
+            text: 'Shows what each file brought: new and updated journeys, duplicates, new places, and conflicts to review.',
+          },
+          {
             name: 'Files for the same time',
             text: 'Tells you when a new file says something else about the same days. You choose which file to use, which ones to remove, or to replace them all. You can change the file later in Files.',
           },

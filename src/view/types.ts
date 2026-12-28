@@ -1,3 +1,4 @@
+import type { Overlap } from '@/timeline/find-conflicts';
 import type { Cap } from '@/domain/geo';
 import type { DayRange, EpochMs, LatLng, PlaceKind, TransportMode } from '@/domain/types';
 import type { Statistics } from '@/statistics/compute-statistics';
@@ -147,5 +148,4 @@ export type TotalsResponse = { kind: 'totals'; id: number; range: DayRange; tota
 
 /** Asks which stored files say something else about the same days. */
 export type OverlapsRequest = { kind: 'overlaps'; id: number };
-/** Each pair holds the ids of two datasets. */
-export type OverlapsResponse = { kind: 'overlaps'; id: number; pairs: [string, string][] };
+export type OverlapsResponse = { kind: 'overlaps'; id: number; overlaps: Overlap[] };

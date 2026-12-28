@@ -5,6 +5,7 @@ import { buildLegs, buildTrack } from './build-legs';
 import { buildSchedule, durationOf, itemAt, toPlayhead, toTimelineTime } from './build-schedule';
 import { findConflicts, findOverlaps } from './find-conflicts';
 import { resolveTimeline } from './resolve-timeline';
+import { summarizeImport } from './summarize-import';
 
 const DAY = localDay(T0, 0);
 
@@ -123,11 +124,29 @@ describe('resolveTimeline', () => {
       visits: [...stored.visits, ...other.visits],
       activities: [...stored.activities, ...other.activities],
     };
-    expect(findOverlaps([older, newer], both)).toEqual([['older', 'newer']]);
+    expect(findOverlaps([older, newer], both)).toMatchObject([
+      { ids: ['older', 'newer'], differing: 78 },
+    ]);
     // The same records, a revised one, and a later day.
     const next = makeFile('older', 0, [...hours, 60]);
     next.activities[3] = { ...next.activities[3], id: 'revised' };
     expect(findConflicts(next, [older], stored)).toEqual([]);
+    expect(summarizeImport(next, [older], stored)).toEqual({
+      newTrips: 1,
+      updatedTrips: 1,
+      duplicates: 39,
+      newPlaces: 0,
+      conflicts: 0,
+    });
+    // Records in conflict count as such only, until the other file goes.
+    const none = { newTrips: 0, updatedTrips: 0, duplicates: 0, newPlaces: 0 };
+    expect(summarizeImport(other, [older], stored)).toMatchObject({ newTrips: 1, conflicts: 78 });
+    expect(summarizeImport(other, [older], stored, ['older'])).toEqual({
+      ...none,
+      newTrips: 20,
+      newPlaces: 1,
+      conflicts: 0,
+    });
     // Another year.
     expect(findConflicts(makeFile('newer', 9000, hours), [older], stored)).toEqual([]);
   });

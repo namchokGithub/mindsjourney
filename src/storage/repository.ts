@@ -68,6 +68,10 @@ function priorityFor(datasets: Dataset[], related: Set<string>, prefer?: SaveOpt
   return own.length > 0 ? Math.max(...own) : 0;
 }
 
+/** The same content gives the same id, whatever the file is called. */
+export const datasetIdOf = ({ visits, activities, pathBlocks }: ImportInput): Promise<string> =>
+  hashIds([...new Set([...visits, ...activities, ...pathBlocks].map(({ id }) => id))]);
+
 /** One transaction, so a crash or a cancelled worker leaves the database unchanged. */
 export async function saveImport(
   db: JourneyDatabase,
@@ -78,7 +82,7 @@ export async function saveImport(
   const activities = uniqueById(input.activities);
   const pathBlocks = uniqueById(input.pathBlocks);
   const all = [...visits, ...activities, ...pathBlocks];
-  const id = await hashIds(all.map((record) => record.id));
+  const id = await datasetIdOf(input);
   const dataset: Dataset = {
     id,
     fileName: input.fileName,

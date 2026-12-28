@@ -62,7 +62,9 @@ export function DatasetMenu({
   const ranked = rankDatasets(datasets ?? []);
   /** The file that counts instead of this one, null when this one counts, or nothing to choose. */
   const winnerOver = ({ id }: Dataset): Dataset | null | undefined => {
-    const others = (overlaps ?? []).flatMap(([a, b]) => (a === id ? b : b === id ? a : []));
+    const others = (overlaps ?? []).flatMap(({ ids: [a, b] }) =>
+      a === id ? b : b === id ? a : [],
+    );
     if (others.length === 0) return undefined;
     const first = ranked.find((each) => each.id === id || others.includes(each.id));
     return first && first.id !== id ? first : null;

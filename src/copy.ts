@@ -129,10 +129,16 @@ export const copy = {
     place: (position: number, count: number) => `File ${position} of ${count}`,
     cancel: 'Cancel import',
     dismiss: 'Close message',
-    done: (visits: string, activities: string) =>
-      `Imported ${visits} visits and ${activities} trips.`,
-    overlap: (known: string) => `${known} records were already here and are counted once.`,
-    skipped: (count: string) => `${count} records could not be read and were skipped.`,
+    done: 'Import completed',
+    rows: {
+      newTrips: 'New journeys',
+      updatedTrips: 'Updated journeys',
+      duplicates: 'Duplicates skipped',
+      newPlaces: 'New places discovered',
+      unreadable: 'Records that could not be read',
+      conflicts: 'Conflicts',
+    },
+    last: (date: string) => `Last imported: ${date}`,
     duplicate: 'Already imported. Nothing changed.',
     failed: {
       legacy:
@@ -179,6 +185,15 @@ export const copy = {
     confirm: 'Import file',
     confirmDelete: (count: number) =>
       count === 1 ? 'Delete 1 file and import' : `Delete ${count} files and import`,
+  },
+  review: {
+    open: 'Review',
+    close: 'Close conflicts',
+    title: 'Conflicts',
+    body: 'These files say something else about the same days. Choose the file to use for them. It then goes before all your other files.',
+    choice: (days: string) => `File to use for ${days}`,
+    loading: 'Comparing your files',
+    none: 'No files differ about the same days.',
   },
   range: {
     label: 'Date range',

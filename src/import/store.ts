@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import type { SaveOptions, SaveResult } from '@/storage/repository';
+import type { SaveOptions } from '@/storage/repository';
 import type { Conflict } from '@/timeline/find-conflicts';
-import type { ImportFailure, ImportMessage, ImportRequest } from './messages';
+import type { ImportFailure, ImportMessage, ImportRequest, ImportResult } from './messages';
 
 /** The place of a file among those that the user chose together. */
 export type Place = { position: number; count: number };
@@ -19,7 +19,7 @@ export type ImportState =
       storedCount: number;
     } & Place)
   /** All files are through, and one of the lists has an entry at least. */
-  | { status: 'done'; results: SaveResult[]; failures: FailedFile[] };
+  | { status: 'done'; results: ImportResult[]; failures: FailedFile[] };
 
 export const useImportStore = create<{ state: ImportState }>(() => ({ state: { status: 'idle' } }));
 
@@ -28,7 +28,7 @@ const setState = (state: ImportState) => useImportStore.setState({ state });
 type Batch = {
   files: File[];
   position: number;
-  results: SaveResult[];
+  results: ImportResult[];
   failures: FailedFile[];
   onSaved: () => void;
 };
