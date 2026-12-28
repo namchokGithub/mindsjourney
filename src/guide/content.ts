@@ -265,6 +265,11 @@ export const sections: Section[] = [
         pictures: [{ image: 'compare', alt: 'Two periods side by side' }],
       },
       {
+        title: 'Trips',
+        text: 'How many trips you made on the chosen dates, and what they were: from where to where, when, how far, and by what. Newest or longest first, for all transport types or one. Each one opens on the map.',
+        pictures: [{ image: 'trips', alt: 'A list of trips by day' }],
+      },
+      {
         title: 'Personal Records',
         text: 'Your longest trip, the day with the most trips, and your newest place, out of all your data. Each one opens on the map.',
         pictures: [{ image: 'personal-records', alt: 'Three personal records' }],

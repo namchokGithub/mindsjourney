@@ -34,11 +34,17 @@ export type TripRange = { first: number; last: number };
 export type Selection =
   | { kind: 'place'; placeKey: string }
   | { kind: 'places'; placeKeys: string[] }
-  | { kind: 'trip'; trip: TripRange }
+  /** `isFromList` leads back to the list of all trips. */
+  | { kind: 'trip'; trip: TripRange; isFromList?: boolean }
+  | { kind: 'trips' }
   | { kind: 'compare'; compareWith: CompareWith }
   | { kind: 'records' }
   /** The regions of one country, or the whole world. */
   | { kind: 'progress'; countryCode: string | null };
+
+/** The list of all trips, or a trip that the user opened from there. */
+export const isInTripList = (selection: Selection | null): boolean =>
+  selection?.kind === 'trips' || (selection?.kind === 'trip' && selection.isFromList === true);
 
 type ViewState = {
   /** `empty` means that the database has no records. */
@@ -99,8 +105,10 @@ function handleView({ id, view, extent }: ViewResponse) {
   if (id !== latestId) return;
   const { selection, openCount } = useViewStore.getState();
   const isOpening = view !== null && opening?.id === id;
-  // Places and trips belong to the old view. A comparison goes on with the new date range.
-  let next: Selection | null = view && selection?.kind === 'compare' ? selection : null;
+  // Places and trips belong to the old view. A comparison and the list go on with the new dates.
+  let next: Selection | null = null;
+  if (view && selection?.kind === 'compare') next = selection;
+  else if (view && isInTripList(selection)) next = { kind: 'trips' };
   if (isOpening) next = opening!.select(view);
   opening = null;
   useViewStore.setState({
@@ -263,7 +271,12 @@ export const selectPlaces = (placeKeys: string[]) =>
   useViewStore.setState({ selection: { kind: 'places', placeKeys } });
 
 export const selectTrip = ({ first, last }: TripRange) =>
-  useViewStore.setState({ selection: { kind: 'trip', trip: { first, last } } });
+  useViewStore.setState(({ selection }) => ({
+    selection: { kind: 'trip', trip: { first, last }, isFromList: isInTripList(selection) },
+  }));
+
+/** The trips of the date range. */
+export const showTrips = () => useViewStore.setState({ selection: { kind: 'trips' } });
 
 export const compareRange = (compareWith: CompareWith) =>
   useViewStore.setState({ selection: { kind: 'compare', compareWith } });

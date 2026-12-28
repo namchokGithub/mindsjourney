@@ -4,6 +4,7 @@ import type { LatLng } from '@/domain/types';
 import { HOUR, makeActivity, makeVisit, T0 } from '@/test-support';
 import { buildTrack } from '@/timeline/build-legs';
 import { buildView } from './build-view';
+import { countModes, groupByDay, listTrips, sortTrips } from './trip-list';
 import { findTrips, sameTrips, tripAt } from './trips';
 
 const day = localDay(T0, 0);
@@ -70,4 +71,36 @@ it('links each segment to its leg', () => {
   expect(recorded.items).toHaveLength(0);
   expect(estimated.items).toHaveLength(estimated.modes.length);
   expect([...new Set(estimated.items)]).toEqual([1, 2, 4, 6, 8]);
+});
+
+it('lists trips by day or by distance, with their transport modes', () => {
+  const trips = listTrips(items);
+  // The train has the most distance in the first trip.
+  expect(trips[0].modes).toEqual(['train', 'walking']);
+  expect(countModes(trips)).toEqual([
+    { mode: 'car', trips: 2 },
+    { mode: 'train', trips: 1 },
+    { mode: 'walking', trips: 1 },
+    { mode: 'running', trips: 1 },
+  ]);
+  expect(sortTrips(trips, 'newest').map(({ start }) => start)).toEqual([
+    at(8),
+    at(6),
+    at(4),
+    at(1),
+  ]);
+  // Equal distances: the newest first.
+  expect(sortTrips(trips, 'longest').map(({ start }) => start)).toEqual([
+    at(1),
+    at(8),
+    at(6),
+    at(4),
+  ]);
+  const later = { ...trips[0], day: day + 1 };
+  expect(
+    groupByDay([later, ...trips]).map(({ day: each, trips }) => [each - day, trips.length]),
+  ).toEqual([
+    [1, 1],
+    [0, 4],
+  ]);
 });

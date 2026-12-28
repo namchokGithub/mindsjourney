@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   LayoutGrid,
   type LucideIcon,
+  Route,
   Share2,
   Telescope,
   Trophy,
@@ -12,10 +13,11 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { copy } from '@/copy';
 import { Hint } from './hint';
 
-export type JourneyTool = 'share' | 'compare' | 'records' | 'progress';
+export type JourneyTool = 'share' | 'trips' | 'compare' | 'records' | 'progress';
 
 const TOOLS: { name: JourneyTool; icon: LucideIcon; short: string; label: string }[] = [
   { name: 'share', icon: Share2, short: copy.share.open, label: copy.share.open },
+  { name: 'trips', icon: Route, short: copy.trips.title, label: copy.trips.open },
   { name: 'compare', icon: ArrowLeftRight, short: copy.compare.title, label: copy.compare.open },
   { name: 'records', icon: Trophy, short: copy.records.title, label: copy.records.title },
   { name: 'progress', icon: Telescope, short: copy.progress.title, label: copy.progress.title },

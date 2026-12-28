@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { LatLng } from '@/domain/types';
 import { fetchCities, fetchCountries } from '@/places/map-files';
 import { type PlaceContext, createPlaceLookup } from '@/places/place-lookup';
@@ -33,19 +33,36 @@ function usePlaceLookup(isNeeded: boolean): Lookup | null {
   return lookup;
 }
 
-/** Names both ends of a trip. Null without a trip, or until the map files are there. */
-export function useEndNames(
-  places: NameablePlace[] | null,
-  trip: { from: LegEnd; to: LegEnd } | null,
+type Ends = { from: LegEnd; to: LegEnd };
+type EndNames = { from: string; to: string };
+
+/** Names both ends of any of the trips. Null until the map files for unknown ends are there. */
+export function useEndNamer(
+  places: NameablePlace[],
+  trips: Ends[],
   nameOf: (place: NameablePlace) => string,
-): { from: string; to: string } | null {
-  const lookup = usePlaceLookup(trip !== null && !(trip.from.placeKey && trip.to.placeKey));
-  if (!places || !trip) return null;
+): (trip: Ends) => EndNames | null {
+  const lookup = usePlaceLookup(trips.some(({ from, to }) => !(from.placeKey && to.placeKey)));
+  const placeOf = useMemo(() => new Map(places.map((place) => [place.placeKey, place])), [places]);
   const nameOfEnd = ({ at, placeKey }: LegEnd): string | null => {
-    const place = places.find((place) => place.placeKey === placeKey);
+    const place = placeKey !== null && placeOf.get(placeKey);
     if (place) return nameOf(place);
     return lookup && nameOf({ placeKey: '', kind: 'other', at, ...lookup(at) });
   };
-  const [from, to] = [nameOfEnd(trip.from), nameOfEnd(trip.to)];
-  return from && to ? { from, to } : null;
+  return (trip) => {
+    const [from, to] = [nameOfEnd(trip.from), nameOfEnd(trip.to)];
+    return from && to ? { from, to } : null;
+  };
+}
+
+const NO_PLACES: NameablePlace[] = [];
+
+/** Names both ends of a trip. Null without a trip, or until the map files are there. */
+export function useEndNames(
+  places: NameablePlace[] | null,
+  trip: Ends | null,
+  nameOf: (place: NameablePlace) => string,
+): EndNames | null {
+  const namesOf = useEndNamer(places ?? NO_PLACES, trip ? [trip] : [], nameOf);
+  return places && trip && namesOf(trip);
 }

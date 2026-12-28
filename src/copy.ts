@@ -64,7 +64,7 @@ export const copy = {
       },
       journey: {
         title: 'Do more with it',
-        body: 'Make a Journey Recap to share, compare two periods, and find your records and the places you have explored.',
+        body: 'Make a Journey Recap to share, look through your trips, compare two periods, and find your records and the places you have explored.',
       },
     },
   },
@@ -387,6 +387,7 @@ export const copy = {
     close: 'Close details',
     back: 'Back to the summary',
     backToProgress: 'Back to all countries',
+    backToTrips: 'Back to all trips',
     more: (count: string) => `Show more (${count} left)`,
   },
   trip: {
@@ -431,6 +432,26 @@ export const copy = {
     newestPlace: 'Newest place',
     firstVisit: (day: string) => `First visit ${day}`,
     none: 'No trips or visits yet.',
+  },
+  trips: {
+    open: 'See all trips',
+    title: 'Trips',
+    unit: (count: number) => (count === 1 ? 'trip' : 'trips'),
+    of: (total: string) => `of ${total} trips`,
+    totals: (distance: string, days: string, count: number) =>
+      `${distance} on ${days} ${count === 1 ? 'day' : 'days'}`,
+    allTime: 'All time',
+    allTimeLabel: 'Show trips of all time',
+    hidden: 'Transport types that you hide on the map are left out.',
+    all: 'All',
+    allModes: 'All transport types',
+    withMode: (mode: string, trips: number) =>
+      `${mode}, ${trips === 1 ? '1 trip' : `${trips} trips`}`,
+    order: 'Order',
+    orders: { newest: 'Newest', longest: 'Longest' },
+    round: (place: string) => `Round trip from ${place}`,
+    to: 'to',
+    none: 'No trips on these days.',
   },
   journeyMenu: 'Explore your journey',
   compare: {

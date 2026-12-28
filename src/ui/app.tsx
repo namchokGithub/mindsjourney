@@ -15,7 +15,9 @@ import {
   compareRange,
   reloadView,
   showProgress,
+  isInTripList,
   showRecords,
+  showTrips,
   useViewStore,
 } from '@/view/store';
 import { tripAt } from '@/view/trips';
@@ -42,6 +44,7 @@ import { Records } from './records';
 import { frameTrip } from './show-trip';
 import { Summary } from './summary';
 import { Tour } from './tour';
+import { TripList, resetTripList } from './trip-list';
 import { TourGuide } from './tour-guide';
 import { startTour, startTourOnFirstJourney, useTourStore } from './tour-store';
 import { TripInspector } from './trip-inspector';
@@ -65,6 +68,7 @@ function keyOf(selection: Selection | null): string {
       return `places ${selection.placeKeys.join(' ')}`;
     case 'compare':
     case 'records':
+    case 'trips':
       return selection.kind;
     case 'progress':
       return `progress ${selection.countryCode}`;
@@ -205,16 +209,26 @@ export function App() {
   }, []);
 
   const isInCountry = selection?.kind === 'progress' && selection.countryCode !== null;
+  const isTripFromList = selection?.kind === 'trip' && isInTripList(selection);
   const leaveSelection = () => {
     if (isInCountry) return showProgress(null);
+    if (isTripFromList) {
+      setToggledKey(null);
+      return showTrips();
+    }
     clearSelection();
     // The user came from the list in the summary, so show that list again.
     setToggledKey(SUMMARY);
   };
+  let backLabel: string | undefined;
+  if (isInCountry) backLabel = copy.details.backToProgress;
+  else if (isTripFromList) backLabel = copy.details.backToTrips;
   const activeTool =
     selection?.kind === 'compare' || selection?.kind === 'records' || selection?.kind === 'progress'
       ? selection.kind
-      : null;
+      : isInTripList(selection)
+        ? 'trips'
+        : null;
   const openTool = (tool: JourneyTool) => {
     if (tool === 'share') return setShare({ trip: null });
     setMapPanelOpen(false);
@@ -223,7 +237,10 @@ export function App() {
     if (tool === activeTool) clearSelection();
     else if (tool === 'compare') compareRange('previous');
     else if (tool === 'records') showRecords();
-    else showProgress(null);
+    else if (tool === 'trips') {
+      resetTripList();
+      showTrips();
+    } else showProgress(null);
   };
   const showTour = () => {
     setMapPanelOpen(false);
@@ -274,6 +291,20 @@ export function App() {
         title: copy.records.title,
         subtitle: copy.records.subtitle,
         body: <Records nameOf={nameOf} onOpen={() => setToggledKey(null)} />,
+      };
+    if (selection?.kind === 'trips' && extent)
+      return {
+        title: copy.trips.title,
+        subtitle: formatRange(view.range),
+        body: (
+          <TripList
+            view={view}
+            extent={extent}
+            hasHiddenModes={hiddenModes.length > 0}
+            nameOf={nameOf}
+            onOpen={() => setToggledKey(null)}
+          />
+        ),
       };
     if (selection?.kind === 'progress') {
       const { countryCode } = selection;
@@ -328,6 +359,7 @@ export function App() {
     selection?.kind === 'places' ||
     selection?.kind === 'compare' ||
     selection?.kind === 'records' ||
+    selection?.kind === 'trips' ||
     selection?.kind === 'progress';
   // At the side the sheet has the whole height and leaves the globe in view, so it never collapses.
   const isSheetExpanded =
@@ -454,7 +486,7 @@ export function App() {
               ref={details}
               {...heading}
               onBack={selection ? leaveSelection : undefined}
-              backLabel={isInCountry ? copy.details.backToProgress : undefined}
+              backLabel={backLabel}
               onEscape={leaveSelection}
             >
               {body}
@@ -527,8 +559,12 @@ export function App() {
                 onExpandedChange={(isExpanded) =>
                   setToggledKey(isExpanded !== opensExpanded ? detailsKey : null)
                 }
-                onBack={selection && (isSummaryOpen || isInCountry) ? leaveSelection : undefined}
-                backLabel={isInCountry ? copy.details.backToProgress : undefined}
+                onBack={
+                  selection && (isSummaryOpen || isInCountry || isTripFromList)
+                    ? leaveSelection
+                    : undefined
+                }
+                backLabel={backLabel}
                 onEscape={selection ? leaveSelection : closeSheet}
                 onClose={closeSheet}
               >
