@@ -117,8 +117,8 @@ export function CompareChart({
           <li key={i} className="flex min-w-0 gap-2">
             <span
               aria-hidden
-              className="mt-2.5 h-0.5 w-4 shrink-0 rounded-full"
-              style={{ background: COMPARE_COLORS[i] }}
+              className={cn('mt-2.5 h-0 w-4 shrink-0 border-t-2', i > 0 && 'border-dashed')}
+              style={{ borderColor: COMPARE_COLORS[i] }}
             />
             <div className="min-w-0">
               <p className="text-base font-semibold tabular-nums">{value}</p>
@@ -193,6 +193,7 @@ export function CompareChart({
                 fill="none"
                 stroke={COMPARE_COLORS[i]}
                 strokeWidth={2}
+                strokeDasharray={i > 0 ? '5 5' : undefined}
                 strokeLinejoin="round"
                 strokeLinecap="round"
               />

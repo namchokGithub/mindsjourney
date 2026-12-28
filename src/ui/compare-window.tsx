@@ -7,31 +7,38 @@ import { yearOf } from '@/domain/time';
 import type { DayRange } from '@/domain/types';
 import { cn } from '@/lib/utils';
 import {
-  type ComparePair,
-  type CompareWith,
-  comparableYears,
-  defaultFor,
-  isYear,
-  rangeFor,
-  suggestPairs,
+  type Comparison,
+  daysBefore,
+  isSameRange,
+  rangesOf,
+  startWith,
+  suggest,
 } from '@/view/compare-ranges';
 import { COMPARE_METRICS, type CompareMetric, buildSeries } from '@/view/compare-series';
-import { requestDays, requestTotals, setRange, useViewStore } from '@/view/store';
+import { requestDays, requestTotals, useViewStore } from '@/view/store';
 import type { JourneyView } from '@/view/types';
 import { CompareChart } from './compare-chart';
 import { ComparePeriods } from './compare-periods';
 import { StatCards, TransportBars } from './compare-totals';
-import { formatCount, formatKm, formatPercentChange, formatRange } from './format';
+import {
+  formatCount,
+  formatKm,
+  formatMonth,
+  formatPercentChange,
+  formatRange,
+  formatShortDate,
+} from './format';
 import { Picker, SEGMENT, SEGMENTS } from './picker';
 
 const lengthOf = ({ fromDay, toDay }: DayRange) => toDay - fromDay + 1;
-const isSame = (a: DayRange, b: DayRange) => a.fromDay === b.fromDay && a.toDay === b.toDay;
 
 /** The other period in a sentence. */
-function nameOther(compareWith: CompareWith, range: DayRange): string {
-  if (compareWith === 'previous') return copy.compare.than.previous(formatCount(lengthOf(range)));
-  if (isYear(compareWith)) return copy.compare.than.year(compareWith.year);
-  return copy.compare.than.custom(formatRange(compareWith));
+function nameOther({ mode }: Comparison, [primary, other]: DayRange[]): string {
+  if (mode === 'year') return copy.compare.than.unit(String(yearOf(other.fromDay)));
+  if (mode === 'month') return copy.compare.than.unit(formatMonth(other.fromDay));
+  return isSameRange(other, daysBefore(primary))
+    ? copy.compare.than.previous(formatCount(lengthOf(other)))
+    : copy.compare.than.custom(formatRange(other));
 }
 
 function headline(now: number, before: number, other: string): string {
@@ -56,24 +63,26 @@ function warningFor(ranges: DayRange[], extent: DayRange): string | null {
     : null;
 }
 
-function describePair({ range, compareWith }: ComparePair, isSelected: boolean): string {
-  if (!isYear(compareWith)) return copy.compare.suggest.recent(lengthOf(range));
-  if (isSelected) return copy.compare.sameDates(compareWith.year);
-  return copy.compare.suggest.years(yearOf(range.toDay), compareWith.year);
+function describe({ mode, ranges: [primary, other] }: Comparison, current: DayRange): string {
+  if (mode === 'year')
+    return copy.compare.suggest.years(yearOf(primary.toDay), yearOf(other.toDay));
+  return isSameRange(primary, current)
+    ? copy.compare.suggest.dates(formatRange(other))
+    : copy.compare.suggest.recent(lengthOf(primary));
 }
 
 function Empty({
   missing,
-  range,
+  primary,
   extent,
-  pairs,
+  suggestions,
   onChoose,
 }: {
   missing: DayRange;
-  range: DayRange;
+  primary: DayRange;
   extent: DayRange;
-  pairs: ComparePair[];
-  onChoose: (pair: ComparePair) => void;
+  suggestions: Comparison[];
+  onChoose: (comparison: Comparison) => void;
 }) {
   return (
     <div
@@ -86,13 +95,13 @@ function Empty({
         {copy.compare.emptyHint(formatRange(extent))}
       </p>
       <div className="mt-3 flex flex-wrap justify-center gap-2">
-        {pairs.map((pair, i) => (
+        {suggestions.map((suggestion, i) => (
           <Button
             key={i}
             variant={i === 0 ? 'default' : 'secondary'}
-            onClick={() => onChoose(pair)}
+            onClick={() => onChoose(suggestion)}
           >
-            {describePair(pair, isSame(pair.range, range))}
+            {describe(suggestion, primary)}
           </Button>
         ))}
       </div>
@@ -114,39 +123,37 @@ export default function CompareWindow({
   onClose: () => void;
 }) {
   const { days, compared, isUpdating } = useViewStore();
-  const [chosen, setChosen] = useState<CompareWith | null>(null);
+  const [chosen, setChosen] = useState<Comparison | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
   const [metric, setMetric] = useState<CompareMetric>('meters');
   const [isRunning, setIsRunning] = useState(true);
   const content = useRef<HTMLDivElement>(null);
-  const { range } = view;
 
   useEffect(() => {
     if (!days) requestDays();
   }, [days]);
 
-  const years = useMemo(() => comparableYears(range, days ?? []), [range, days]);
-  // New dates can leave the chosen year without records.
-  const isGone = chosen !== null && isYear(chosen) && !years.includes(chosen.year);
-  const compareWith = chosen && !isGone ? chosen : defaultFor(range, days ?? []);
-  const { fromDay, toDay } = rangeFor(compareWith, range);
-  const hasDays = days !== null;
+  // It starts with the dates of the globe. After that the globe keeps its own.
+  const comparison = useMemo(
+    () => days && (chosen ?? startWith(view.range, extent, days)),
+    [days, chosen, view.range, extent],
+  );
+  const ranges = useMemo(() => comparison && rangesOf(comparison, extent), [comparison, extent]);
   useEffect(() => {
-    // Without the days the default is only a guess. A new view can come from an import.
-    if (hasDays) requestTotals({ fromDay, toDay });
-  }, [view, hasDays, fromDay, toDay]);
+    // A new view can come from an import, which changes the totals of every date range.
+    if (ranges) requestTotals(ranges);
+  }, [view, ranges]);
 
   const series = useMemo(
-    () => days && buildSeries(days, [range, { fromDay, toDay }], extent, metric, isRunning),
-    [days, range, fromDay, toDay, extent, metric, isRunning],
+    () => days && ranges && buildSeries(days, ranges, extent, metric, isRunning),
+    [days, ranges, extent, metric, isRunning],
   );
-  const other = { fromDay, toDay };
-  const now = view.statistics;
-  const before = compared && isSame(compared.range, other) ? compared.totals : null;
-  let missing: DayRange | null = null;
-  if (now.daysWithData === 0) missing = range;
-  else if (before?.daysWithData === 0) missing = other;
-  const warning = warningFor([range, other], extent);
+  const isCurrent = ranges && compared?.ranges.every((range, i) => isSameRange(range, ranges[i]));
+  const [now, before] = isCurrent ? compared!.totals : [];
+  const missing = ranges?.find((_, i) => isCurrent && compared!.totals[i].daysWithData === 0);
+  const warning = ranges && warningFor(ranges, extent);
+  const startOnSameDate =
+    ranges !== null && formatShortDate(ranges[0].fromDay) === formatShortDate(ranges[1].fromDay);
   const showsChart = isExpanded && !missing;
 
   const chart = series && (
@@ -154,7 +161,7 @@ export default function CompareWindow({
       series={series}
       metric={metric}
       isRunning={isRunning}
-      isSameDates={isYear(compareWith)}
+      isSameDates={startOnSameDate}
       className={showsChart ? 'min-h-64 flex-1' : 'h-72'}
     />
   );
@@ -207,7 +214,7 @@ export default function CompareWindow({
               </Button>
             )}
             <Dialog.Title className="flex-1 text-base font-semibold">
-              {copy.compare.title}
+              {copy.compare.heading}
             </Dialog.Title>
             <Dialog.Close asChild>
               <Button size="icon-sm" variant="ghost" aria-label={copy.compare.close}>
@@ -223,25 +230,23 @@ export default function CompareWindow({
               isUpdating && 'opacity-60',
             )}
           >
-            <ComparePeriods
-              range={range}
-              extent={extent}
-              years={years}
-              compareWith={compareWith}
-              onChoose={setChosen}
-            />
-            {missing && days ? (
+            {comparison && days && (
+              <ComparePeriods
+                comparison={comparison}
+                extent={extent}
+                days={days}
+                onChange={setChosen}
+              />
+            )}
+            {missing && comparison && days ? (
               <Empty
                 missing={missing}
-                range={range}
+                primary={comparison.ranges[0]}
                 extent={extent}
-                pairs={suggestPairs(range, extent, days)}
-                onChoose={(pair) => {
-                  setChosen(pair.compareWith);
-                  if (!isSame(pair.range, range)) setRange(pair.range);
-                }}
+                suggestions={suggest(comparison, extent, days)}
+                onChoose={setChosen}
               />
-            ) : !before || !chart ? (
+            ) : !now || !before || !chart || !comparison || !ranges ? (
               <p role="status" className="py-10 text-center text-muted-foreground">
                 {copy.loading}
               </p>
@@ -272,7 +277,7 @@ export default function CompareWindow({
               <>
                 <div>
                   <p className="text-lg leading-snug font-semibold text-balance">
-                    {headline(now.meters, before.meters, nameOther(compareWith, range))}
+                    {headline(now.meters, before.meters, nameOther(comparison, ranges))}
                   </p>
                   {warning && <p className="mt-1 text-xs text-muted-foreground">{warning}</p>}
                 </div>

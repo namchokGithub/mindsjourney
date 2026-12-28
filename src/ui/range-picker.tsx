@@ -66,12 +66,10 @@ export function RangePicker({
   range: shownRange,
   extent,
   onOpenCalendar,
-  className,
 }: {
   range: DayRange;
   extent: DayRange;
   onOpenCalendar?: () => void;
-  className?: string;
 }) {
   // The choice shows at once, also while the globe still has the old dates.
   const range = useViewStore((state) => state.range) ?? shownRange;
@@ -86,7 +84,7 @@ export function RangePicker({
         <Button
           variant="ghost"
           size="sm"
-          className={cn('min-w-0 shrink max-[350px]:px-0.5 max-[350px]:text-xs', className)}
+          className="min-w-0 shrink max-[350px]:px-0.5 max-[350px]:text-xs"
           data-tour="dates"
           aria-label={`${copy.range.label}: ${formatRange(range)}`}
         >

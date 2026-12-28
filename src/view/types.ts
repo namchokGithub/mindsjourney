@@ -141,10 +141,15 @@ export type RecordsRequest = { kind: 'records'; id: number };
 
 export type RecordsResponse = { kind: 'records'; id: number; records: Records };
 
-/** Asks for the totals of another date range, without a new view. */
-export type TotalsRequest = { kind: 'totals'; id: number; range: DayRange };
+/** Asks for the totals of some date ranges, without a new view. */
+export type TotalsRequest = { kind: 'totals'; id: number; ranges: DayRange[] };
 
-export type TotalsResponse = { kind: 'totals'; id: number; range: DayRange; totals: Statistics };
+export type TotalsResponse = {
+  kind: 'totals';
+  id: number;
+  ranges: DayRange[];
+  totals: Statistics[];
+};
 
 /** Asks which stored files say something else about the same days. */
 export type OverlapsRequest = { kind: 'overlaps'; id: number };

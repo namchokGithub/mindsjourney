@@ -1,3 +1,4 @@
+import type { CompareMode } from '@/view/compare-ranges';
 import type { CompareMetric, CompareStep } from '@/view/compare-series';
 import type { PlaceKind, TransportMode } from '@/domain/types';
 import type { FogRouteChoice } from '@/globe/fog-routes';
@@ -464,14 +465,25 @@ export const copy = {
   compare: {
     open: 'Compare with another period',
     title: 'Compare',
+    heading: 'Compare journeys',
     close: 'Close the comparison',
-    /** The selected dates, then the other ones. */
-    sides: ['Selected dates', 'Compare with'],
+    modesLabel: 'Kind of period',
+    modes: { year: 'Yearly', month: 'Monthly', custom: 'Custom' } satisfies Record<
+      CompareMode,
+      string
+    >,
+    sides: ['Primary period', 'Compare with'],
+    equivalent: 'Compare equivalent date ranges',
+    equivalentHint: {
+      year: 'When one year is not complete, both count only the dates that they share.',
+      month: 'When one month is not complete, both count only the dates that they share.',
+      custom: 'Both periods have the same number of days.',
+    } satisfies Record<CompareMode, string>,
+    days: (days: string) => (days === '1' ? '1 day' : `${days} days`),
     sameDates: (year: number) => `Same dates in ${year}`,
     previous: (days: string) => (days === '1' ? 'Day before' : `${days} days before`),
-    custom: 'Other dates',
     than: {
-      year: (year: number) => `on the same dates in ${year}`,
+      unit: (name: string) => `in ${name}`,
       previous: (days: string) => (days === '1' ? 'the day before' : `in the ${days} days before`),
       custom: (dates: string) => `on ${dates}`,
     },
@@ -485,6 +497,7 @@ export const copy = {
     emptyHint: (dates: string) => `Your records cover ${dates}. Choose dates that have some.`,
     suggest: {
       years: (year: number, other: number) => `Compare ${year} with ${other}`,
+      dates: (dates: string) => `Compare with ${dates}`,
       recent: (days: number) => `Compare the last ${days} days with the ${days} before`,
     },
     distance: 'Distance',

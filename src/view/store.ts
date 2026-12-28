@@ -57,7 +57,7 @@ type ViewState = {
   hiddenModes: TransportMode[];
   selection: Selection | null;
   /** The totals that arrived last for the comparison. */
-  compared: { range: DayRange; totals: Statistics } | null;
+  compared: { ranges: DayRange[]; totals: Statistics[] } | null;
   /** New ground in the view, or null while the worker measures it. */
   newGround: { km2: number | null } | null;
   /** Every day with data, or null until the calendar asks for them. */
@@ -145,7 +145,7 @@ function handleResponse({
   } else if (data.kind === 'progress') {
     if (data.id === latestProgressId) useViewStore.setState({ progress: data.progress });
   } else if (data.id === latestTotalsId)
-    useViewStore.setState({ compared: { range: data.range, totals: data.totals } });
+    useViewStore.setState({ compared: { ranges: data.ranges, totals: data.totals } });
 }
 
 function post(
@@ -173,8 +173,8 @@ function request(message: Pick<ViewRequest, 'reload' | 'range'>) {
 }
 
 /** The answer arrives in `compared`. */
-export function requestTotals(range: DayRange) {
-  post({ kind: 'totals', id: ++latestTotalsId, range });
+export function requestTotals(ranges: DayRange[]) {
+  post({ kind: 'totals', id: ++latestTotalsId, ranges });
 }
 
 /** The answer arrives in `newGround`. */

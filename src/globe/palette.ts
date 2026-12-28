@@ -43,5 +43,5 @@ export const GLOBE_COLORS = {
 /** Several places that are drawn as one. The number on it is dark. */
 export const CLUSTER_COLOR = '#dbe6fa';
 
-/** The selected dates and the ones that they are compared with. Safe for color blindness. */
-export const COMPARE_COLORS = ['#5b9dff', '#c98500'];
+/** The primary period, and the quiet other one. The charts dash the line of the other one too. */
+export const COMPARE_COLORS = ['#5b9dff', '#66728c'];

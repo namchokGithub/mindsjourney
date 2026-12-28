@@ -59,10 +59,11 @@ async function respondWithView({ id, reload, range, hiddenModes }: ViewRequest) 
   self.postMessage(response, { transfer });
 }
 
-async function respondWithTotals({ id, range }: TotalsRequest) {
+async function respondWithTotals({ id, ranges }: TotalsRequest) {
   cache ??= await readTimeline();
-  const totals = computeStatistics(cache.timeline, range);
-  self.postMessage({ kind: 'totals', id, range, totals } satisfies TotalsResponse);
+  const { timeline } = cache;
+  const totals = ranges.map((range) => computeStatistics(timeline, range));
+  self.postMessage({ kind: 'totals', id, ranges, totals } satisfies TotalsResponse);
 }
 
 /** The last request that makes the answers to earlier questions about new ground useless. */
