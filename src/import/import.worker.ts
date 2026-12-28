@@ -1,3 +1,4 @@
+import { MAX_DATASETS } from '@/domain/limits';
 import { TimelineParseError, parseTimeline } from '@/parser/parse-timeline';
 import { fetchCities, fetchCountries } from '@/places/map-files';
 import { type PlaceContext, createPlaceLookup } from '@/places/place-lookup';
@@ -22,6 +23,8 @@ async function* readChunks(file: File) {
 }
 
 async function runImport(file: File) {
+  if ((await database.datasets.count()) >= MAX_DATASETS)
+    return send({ type: 'failed', reason: 'full' });
   let lastProgress = 0;
   const parsed = await parseTimeline(readChunks(file), (bytesRead) => {
     const now = performance.now();

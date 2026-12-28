@@ -167,12 +167,8 @@ function post(
 }
 
 function request(message: Pick<ViewRequest, 'reload' | 'range'>) {
-  const { hiddenModes, range } = useViewStore.getState();
-  // The worker knows the days of the new data. Until it answers, the old dates stay.
-  useViewStore.setState({
-    isUpdating: true,
-    range: message.range === 'all' ? range : message.range,
-  });
+  const { hiddenModes } = useViewStore.getState();
+  useViewStore.setState({ isUpdating: true, range: message.range });
   post({ kind: 'view', ...message, id: ++latestId, hiddenModes });
 }
 
@@ -208,7 +204,7 @@ export function requestDays() {
   post({ kind: 'days', id: ++latestDaysId });
 }
 
-function reload(range: ViewRequest['range']) {
+function reload(range: DayRange | null) {
   // These belong to the old data, also those that are still on their way.
   latestDaysId++;
   latestRecordsId++;
@@ -227,12 +223,11 @@ export function reloadView() {
   reload(null);
 }
 
-/** Call after the user chose another file to look at. All time stays all time. */
-export function reloadFile() {
-  const { range, extent } = useViewStore.getState();
-  const isAll = range && extent && range.fromDay === extent.fromDay && range.toDay === extent.toDay;
-  reload(isAll ? 'all' : range);
-}
+/**
+ * Call after the user chose another file to look at, or all of them. Selects the last 30 days of data,
+ * because all days of a large file take long to draw.
+ */
+export const reloadFile = () => reload(null);
 
 /**
  * Call after another file counts on some days. The dates stay when they include one of these days.

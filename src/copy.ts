@@ -1,3 +1,4 @@
+import { MAX_DATASETS } from '@/domain/limits';
 import type { CompareMode } from '@/view/compare-ranges';
 import type { CompareMetric, CompareStep } from '@/view/compare-series';
 import type { PlaceKind, TransportMode } from '@/domain/types';
@@ -123,6 +124,7 @@ export const copy = {
     choice: 'File to show',
     all: 'All files together',
     allHint: 'Joins your files into one journey.',
+    full: `You can keep up to ${MAX_DATASETS} files. Delete one to import another.`,
     days: (days: string) => `Chosen for ${days}`,
     review: 'Review conflicts',
     counts: (visits: string, activities: string) => `${visits} visits, ${activities} trips`,
@@ -151,6 +153,7 @@ export const copy = {
         'This is not a Timeline file. Choose the JSON file that you exported from your phone.',
       incomplete: 'The file is incomplete. Export or copy it again, then import the new file.',
       empty: 'This file has no Timeline records.',
+      full: `Not imported. You can keep up to ${MAX_DATASETS} files. Delete one in Files first.`,
       storage:
         'The import could not be saved. Your browser may be out of storage. Free some space and try again.',
       download: 'The sample could not be downloaded. Check your connection and try again.',

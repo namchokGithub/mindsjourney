@@ -15,6 +15,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { copy } from '@/copy';
+import { MAX_DATASETS } from '@/domain/limits';
 import { localDay } from '@/domain/time';
 import type { Dataset } from '@/domain/types';
 import { database } from '@/storage/database';
@@ -41,6 +42,7 @@ export function DatasetMenu({
 
   const overlaps = useViewStore((state) => state.overlaps);
   const isUpdating = useViewStore((state) => state.isUpdating);
+  const isFull = (datasets?.length ?? 0) >= MAX_DATASETS;
   const canChoose = (datasets?.length ?? 0) > 1;
   useEffect(() => {
     if (isOpen && canChoose && !overlaps) requestOverlaps();
@@ -66,7 +68,7 @@ export function DatasetMenu({
         </PopoverTrigger>
         <PopoverContent
           align="start"
-          className="w-80 max-w-[calc(100vw-2rem)]"
+          className="max-h-(--radix-popover-content-available-height) w-80 max-w-[calc(100vw-2rem)]"
           // The ring of the focus on another file would look like a second choice.
           onOpenAutoFocus={(event) => {
             const checked = (event.target as HTMLElement).querySelector<HTMLElement>(
@@ -85,7 +87,7 @@ export function DatasetMenu({
             aria-label={copy.datasets.choice}
             value={shown}
             onValueChange={(id) => void show(id)}
-            className="flex max-h-[min(24rem,50dvh)] flex-col gap-2 overflow-y-auto p-0.5"
+            className="flex max-h-96 min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain p-0.5"
           >
             {canChoose && (
               <RadioOption value={ALL} name={copy.datasets.all} hint={copy.datasets.allHint} />
@@ -155,8 +157,10 @@ export function DatasetMenu({
               {copy.datasets.review}
             </Button>
           )}
+          {isFull && <p className="text-xs text-muted-foreground">{copy.datasets.full}</p>}
           <Button
             variant="secondary"
+            disabled={isFull}
             onClick={() => {
               setIsOpen(false);
               onChooseFile();

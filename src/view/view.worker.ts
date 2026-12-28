@@ -48,8 +48,7 @@ async function readTimeline() {
 }
 
 /** Saved dates, or those of another file, can lie outside the data. */
-function fitRange(range: ViewRequest['range'], extent: DayRange): DayRange {
-  if (range === 'all') return extent;
+function fitRange(range: DayRange | null, extent: DayRange): DayRange {
   return (range && clipRanges([range], extent)[0]) ?? lastDays(extent, DEFAULT_RANGE_DAYS);
 }
 

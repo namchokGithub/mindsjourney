@@ -47,7 +47,7 @@ export const sections: Section[] = [
           },
           {
             name: 'Files',
-            text: 'Imports several files at once, keeps them, and deletes them one by one. Look at one file alone, or at all of them together. A record that is in two files counts once, so your numbers stay right.',
+            text: 'Imports several files at once, keeps up to 5, and deletes them one by one. Look at one file alone, or at all of them together. A record that is in two files counts once, so your numbers stay right.',
           },
           {
             name: 'Import result',

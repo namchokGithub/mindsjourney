@@ -102,8 +102,8 @@ export type ViewRequest = {
   id: number;
   /** Read the database again. Set after the files changed. */
   reload: boolean;
-  /** `all` selects all days with data, and null the last 30 of them. */
-  range: DayRange | 'all' | null;
+  /** Null selects the last 30 days of data. */
+  range: DayRange | null;
   hiddenModes: TransportMode[];
 };
 

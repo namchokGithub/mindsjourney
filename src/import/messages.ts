@@ -3,7 +3,7 @@ import type { SaveOptions, SaveResult } from '@/storage/repository';
 import type { Conflict } from '@/timeline/find-conflicts';
 import type { ImportSummary } from '@/timeline/summarize-import';
 
-export type ImportFailure = ImportErrorCode | 'storage' | 'download';
+export type ImportFailure = ImportErrorCode | 'full' | 'storage' | 'download';
 
 export type ImportResult = Pick<SaveResult, 'dataset' | 'alreadyImported'> & {
   summary: ImportSummary;
