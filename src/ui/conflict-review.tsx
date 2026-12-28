@@ -200,6 +200,9 @@ export function ReviewWindow({
 /** The button on the result of an import, and the window with all files that differ. */
 export function ConflictReview() {
   const [isOpen, setIsOpen] = useState(false);
+  const datasets = useLiveQuery(() => database.datasets.toArray());
+  // Of one file alone, there is nothing to choose.
+  if (!datasets || datasets.some(({ isOnly }) => isOnly)) return null;
   return (
     <>
       <Button size="sm" variant="secondary" onClick={() => setIsOpen(true)}>

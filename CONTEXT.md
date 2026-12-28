@@ -128,6 +128,7 @@ type Dataset = {
 	counts: { visits: number; activities: number; points: number; skipped: number };
 	priority?: number; // which file counts where files differ, see Duplicates
 	days?: DayRange[]; // local days on which this file counts before all others, see Duplicates
+	isOnly?: boolean; // the user looks at this file alone, see Duplicates
 };
 
 type RecordBase = {
@@ -208,9 +209,11 @@ People export again every few months, so files overlap. Handle duplicates in two
 
 **The result.** A card stays until the user closes it. On the first journey it comes after the tour. For each file it counts new trips, updated trips, duplicates, new places, and conflicts (`src/timeline/summarize-import.ts`), and shows the date of the import. An updated trip is one that an earlier export of the same Timeline has with other content: both share more than half of the shorter one. Records in conflict count only as conflicts. A file that is already in never asks.
 
-**Changing the choice.** With conflicts, the card has a button that opens all files that differ, with their days, to choose one for each pair. The dataset menu also shows which file counts for the days that overlap, and a button makes another one count (`preferDataset`). Only files that differ show this. The chosen file goes before all others, not only the one of the pair. The dates of the globe stay when they include one of these days. Otherwise the globe goes to the last 30 of them, because the change would not show (`reloadDays`).
+**One file or all.** With two files or more, the dataset menu is a choice between all files together, which is the default, and each file alone (`showDataset`). For one file alone, `resolveTimeline` drops every record that is not in that file, so the globe, the statistics, the calendar, and the records show nothing of the others. The choice stays after a reload of the page. The date range stays too, cut to the days of the file, and all time stays all time (`reloadFile`). A file that comes in while the user looks at one file is shown alone next, unless the user kept the stored files at the question. When the shown file is deleted, all files show again. Home and work come from all files even then, because one file can lack the home that another one marks, and a link must never show it.
 
-**Some days from the other file.** The same window takes days on which the other file of the pair counts. They are in `days` of the dataset, no two files share a day, and they go before the rank (`chooseDays`). `resolveTimeline` cuts visits at the local midnights where such days begin or end, and joins the parts again when both stay. A trip belongs to the day of its middle. Path blocks follow the visits and trips around them. The choice goes with the file when the user deletes it. A newer export takes over the days within its own time from the file that it shares records with. A new file that the user prefers at the import takes back all days in its time. The dataset menu shows the days of each file and opens the same window.
+**Changing the choice.** This is for all files together. With conflicts, the card has a button that opens all files that differ, with their days, to choose one for each pair. The dataset menu opens the same window. The chosen file (`preferDataset`) goes before all others, not only the one of the pair. The dates of the globe stay when they include one of these days. Otherwise the globe goes to the last 30 of them, because the change would not show (`reloadDays`).
+
+**Some days from the other file.** The same window takes days on which the other file of the pair counts. They are in `days` of the dataset, no two files share a day, and they go before the rank (`chooseDays`). `resolveTimeline` cuts visits at the local midnights where such days begin or end, and joins the parts again when both stay. A trip belongs to the day of its middle. Path blocks follow the visits and trips around them. The choice goes with the file when the user deletes it. A newer export takes over the days within its own time from the file that it shares records with. A new file that the user prefers at the import takes back all days in its time. The dataset menu shows the days of each file.
 
 **Several files at once** go in one after another, each with its own question. The view loads once, after the last one.
 

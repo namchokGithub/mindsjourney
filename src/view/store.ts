@@ -167,8 +167,12 @@ function post(
 }
 
 function request(message: Pick<ViewRequest, 'reload' | 'range'>) {
-  const { hiddenModes } = useViewStore.getState();
-  useViewStore.setState({ isUpdating: true, range: message.range });
+  const { hiddenModes, range } = useViewStore.getState();
+  // The worker knows the days of the new data. Until it answers, the old dates stay.
+  useViewStore.setState({
+    isUpdating: true,
+    range: message.range === 'all' ? range : message.range,
+  });
   post({ kind: 'view', ...message, id: ++latestId, hiddenModes });
 }
 
@@ -204,7 +208,7 @@ export function requestDays() {
   post({ kind: 'days', id: ++latestDaysId });
 }
 
-function reload(range: DayRange | null) {
+function reload(range: ViewRequest['range']) {
   // These belong to the old data, also those that are still on their way.
   latestDaysId++;
   latestRecordsId++;
@@ -221,6 +225,13 @@ export function reloadView() {
   latestOverlapsId++;
   useViewStore.setState({ overlaps: null });
   reload(null);
+}
+
+/** Call after the user chose another file to look at. All time stays all time. */
+export function reloadFile() {
+  const { range, extent } = useViewStore.getState();
+  const isAll = range && extent && range.fromDay === extent.fromDay && range.toDay === extent.toDay;
+  reload(isAll ? 'all' : range);
 }
 
 /**

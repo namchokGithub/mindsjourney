@@ -1,5 +1,5 @@
 import { DEFAULT_RANGE_DAYS, clipRanges, lastDays } from '@/domain/day-ranges';
-import type { Timeline } from '@/domain/types';
+import type { DayRange, Timeline } from '@/domain/types';
 import { type RegionMap, decodeRegionPack } from '@/places/region-lookup';
 import { database } from '@/storage/database';
 import { loadSegments, loadTimeline } from '@/storage/repository';
@@ -8,11 +8,12 @@ import { computeDays } from '@/statistics/journey-days';
 import { type PointTrack, buildTrack } from '@/timeline/build-legs';
 import { findOverlaps } from '@/timeline/find-conflicts';
 import { resolveTimeline } from '@/timeline/resolve-timeline';
-import { buildView, findExtent } from './build-view';
+import { buildView, findExtent, findPrivatePlaces } from './build-view';
 import { findRecords } from './find-records';
 import { measureNewGround } from './measure-new-ground';
 import { measureProgress } from './measure-progress';
 import type {
+  JourneyView,
   DaysRequest,
   DaysResponse,
   NewGroundRequest,
@@ -29,26 +30,40 @@ import type {
   ViewResponse,
 } from './types';
 
-let cache: { timeline: Timeline; track: PointTrack } | null = null;
+let cache: {
+  timeline: Timeline;
+  track: PointTrack;
+  privatePlaces: JourneyView['privatePlaces'];
+} | null = null;
 
 async function readTimeline() {
   const { datasets, timeline } = await loadTimeline(database);
   const resolved = resolveTimeline(datasets, timeline);
-  return { timeline: resolved, track: buildTrack(resolved.pathBlocks) };
+  return {
+    timeline: resolved,
+    track: buildTrack(resolved.pathBlocks),
+    // One file can lack the home that another one marks. It must stay hidden all the same.
+    privatePlaces: findPrivatePlaces(timeline.visits),
+  };
+}
+
+/** Saved dates, or those of another file, can lie outside the data. */
+function fitRange(range: ViewRequest['range'], extent: DayRange): DayRange {
+  if (range === 'all') return extent;
+  return (range && clipRanges([range], extent)[0]) ?? lastDays(extent, DEFAULT_RANGE_DAYS);
 }
 
 async function respondWithView({ id, reload, range, hiddenModes }: ViewRequest) {
   if (reload || !cache) cache = await readTimeline();
   const extent = findExtent(cache.timeline);
-  // Saved dates can be older than the data.
-  const isInData = extent && range && clipRanges([range], extent).length > 0;
   const view =
     extent &&
     buildView(
       cache.timeline,
       cache.track,
-      isInData ? range : lastDays(extent, DEFAULT_RANGE_DAYS),
+      fitRange(range, extent),
       hiddenModes,
+      cache.privatePlaces,
     );
   const response: ViewResponse = { kind: 'view', id, extent, view };
   const transfer = view

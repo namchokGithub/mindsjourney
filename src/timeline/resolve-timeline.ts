@@ -83,8 +83,20 @@ const isOn = (days: DayRange[], { start, end, utcOffsetMinutes }: Segment) =>
  * Two exports of the same Timeline have records in common. There an older export may also fill
  * small holes, and path points or nested visits that the newer one lost. Files without a common
  * record can be from two people or two phones, so nothing of them may mix.
+ *
+ * When the user looks at one file alone, nothing of the others counts.
  */
 export function resolveTimeline(datasets: Dataset[], timeline: Timeline): Timeline {
+  const only = datasets.find(({ isOnly }) => isOnly);
+  if (only && datasets.length > 1) {
+    const own = <T extends RecordBase>(records: T[]) =>
+      records.filter(({ datasetIds }) => datasetIds.includes(only.id));
+    return resolveTimeline([only], {
+      visits: own(timeline.visits),
+      activities: own(timeline.activities),
+      pathBlocks: own(timeline.pathBlocks),
+    });
+  }
   const { activities, pathBlocks } = timeline;
   const ranked = rankDatasets(datasets);
   if (ranked.length < 2) {

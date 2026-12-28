@@ -32,6 +32,8 @@ export type Dataset = {
   priority?: number;
   /** Local days on which this file counts before all others. No two files share a day. */
   days?: DayRange[];
+  /** The user looks at this file alone. At most one file has it. Without it, all files count. */
+  isOnly?: boolean;
 };
 
 export type RecordBase = {

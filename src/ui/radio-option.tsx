@@ -10,7 +10,7 @@ export function RadioOption({
 }: {
   value: string;
   name: string;
-  hint: string;
+  hint: ReactNode;
   badge?: ReactNode;
 }) {
   return (
@@ -25,7 +25,7 @@ export function RadioOption({
         <RadioGroup.Indicator className="size-2 rounded-full bg-ring" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-x-2 font-medium">
+        <span className="flex flex-wrap items-center gap-x-2 font-medium wrap-anywhere">
           {name}
           {badge}
         </span>

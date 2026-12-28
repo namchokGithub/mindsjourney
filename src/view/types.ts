@@ -93,17 +93,17 @@ export type JourneyView = {
   flows: Flow[];
   statistics: Statistics;
   bounds: Cap | null;
-  /** Home and work from the whole timeline, also when the range has no visit there. */
+  /** Home and work from all files, also when the range or the shown file has no visit there. */
   privatePlaces: { placeKey: string; at: LatLng }[];
 };
 
 export type ViewRequest = {
   kind: 'view';
   id: number;
-  /** Read the database again. Set after an import or a delete. */
+  /** Read the database again. Set after the files changed. */
   reload: boolean;
-  /** Null selects the last 30 days of data. */
-  range: DayRange | null;
+  /** `all` selects all days with data, and null the last 30 of them. */
+  range: DayRange | 'all' | null;
   hiddenModes: TransportMode[];
 };
 

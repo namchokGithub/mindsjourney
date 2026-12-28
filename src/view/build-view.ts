@@ -54,7 +54,8 @@ export function summarizePlaces(visits: Visit[]): PlaceSummary[] {
   return [...places.values()];
 }
 
-function findPrivatePlaces(visits: Visit[]): JourneyView['privatePlaces'] {
+/** Home and work. */
+export function findPrivatePlaces(visits: Visit[]): JourneyView['privatePlaces'] {
   const places = new Map<string, LatLng>();
   for (const { placeKey, kind, at } of visits) {
     if (kind !== 'other' && !places.has(placeKey)) places.set(placeKey, at);
@@ -83,6 +84,7 @@ export function buildView(
   track: PointTrack,
   range: DayRange,
   hiddenModes: TransportMode[],
+  privatePlaces = findPrivatePlaces(timeline.visits),
 ): JourneyView {
   const visits = timeline.visits.filter(
     (visit) => visit.level === 0 && inRange(range, visit.start, visit.utcOffsetMinutes),
@@ -142,6 +144,6 @@ export function buildView(
       (cap, item) => (cap ? mergeCaps(cap, item.cap) : item.cap),
       null,
     ),
-    privatePlaces: findPrivatePlaces(timeline.visits),
+    privatePlaces,
   };
 }

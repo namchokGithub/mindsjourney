@@ -144,6 +144,11 @@ export async function saveImport(
       else for (const days of clipRanges(inherited, range)) await freeDays(db, days);
       dataset.days = joinRanges(clipRanges(inherited, range));
     }
+    // The user sees one file at a time, and wants to see the one that just came in.
+    if (options?.prefer !== 'stored' && datasets.some(({ isOnly }) => isOnly)) {
+      await showDataset(db, null);
+      dataset.isOnly = true;
+    }
     await db.datasets.add(dataset);
     for (const other of options?.remove ?? []) await deleteDataset(db, other);
     return { dataset, alreadyImported: false, added, total: all.length };
@@ -183,6 +188,13 @@ export async function preferDataset(db: JourneyDatabase, datasetId: string): Pro
     const datasets = await db.datasets.toArray();
     const priority = priorityFor(datasets, new Set(), 'new');
     await db.datasets.update(datasetId, { priority });
+  });
+}
+
+/** Shows this file alone. Null shows all files together. */
+export async function showDataset(db: JourneyDatabase, datasetId: string | null): Promise<void> {
+  await db.datasets.toCollection().modify((dataset) => {
+    dataset.isOnly = dataset.id === datasetId;
   });
 }
 

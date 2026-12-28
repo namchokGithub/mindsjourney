@@ -13,6 +13,7 @@ import {
   preferDataset,
   saveImport,
   setPlaceLabel,
+  showDataset,
 } from './repository';
 
 let db: JourneyDatabase;
@@ -118,6 +119,27 @@ it('counts the file that the user prefers, also after a newer export of it', asy
   const mine = (await db.datasets.toArray()).find(({ fileName }) => fileName === 'mine.json')!;
   await preferDataset(db, mine.id);
   expect((await readTotals()).meters).toBe(3020);
+});
+
+it('shows one file alone, without anything of the others', async () => {
+  const small = await saveImport(db, makeImport('small.json', [2, 3]));
+  const big = await saveImport(db, makeImport('big.json', [1, 2, 3, 4, 5]));
+  const alone = { datasets: 2, meters: 2000, visits: 2 };
+  const all = { datasets: 2, meters: 5000, visits: 5 };
+  await showDataset(db, small.dataset.id);
+  expect(await readTotals()).toEqual(alone);
+  await showDataset(db, big.dataset.id);
+  expect(await readTotals()).toEqual(all);
+  await showDataset(db, small.dataset.id);
+  expect(await readTotals()).toEqual(alone);
+
+  const next = await saveImport(db, makeImport('next.json', [7]));
+  expect(await readTotals()).toEqual({ datasets: 3, meters: 1000, visits: 1 });
+  await deleteDataset(db, next.dataset.id);
+  expect(await readTotals()).toEqual(all);
+  await showDataset(db, small.dataset.id);
+  await showDataset(db, null);
+  expect(await readTotals()).toEqual(all);
 });
 
 it('deletes the files that a new one replaces', async () => {

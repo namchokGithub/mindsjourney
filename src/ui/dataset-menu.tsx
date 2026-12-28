@@ -1,13 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import {
-  Check,
-  CircleHelp,
-  FolderOpen,
-  GitCompareArrows,
-  LoaderCircle,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+import { CircleHelp, FolderOpen, GitCompareArrows, LoaderCircle, Plus, Trash2 } from 'lucide-react';
+import { RadioGroup } from 'radix-ui';
 import { useEffect, useState } from 'react';
 import {
   AlertDialog,
@@ -25,40 +18,14 @@ import { copy } from '@/copy';
 import { localDay } from '@/domain/time';
 import type { Dataset } from '@/domain/types';
 import { database } from '@/storage/database';
-import { deleteDataset, preferDataset } from '@/storage/repository';
-import { rankDatasets } from '@/timeline/resolve-timeline';
-import { reloadDays, reloadView, requestOverlaps, useViewStore } from '@/view/store';
+import { deleteDataset, showDataset } from '@/storage/repository';
+import { reloadFile, reloadView, requestOverlaps, useViewStore } from '@/view/store';
 import { ReviewWindow } from './conflict-review';
 import { formatCount, formatRange } from './format';
+import { RadioOption } from './radio-option';
 
-/** For a file that says something else than another one about the same days: which one counts. */
-function Precedence({ winner, onPrefer }: { winner: Dataset | null; onPrefer: () => void }) {
-  const isUpdating = useViewStore((state) => state.isUpdating);
-  if (!winner)
-    return (
-      <p role="status" className="mt-1 flex items-center gap-1 text-xs">
-        {isUpdating ? (
-          <LoaderCircle
-            aria-hidden
-            className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none"
-          />
-        ) : (
-          <Check aria-hidden className="size-3.5 shrink-0 text-emerald-300" />
-        )}
-        {isUpdating ? copy.updating : copy.datasets.used}
-      </p>
-    );
-  return (
-    <div className="mt-1 flex flex-col items-start gap-1.5">
-      <p className="text-xs wrap-anywhere text-muted-foreground">
-        {copy.datasets.unused(winner.fileName)}
-      </p>
-      <Button size="sm" variant="secondary" disabled={isUpdating} onClick={onPrefer}>
-        {copy.datasets.prefer}
-      </Button>
-    </div>
-  );
-}
+/** The choice of all files. Ids are hashes, so none is the same. */
+const ALL = 'all';
 
 export function DatasetMenu({
   onChooseFile,
@@ -73,26 +40,15 @@ export function DatasetMenu({
   const datasets = useLiveQuery(() => database.datasets.orderBy('importedAt').reverse().toArray());
 
   const overlaps = useViewStore((state) => state.overlaps);
-  const canOverlap = (datasets?.length ?? 0) > 1;
+  const isUpdating = useViewStore((state) => state.isUpdating);
+  const canChoose = (datasets?.length ?? 0) > 1;
   useEffect(() => {
-    if (isOpen && canOverlap && !overlaps) requestOverlaps();
-  }, [isOpen, canOverlap, overlaps]);
-  const ranked = rankDatasets(datasets ?? []);
-  /** The file that counts instead of this one, null when this one counts, or nothing to choose. */
-  const winnerOver = ({ id }: Dataset): Dataset | null | undefined => {
-    const others = (overlaps ?? []).flatMap(({ ids: [a, b] }) =>
-      a === id ? b : b === id ? a : [],
-    );
-    if (others.length === 0) return undefined;
-    const first = ranked.find((each) => each.id === id || others.includes(each.id));
-    return first && first.id !== id ? first : null;
-  };
-
-  const prefer = async (dataset: Dataset) => {
-    await preferDataset(database, dataset.id);
-    reloadDays(
-      (overlaps ?? []).filter(({ ids }) => ids.includes(dataset.id)).map(({ range }) => range),
-    );
+    if (isOpen && canChoose && !overlaps) requestOverlaps();
+  }, [isOpen, canChoose, overlaps]);
+  const shown = datasets?.find(({ isOnly }) => isOnly)?.id ?? ALL;
+  const show = async (id: string) => {
+    await showDataset(database, id === ALL ? null : id);
+    reloadFile();
   };
   const remove = async (dataset: Dataset) => {
     await deleteDataset(database, dataset.id);
@@ -111,37 +67,59 @@ export function DatasetMenu({
         <PopoverContent
           align="start"
           className="w-80 max-w-[calc(100vw-2rem)]"
+          // The ring of the focus on another file would look like a second choice.
+          onOpenAutoFocus={(event) => {
+            const checked = (event.target as HTMLElement).querySelector<HTMLElement>(
+              '[role=radio][aria-checked=true]',
+            );
+            if (!checked) return;
+            event.preventDefault();
+            checked.focus();
+          }}
           // The tour takes the focus.
           onCloseAutoFocus={(event) =>
             document.activeElement !== document.body && event.preventDefault()
           }
         >
-          <ul className="flex max-h-72 flex-col gap-3 overflow-y-auto">
+          <RadioGroup.Root
+            aria-label={copy.datasets.choice}
+            value={shown}
+            onValueChange={(id) => void show(id)}
+            className="flex max-h-[min(24rem,50dvh)] flex-col gap-2 overflow-y-auto p-0.5"
+          >
+            {canChoose && (
+              <RadioOption value={ALL} name={copy.datasets.all} hint={copy.datasets.allHint} />
+            )}
             {datasets?.map((dataset) => {
-              const winner = winnerOver(dataset);
-              return (
-                <li key={dataset.id} className="flex items-start gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{dataset.fileName}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {formatRange({
-                        fromDay: localDay(dataset.start, 0),
-                        toDay: localDay(dataset.end, 0),
-                      })}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {copy.datasets.counts(
-                        formatCount(dataset.counts.visits),
-                        formatCount(dataset.counts.activities),
-                      )}
-                    </p>
-                    {dataset.days && dataset.days.length > 0 && (
-                      <p className="mt-1 text-xs">
-                        {copy.datasets.days(dataset.days.map(formatRange).join(', '))}
-                      </p>
+              const facts = (
+                <span className="block text-xs text-muted-foreground tabular-nums">
+                  {formatRange({
+                    fromDay: localDay(dataset.start, 0),
+                    toDay: localDay(dataset.end, 0),
+                  })}
+                  <span className="block">
+                    {copy.datasets.counts(
+                      formatCount(dataset.counts.visits),
+                      formatCount(dataset.counts.activities),
                     )}
-                    {winner !== undefined && (
-                      <Precedence winner={winner} onPrefer={() => void prefer(dataset)} />
+                  </span>
+                  {shown === ALL && dataset.days && dataset.days.length > 0 && (
+                    <span className="mt-1 block text-foreground">
+                      {copy.datasets.days(dataset.days.map(formatRange).join(', '))}
+                    </span>
+                  )}
+                </span>
+              );
+              return (
+                <div key={dataset.id} className="flex items-start gap-1">
+                  <div className="min-w-0 flex-1">
+                    {canChoose ? (
+                      <RadioOption value={dataset.id} name={dataset.fileName} hint={facts} />
+                    ) : (
+                      <>
+                        <p className="truncate font-medium">{dataset.fileName}</p>
+                        {facts}
+                      </>
                     )}
                   </div>
                   <Button
@@ -152,11 +130,20 @@ export function DatasetMenu({
                   >
                     <Trash2 />
                   </Button>
-                </li>
+                </div>
               );
             })}
-          </ul>
-          {overlaps && overlaps.length > 0 && (
+          </RadioGroup.Root>
+          {canChoose && isUpdating && (
+            <p role="status" className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <LoaderCircle
+                aria-hidden
+                className="size-3.5 animate-spin motion-reduce:animate-none"
+              />
+              {copy.updating}
+            </p>
+          )}
+          {shown === ALL && overlaps && overlaps.length > 0 && (
             <Button
               variant="secondary"
               onClick={() => {
