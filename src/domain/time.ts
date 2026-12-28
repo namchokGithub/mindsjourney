@@ -51,6 +51,21 @@ export function weeksBetween(first: number, next: number): (number | null)[][] {
   return weeks;
 }
 
+export const yearOf = (day: number): number => new Date(day * DAY_MS).getUTCFullYear();
+export const firstOfYear = (year: number): number => Date.UTC(year, 0) / DAY_MS;
+
+/** The years that the range touches, newest first. The first and last one end where the range does. */
+export function yearsIn({ fromDay, toDay }: DayRange): { year: number; range: DayRange }[] {
+  const last = yearOf(toDay);
+  return Array.from({ length: last - yearOf(fromDay) + 1 }, (_, i) => last - i).map((year) => ({
+    year,
+    range: {
+      fromDay: Math.max(fromDay, firstOfYear(year)),
+      toDay: Math.min(toDay, firstOfYear(year + 1) - 1),
+    },
+  }));
+}
+
 export function inRange(range: DayRange, time: EpochMs, utcOffsetMinutes: number): boolean {
   const day = localDay(time, utcOffsetMinutes);
   return day >= range.fromDay && day <= range.toDay;

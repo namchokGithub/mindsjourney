@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { addMonths, dayToIso, isoToDay, weekdayOf, weeksOfMonth } from './time';
+import { addMonths, dayToIso, isoToDay, weekdayOf, weeksOfMonth, yearsIn } from './time';
 
 const moved = (iso: string, months: number) => dayToIso(addMonths(isoToDay(iso)!, months));
 
@@ -31,4 +31,18 @@ it('lays out the days of a month in weeks', () => {
   expect(weeks.flat().filter((day) => day !== null)).toHaveLength(29);
   // Four full weeks: February 2021 began on a Monday.
   expect(weeksOfMonth(isoToDay('2021-02-28')!)).toHaveLength(4);
+});
+
+it('splits a range into its years, newest first, and keeps its first and last day', () => {
+  const range = { fromDay: isoToDay('2022-11-20')!, toDay: isoToDay('2024-02-03')! };
+  const years = yearsIn(range).map(({ year, range }) => [
+    year,
+    dayToIso(range.fromDay),
+    dayToIso(range.toDay),
+  ]);
+  expect(years).toEqual([
+    [2024, '2024-01-01', '2024-02-03'],
+    [2023, '2023-01-01', '2023-12-31'],
+    [2022, '2022-11-20', '2022-12-31'],
+  ]);
 });

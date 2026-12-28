@@ -149,6 +149,8 @@ export const copy = {
     chooseMonth: 'Choose a month',
     previous: { month: 'Previous month', year: 'Previous year' },
     next: { month: 'Next month', year: 'Next year' },
+    years: 'Years',
+    presetsLabel: 'Quick choices',
     presets: [
       { days: 30, label: 'Last 30 days' },
       { days: 365, label: 'Last year' },

@@ -12,7 +12,14 @@ import {
 } from 'react';
 import { Button } from '@/components/ui/button';
 import { copy } from '@/copy';
-import { DAY_MS, addMonths, firstOfMonth, weekdayOf, weeksBetween } from '@/domain/time';
+import {
+  addMonths,
+  firstOfMonth,
+  firstOfYear,
+  weekdayOf,
+  weeksBetween,
+  yearOf,
+} from '@/domain/time';
 import type { DayRange } from '@/domain/types';
 import { DAY_COLORS } from '@/globe/palette';
 import { cn } from '@/lib/utils';
@@ -46,9 +53,6 @@ const LABEL =
   'cursor-pointer rounded-sm text-left outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40';
 
 type DayMap = ReadonlyMap<number, JourneyDay>;
-
-const yearOf = (day: number) => new Date(day * DAY_MS).getUTCFullYear();
-const firstOfYear = (year: number) => Date.UTC(year, 0) / DAY_MS;
 
 function describeDay(day: JourneyDay | undefined): string {
   if (!day) return copy.calendar.noData;

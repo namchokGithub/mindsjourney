@@ -44,11 +44,14 @@ export function Calendar({
   min,
   max,
   onChoose,
+  onChooseMonth,
 }: {
   value: number;
   min: number;
   max: number;
   onChoose: (day: number) => void;
+  /** Gets the first day of the month. The calendar stays open for a choice of the day. */
+  onChooseMonth: (first: number) => void;
 }) {
   const [current, setCurrent] = useState(value);
   const [isChoosingMonth, setIsChoosingMonth] = useState(false);
@@ -122,6 +125,7 @@ export function Calendar({
                 takesFocus.current = true;
                 moveTo(addMonths(current, i - dateOf(current).getUTCMonth()));
                 setIsChoosingMonth(false);
+                onChooseMonth(first);
               }}
               className={cn(CELL, 'h-11', first === firstOfMonth(value) && CHOSEN)}
             >

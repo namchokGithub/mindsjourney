@@ -129,6 +129,7 @@ export function Comparison({
       </div>
       <div className="grid grid-cols-2 gap-3">
         <DayInput
+          edge="from"
           label={copy.range.from}
           day={fromDay}
           min={Math.min(extent.fromDay, fromDay)}
@@ -136,6 +137,7 @@ export function Comparison({
           onChange={(fromDay) => compareRange({ fromDay, toDay })}
         />
         <DayInput
+          edge="to"
           label={copy.range.to}
           day={toDay}
           min={fromDay}

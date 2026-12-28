@@ -4,12 +4,44 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { copy } from '@/copy';
 import type { DayRange } from '@/domain/types';
-import { setRange } from '@/view/store';
+import { yearsIn } from '@/domain/time';
+import { setRange, useViewStore } from '@/view/store';
 import { DayInput } from './day-input';
 import { formatRange, formatShortRange } from './format';
 
-export function RangePicker({
+function RangeButtons({
+  label,
+  options,
   range,
+}: {
+  label: string;
+  options: { label: string; range: DayRange }[];
+  range: DayRange;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex shrink-0 flex-wrap gap-1.5">
+      {options.map((option) => {
+        const isActive =
+          option.range.fromDay === range.fromDay && option.range.toDay === range.toDay;
+        return (
+          <Button
+            key={option.label}
+            size="sm"
+            variant={isActive ? 'default' : 'secondary'}
+            aria-pressed={isActive}
+            onClick={() => setRange(option.range)}
+            className="tabular-nums"
+          >
+            {option.label}
+          </Button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function RangePicker({
+  range: shownRange,
   extent,
   onOpenCalendar,
 }: {
@@ -17,6 +49,9 @@ export function RangePicker({
   extent: DayRange;
   onOpenCalendar?: () => void;
 }) {
+  // The choice shows at once, also while the globe still has the old dates.
+  const range = useViewStore((state) => state.range) ?? shownRange;
+  const years = yearsIn(extent).map(({ year, range }) => ({ label: String(year), range }));
   const presets = copy.range.presets.map(({ days, label }) => ({
     label,
     range: { fromDay: Math.max(extent.fromDay, extent.toDay - days + 1), toDay: extent.toDay },
@@ -38,26 +73,15 @@ export function RangePicker({
           </span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-72 max-w-[calc(100vw-2rem)]">
-        <div className="flex flex-wrap gap-1.5">
-          {presets.map((preset) => {
-            const isActive =
-              preset.range.fromDay === range.fromDay && preset.range.toDay === range.toDay;
-            return (
-              <Button
-                key={preset.label}
-                size="sm"
-                variant={isActive ? 'default' : 'secondary'}
-                aria-pressed={isActive}
-                onClick={() => setRange(preset.range)}
-              >
-                {preset.label}
-              </Button>
-            );
-          })}
-        </div>
+      <PopoverContent
+        align="end"
+        className="max-h-(--radix-popover-content-available-height) w-72 max-w-[calc(100vw-2rem)] overflow-y-auto"
+      >
+        <RangeButtons label={copy.range.presetsLabel} options={presets} range={range} />
+        <RangeButtons label={copy.range.years} options={years} range={range} />
         <div className="grid grid-cols-2 gap-3">
           <DayInput
+            edge="from"
             label={copy.range.from}
             day={range.fromDay}
             min={extent.fromDay}
@@ -65,6 +89,7 @@ export function RangePicker({
             onChange={(fromDay) => setRange({ ...range, fromDay })}
           />
           <DayInput
+            edge="to"
             label={copy.range.to}
             day={range.toDay}
             min={range.fromDay}

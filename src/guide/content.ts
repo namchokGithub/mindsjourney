@@ -133,7 +133,7 @@ export const sections: Section[] = [
         features: [
           {
             name: 'Date range',
-            text: 'Any first and last day, or the last 30 days, the last year, or all time. The map, the numbers, and the playback change with it.',
+            text: 'Any first and last day, or the last 30 days, the last year, a calendar year, or all time. The map, the numbers, and the playback change with it.',
           },
           {
             name: 'Journey calendar',

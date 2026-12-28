@@ -43,6 +43,8 @@ type ViewState = {
   /** The worker is making a new view. The old one stays until then. */
   isUpdating: boolean;
   extent: DayRange | null;
+  /** The chosen dates. They are ahead of the view while the worker makes a new one. */
+  range: DayRange | null;
   hiddenModes: TransportMode[];
   selection: Selection | null;
   /** The totals that arrived last for the comparison. */
@@ -64,6 +66,7 @@ export const useViewStore = create<ViewState>(() => ({
   view: null,
   isUpdating: false,
   extent: null,
+  range: null,
   hiddenModes: [],
   selection: null,
   compared: null,
@@ -97,6 +100,7 @@ function handleView({ id, view, extent }: ViewResponse) {
     view,
     isUpdating: false,
     extent,
+    range: view && view.range,
     selection: next,
     openCount: openCount + Number(isOpening),
   });
@@ -140,7 +144,7 @@ function post(
 
 function request(message: Pick<ViewRequest, 'reload' | 'range'>) {
   const { hiddenModes } = useViewStore.getState();
-  useViewStore.setState({ isUpdating: true });
+  useViewStore.setState({ isUpdating: true, range: message.range });
   post({ kind: 'view', ...message, id: ++latestId, hiddenModes });
 }
 
@@ -206,9 +210,10 @@ export function toggleMode(mode: TransportMode) {
 
 /** Shows all other modes. */
 export function hideModes(hiddenModes: TransportMode[]) {
-  const { view } = useViewStore.getState();
+  // Not the range of the view, which is an old one while a new view is on its way.
+  const { view, range } = useViewStore.getState();
   useViewStore.setState({ hiddenModes });
-  if (view) request({ reload: false, range: view.range });
+  if (view) request({ reload: false, range });
 }
 
 export const selectPlace = (placeKey: string) =>
