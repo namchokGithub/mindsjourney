@@ -1,5 +1,6 @@
 import type { Overlap } from '@/timeline/find-conflicts';
 import { create } from 'zustand';
+import { DEFAULT_RANGE_DAYS, clipRanges, joinRanges, lastDays } from '@/domain/day-ranges';
 import type { DayRange, TransportMode } from '@/domain/types';
 import { sendPlayback } from '@/playback/store';
 import { durationOf } from '@/timeline/build-schedule';
@@ -212,8 +213,16 @@ export function reloadView() {
   reload(null);
 }
 
-/** Call after another file counts. The dates stay. */
-export const reloadRange = () => reload(useViewStore.getState().range);
+/**
+ * Call after another file counts on some days. The dates stay when they include one of these days.
+ * Otherwise nothing would change on the globe, so it goes to the last of them.
+ */
+export function reloadDays(changed: DayRange[]) {
+  const { range } = useViewStore.getState();
+  const last = joinRanges(changed).at(-1);
+  const isInView = !last || (range && clipRanges(changed, range).length > 0);
+  reload(isInView ? range : lastDays(last, DEFAULT_RANGE_DAYS));
+}
 
 export function setRange(range: DayRange) {
   request({ reload: false, range });

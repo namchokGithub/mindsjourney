@@ -9,7 +9,6 @@ import { buildFlows } from './build-flows';
 import { buildSegments } from './build-segments';
 import type { JourneyItem, JourneyView, LegEnd, PlaceSummary } from './types';
 
-export const DEFAULT_RANGE_DAYS = 30;
 /** Large places such as airports have their center far from where a trip starts. */
 const MAX_LEG_END_KM = 2;
 
@@ -22,10 +21,6 @@ export function findExtent({ visits, activities }: Timeline): DayRange | null {
     toDay = Math.max(toDay, day);
   }
   return fromDay <= toDay ? { fromDay, toDay } : null;
-}
-
-export function lastDays(extent: DayRange, days: number): DayRange {
-  return { fromDay: Math.max(extent.fromDay, extent.toDay - days + 1), toDay: extent.toDay };
 }
 
 function legCap(leg: Leg): Cap {

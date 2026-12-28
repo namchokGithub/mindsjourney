@@ -1,5 +1,11 @@
 import type { DayRange } from './types';
 
+export const DEFAULT_RANGE_DAYS = 30;
+
+export function lastDays({ fromDay, toDay }: DayRange, days: number): DayRange {
+  return { fromDay: Math.max(fromDay, toDay - days + 1), toDay };
+}
+
 /** Puts the ranges in order and joins those that touch or overlap. */
 export function joinRanges(ranges: DayRange[]): DayRange[] {
   const joined: DayRange[] = [];

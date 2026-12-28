@@ -1,3 +1,4 @@
+import { DEFAULT_RANGE_DAYS, lastDays } from '@/domain/day-ranges';
 import type { Timeline } from '@/domain/types';
 import { type RegionMap, decodeRegionPack } from '@/places/region-lookup';
 import { database } from '@/storage/database';
@@ -7,7 +8,7 @@ import { computeDays } from '@/statistics/journey-days';
 import { type PointTrack, buildTrack } from '@/timeline/build-legs';
 import { findOverlaps } from '@/timeline/find-conflicts';
 import { resolveTimeline } from '@/timeline/resolve-timeline';
-import { DEFAULT_RANGE_DAYS, buildView, findExtent, lastDays } from './build-view';
+import { buildView, findExtent } from './build-view';
 import { findRecords } from './find-records';
 import { measureNewGround } from './measure-new-ground';
 import { measureProgress } from './measure-progress';

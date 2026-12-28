@@ -1,5 +1,13 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Check, CircleHelp, FolderOpen, GitCompareArrows, Plus, Trash2 } from 'lucide-react';
+import {
+  Check,
+  CircleHelp,
+  FolderOpen,
+  GitCompareArrows,
+  LoaderCircle,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   AlertDialog,
@@ -19,17 +27,25 @@ import type { Dataset } from '@/domain/types';
 import { database } from '@/storage/database';
 import { deleteDataset, preferDataset } from '@/storage/repository';
 import { rankDatasets } from '@/timeline/resolve-timeline';
-import { reloadRange, reloadView, requestOverlaps, useViewStore } from '@/view/store';
+import { reloadDays, reloadView, requestOverlaps, useViewStore } from '@/view/store';
 import { ReviewWindow } from './conflict-review';
 import { formatCount, formatRange } from './format';
 
 /** For a file that says something else than another one about the same days: which one counts. */
 function Precedence({ winner, onPrefer }: { winner: Dataset | null; onPrefer: () => void }) {
+  const isUpdating = useViewStore((state) => state.isUpdating);
   if (!winner)
     return (
-      <p className="mt-1 flex items-center gap-1 text-xs">
-        <Check aria-hidden className="size-3.5 shrink-0 text-emerald-300" />
-        {copy.datasets.used}
+      <p role="status" className="mt-1 flex items-center gap-1 text-xs">
+        {isUpdating ? (
+          <LoaderCircle
+            aria-hidden
+            className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none"
+          />
+        ) : (
+          <Check aria-hidden className="size-3.5 shrink-0 text-emerald-300" />
+        )}
+        {isUpdating ? copy.updating : copy.datasets.used}
       </p>
     );
   return (
@@ -37,7 +53,7 @@ function Precedence({ winner, onPrefer }: { winner: Dataset | null; onPrefer: ()
       <p className="text-xs wrap-anywhere text-muted-foreground">
         {copy.datasets.unused(winner.fileName)}
       </p>
-      <Button size="sm" variant="secondary" onClick={onPrefer}>
+      <Button size="sm" variant="secondary" disabled={isUpdating} onClick={onPrefer}>
         {copy.datasets.prefer}
       </Button>
     </div>
@@ -74,7 +90,9 @@ export function DatasetMenu({
 
   const prefer = async (dataset: Dataset) => {
     await preferDataset(database, dataset.id);
-    reloadRange();
+    reloadDays(
+      (overlaps ?? []).filter(({ ids }) => ids.includes(dataset.id)).map(({ range }) => range),
+    );
   };
   const remove = async (dataset: Dataset) => {
     await deleteDataset(database, dataset.id);

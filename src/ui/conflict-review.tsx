@@ -1,4 +1,4 @@
-import { CalendarRange, X } from 'lucide-react';
+import { CalendarRange, LoaderCircle, X } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Dialog, RadioGroup } from 'radix-ui';
 import { useEffect, useState } from 'react';
@@ -9,14 +9,14 @@ import type { Dataset, DayRange } from '@/domain/types';
 import { database } from '@/storage/database';
 import { chooseDays, preferDataset } from '@/storage/repository';
 import { rankDatasets } from '@/timeline/resolve-timeline';
-import { reloadRange, requestOverlaps, useViewStore } from '@/view/store';
+import { reloadDays, requestOverlaps, useViewStore } from '@/view/store';
 import { DayInput } from './day-input';
 import { formatCount, formatRange } from './format';
 import { RadioOption } from './radio-option';
 
-const change = async (saved: Promise<void>) => {
+const change = async (saved: Promise<void>, days: DayRange) => {
   await saved;
-  reloadRange();
+  reloadDays([days]);
 };
 
 /** The days on which one file of the pair counts whatever the choice for the rest is. */
@@ -37,7 +37,7 @@ function ChosenDays({ range, pair }: { range: DayRange; pair: Dataset[] }) {
             size="icon-sm"
             variant="ghost"
             aria-label={copy.review.removeDays(formatRange(days), dataset.fileName)}
-            onClick={() => void change(chooseDays(database, days, null))}
+            onClick={() => void change(chooseDays(database, days, null), days)}
           >
             <X />
           </Button>
@@ -91,7 +91,7 @@ function DaysForm({ range, other }: { range: DayRange; other: Dataset }) {
           className="min-w-0 shrink"
           onClick={() => {
             setDays(null);
-            void change(chooseDays(database, days, other.id));
+            void change(chooseDays(database, days, other.id), days);
           }}
         >
           <span className="truncate">{copy.review.useFor(other.fileName)}</span>
@@ -125,7 +125,7 @@ function Overlaps() {
             <RadioGroup.Root
               aria-label={copy.review.choice(days)}
               value={pair[0]?.id ?? ''}
-              onValueChange={(id) => void change(preferDataset(database, id))}
+              onValueChange={(id) => void change(preferDataset(database, id), range)}
               className="mt-2 flex flex-col gap-2"
             >
               {/* The order of the pair stays, so that a choice does not move the files. */}
@@ -162,6 +162,7 @@ export function ReviewWindow({
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
 }) {
+  const isUpdating = useViewStore((state) => state.isUpdating);
   return (
     <Dialog.Root open={isOpen} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -174,6 +175,13 @@ export function ReviewWindow({
                 {copy.review.body}
               </Dialog.Description>
             </div>
+            {isUpdating && (
+              <LoaderCircle
+                role="status"
+                aria-label={copy.updating}
+                className="mt-1.5 size-4 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none"
+              />
+            )}
             <Dialog.Close asChild>
               <Button size="icon-sm" variant="ghost" aria-label={copy.review.close}>
                 <X />

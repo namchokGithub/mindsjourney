@@ -35,3 +35,21 @@ it('keeps the default dates of a new import when the transport filter changes be
   hideModes([]);
   expect(sent.map(({ range }) => range)).toEqual([null, null]);
 });
+
+it('goes to the days on which another file counts now, unless some of them are in view', async () => {
+  const { reloadDays, useViewStore } = await import('./store');
+  useViewStore.setState({ range: oldRange });
+  reloadDays([{ fromDay: 0, toDay: 5 }]);
+  useViewStore.setState({ range: oldRange });
+  reloadDays([
+    { fromDay: 0, toDay: 5 },
+    { fromDay: 10, toDay: 90 },
+  ]);
+  useViewStore.setState({ range: oldRange });
+  reloadDays([{ fromDay: 0, toDay: 100 }]);
+  expect(sent.map(({ range }) => range)).toEqual([
+    { fromDay: 0, toDay: 5 },
+    { fromDay: 61, toDay: 90 },
+    oldRange,
+  ]);
+});
