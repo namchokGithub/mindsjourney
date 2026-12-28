@@ -265,7 +265,7 @@ export const sections: Section[] = [
       },
       {
         title: 'Compare',
-        text: 'Puts the chosen dates next to the period before, the same dates one year earlier, or dates of your own.',
+        text: 'Puts the chosen dates next to the same dates of any other year, the days before, or dates of your own. Cards show each change in percent, bars show each kind of transport on one scale, and a line chart shows when the difference came about. The chart can fill the window.',
         pictures: [{ image: 'compare', alt: 'Two periods side by side' }],
       },
       {

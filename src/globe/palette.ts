@@ -42,3 +42,6 @@ export const GLOBE_COLORS = {
 
 /** Several places that are drawn as one. The number on it is dark. */
 export const CLUSTER_COLOR = '#dbe6fa';
+
+/** The selected dates and the ones that they are compared with. Safe for color blindness. */
+export const COMPARE_COLORS = ['#5b9dff', '#c98500'];

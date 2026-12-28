@@ -9,6 +9,9 @@
 /* A phone on its side, where the panels stand at the right. Must match `useIsSideways`. */
 @custom-variant sideways (@media (max-height: 31rem) and (min-width: 35rem) and (width < 64rem));
 
+/* A window that has space around a dialog. */
+@custom-variant roomy (@media (min-width: 48rem) and (min-height: 31.01rem));
+
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans: 'Geist Variable', sans-serif;

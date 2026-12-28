@@ -12,7 +12,6 @@ import {
   type Selection,
   type TripRange,
   clearSelection,
-  compareRange,
   showProgress,
   isInTripList,
   showRecords,
@@ -22,7 +21,6 @@ import {
 } from '@/view/store';
 import { tripAt } from '@/view/trips';
 import type { JourneyView, NameablePlace } from '@/view/types';
-import { Comparison } from './comparison';
 import { DatasetMenu } from './dataset-menu';
 import { DetailsColumn, DetailsSheet } from './details-panel';
 import { ErrorBoundary } from './error-boundary';
@@ -66,7 +64,6 @@ function keyOf(selection: Selection | null): string {
       return `place ${selection.placeKey}`;
     case 'places':
       return `places ${selection.placeKeys.join(' ')}`;
-    case 'compare':
     case 'records':
     case 'trips':
       return selection.kind;
@@ -80,6 +77,7 @@ function keyOf(selection: Selection | null): string {
 }
 
 const Globe = lazy(() => import('@/globe/globe'));
+const CompareWindow = lazy(() => import('./compare-window'));
 const JourneyCalendar = lazy(() => import('./journey-calendar'));
 const ShareEditor = lazy(() => import('./share-editor'));
 
@@ -125,6 +123,7 @@ export function App() {
   /** The open Journey Recap. Without a trip it shows the whole date range. */
   const [share, setShare] = useState<{ trip: TripRange | null } | null>(null);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const [isCompareOpen, setIsCompareOpen] = useState(false);
   const closeCalendar = useCallback(() => setIsCalendarOpen(false), []);
   useShortcuts(isFocusMode, setFocusMode);
 
@@ -224,18 +223,18 @@ export function App() {
   if (isInCountry) backLabel = copy.details.backToProgress;
   else if (isTripFromList) backLabel = copy.details.backToTrips;
   const activeTool =
-    selection?.kind === 'compare' || selection?.kind === 'records' || selection?.kind === 'progress'
+    selection?.kind === 'records' || selection?.kind === 'progress'
       ? selection.kind
       : isInTripList(selection)
         ? 'trips'
         : null;
   const openTool = (tool: JourneyTool) => {
     if (tool === 'share') return setShare({ trip: null });
+    if (tool === 'compare') return setIsCompareOpen(true);
     setMapPanelOpen(false);
     // Open, also when the user collapsed it last time.
     setToggledKey(null);
     if (tool === activeTool) clearSelection();
-    else if (tool === 'compare') compareRange('previous');
     else if (tool === 'records') showRecords();
     else if (tool === 'trips') {
       resetTripList();
@@ -315,12 +314,6 @@ export function App() {
         body: <ProgressPanel key={detailsKey} country={country} countryNames={countryNames} />,
       };
     }
-    if (selection?.kind === 'compare' && extent)
-      return {
-        title: copy.compare.title,
-        subtitle: formatRange(view.range),
-        body: <Comparison view={view} extent={extent} compareWith={selection.compareWith} />,
-      };
     if (trip)
       return {
         title: endNames ? copy.player.route(endNames.from, endNames.to) : copy.trip.title,
@@ -354,10 +347,9 @@ export function App() {
   const isMapSheetOpen = !isWide && !isFocusMode && isMapPanelOpen;
   const isSheetOpen =
     !isWide && !isFocusMode && !isMapSheetOpen && (selection !== null || isSummaryOpen);
-  // The heading of a list or a comparison says too little on its own.
+  // The heading of a list says too little on its own.
   const opensExpanded =
     selection?.kind === 'places' ||
-    selection?.kind === 'compare' ||
     selection?.kind === 'records' ||
     selection?.kind === 'trips' ||
     selection?.kind === 'progress';
@@ -585,6 +577,12 @@ export function App() {
             isWide={isWide && !isTouch}
             onClose={closeCalendar}
           />
+        </Suspense>
+      )}
+
+      {view && extent && isCompareOpen && (
+        <Suspense>
+          <CompareWindow view={view} extent={extent} onClose={() => setIsCompareOpen(false)} />
         </Suspense>
       )}
 

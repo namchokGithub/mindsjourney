@@ -1,7 +1,6 @@
 import { expect, it } from 'vitest';
 import type { PlaceSummary } from '@/view/types';
 import {
-  formatChange,
   formatKm,
   formatMoment,
   formatMoments,
@@ -58,8 +57,6 @@ it('describes a change, also when there is nothing to compare with', () => {
   expect(formatPercentChange(0, 100)).toBe('-100%');
   expect(formatPercentChange(1001, 1000)).toBe('same');
   expect(formatPercentChange(5, 0)).toBeNull();
-  expect(formatChange(3, 5)).toBe('-2');
-  expect(formatChange(5, 5)).toBe('same');
 });
 it('leaves the year out of a short range only when both days are in the same year', () => {
   const day = (text: string) => Date.parse(text) / 86_400_000;

@@ -50,9 +50,6 @@ export function formatPercentChange(now: number, before: number): string | null 
   return percent === 0 ? copy.compare.same : `${signed.format(percent)}%`;
 }
 
-export const formatChange = (now: number, before: number): string =>
-  now === before ? copy.compare.same : signed.format(now - before);
-
 export function formatKm2(km2: number): string {
   return `${(km2 < 10 ? oneDecimal : wholeNumber).format(km2)} km²`;
 }

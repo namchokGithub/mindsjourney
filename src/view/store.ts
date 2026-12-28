@@ -7,7 +7,6 @@ import { durationOf } from '@/timeline/build-schedule';
 import type { Statistics } from '@/statistics/compute-statistics';
 import type { JourneyDay } from '@/statistics/journey-days';
 import { readSavedRange, saveRange } from './saved-range';
-import type { CompareWith } from './compare-ranges';
 import type { Records } from './find-records';
 import type { Progress } from './measure-progress';
 import type {
@@ -38,7 +37,6 @@ export type Selection =
   /** `isFromList` leads back to the list of all trips. */
   | { kind: 'trip'; trip: TripRange; isFromList?: boolean }
   | { kind: 'trips' }
-  | { kind: 'compare'; compareWith: CompareWith }
   | { kind: 'records' }
   /** The regions of one country, or the whole world. */
   | { kind: 'progress'; countryCode: string | null };
@@ -106,10 +104,9 @@ function handleView({ id, view, extent }: ViewResponse) {
   if (id !== latestId) return;
   const { selection, openCount } = useViewStore.getState();
   const isOpening = view !== null && opening?.id === id;
-  // Places and trips belong to the old view. A comparison and the list go on with the new dates.
+  // Places and trips belong to the old view. The list goes on with the new dates.
   let next: Selection | null = null;
-  if (view && selection?.kind === 'compare') next = selection;
-  else if (view && isInTripList(selection)) next = { kind: 'trips' };
+  if (view && isInTripList(selection)) next = { kind: 'trips' };
   if (isOpening) next = opening!.select(view);
   opening = null;
   saveRange(view && view.range);
@@ -282,9 +279,6 @@ export const selectTrip = ({ first, last }: TripRange) =>
 
 /** The trips of the date range. */
 export const showTrips = () => useViewStore.setState({ selection: { kind: 'trips' } });
-
-export const compareRange = (compareWith: CompareWith) =>
-  useViewStore.setState({ selection: { kind: 'compare', compareWith } });
 
 export const showRecords = () => useViewStore.setState({ selection: { kind: 'records' } });
 

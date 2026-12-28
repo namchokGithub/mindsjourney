@@ -1,3 +1,4 @@
+import type { CompareMetric, CompareStep } from '@/view/compare-series';
 import type { PlaceKind, TransportMode } from '@/domain/types';
 import type { FogRouteChoice } from '@/globe/fog-routes';
 import type { DayMetric } from '@/statistics/journey-days';
@@ -463,13 +464,54 @@ export const copy = {
   compare: {
     open: 'Compare with another period',
     title: 'Compare',
-    presets: { previous: 'Period before', 'last-year': 'Year before' },
-    empty: 'No records in the other period.',
-    perDay: 'Distance per day with data',
+    close: 'Close the comparison',
+    /** The selected dates, then the other ones. */
+    sides: ['Selected dates', 'Compare with'],
+    sameDates: (year: number) => `Same dates in ${year}`,
+    previous: (days: string) => (days === '1' ? 'Day before' : `${days} days before`),
+    custom: 'Other dates',
+    than: {
+      year: (year: number) => `on the same dates in ${year}`,
+      previous: (days: string) => (days === '1' ? 'the day before' : `in the ${days} days before`),
+      custom: (dates: string) => `on ${dates}`,
+    },
+    farther: (distance: string, other: string) => `You travelled ${distance} more than ${other}.`,
+    lessFar: (distance: string, other: string) => `You travelled ${distance} less than ${other}.`,
+    asFar: (other: string) => `You travelled about as far as ${other}.`,
+    partial: (dates: string) => `Your records cover only ${dates}, so one period is not complete.`,
+    lengths: (now: string, before: string) =>
+      `The periods are not equally long: ${now} and ${before} days.`,
+    empty: (dates: string) => `No records for ${dates}`,
+    emptyHint: (dates: string) => `Your records cover ${dates}. Choose dates that have some.`,
+    suggest: {
+      years: (year: number, other: number) => `Compare ${year} with ${other}`,
+      recent: (days: number) => `Compare the last ${days} days with the ${days} before`,
+    },
     distance: 'Distance',
+    perDay: 'Distance per day',
+    versus: (value: string) => `vs ${value}`,
     same: 'same',
-    only: 'only now',
-    changeHint: 'Changes are from the other period to the selected one.',
+    transport: 'Distance by transport',
+    metric: 'Show in the chart',
+    metrics: {
+      meters: 'Distance',
+      travelDays: 'Travel days',
+      newPlaces: 'New places',
+    } satisfies Record<CompareMetric, string>,
+    lines: 'Lines',
+    running: 'Running total',
+    each: { day: 'Per day', week: 'Per week', month: 'Per month' } satisfies Record<
+      CompareStep,
+      string
+    >,
+    day: (number: number) => `Day ${number}`,
+    month: (number: number) => `Month ${number}`,
+    over: 'Already over',
+    noValue: 'No records',
+    chartLabel: (metric: string) => `${metric} over time`,
+    expand: 'Expand the chart',
+    expandShort: 'Expand',
+    collapse: 'Back to the overview',
   },
   share: {
     open: 'Journey Recap',
