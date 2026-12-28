@@ -82,6 +82,14 @@
   html {
     @apply font-sans;
   }
+  /* A double click on a control would mark the text of the whole panel. The guide is for reading. */
+  body:not(.is-guide) {
+    @apply select-none;
+  }
+  input,
+  textarea {
+    @apply select-text;
+  }
 }
 
 @layer components {
