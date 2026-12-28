@@ -111,7 +111,7 @@ export const copy = {
   globeFailed: 'The globe could not start. Your browser may have WebGL turned off.',
   datasets: {
     menu: 'Files',
-    add: 'Import a file',
+    add: 'Import files',
     remove: (name: string) => `Delete ${name}`,
     confirmTitle: (name: string) => `Delete ${name}?`,
     confirmBody:
@@ -123,6 +123,7 @@ export const copy = {
   import: {
     reading: (name: string) => `Reading ${name}`,
     saving: 'Saving to this device',
+    place: (position: number, count: number) => `File ${position} of ${count}`,
     cancel: 'Cancel import',
     dismiss: 'Close message',
     done: (visits: string, activities: string) =>
@@ -141,6 +142,40 @@ export const copy = {
         'The import could not be saved. Your browser may be out of storage. Free some space and try again.',
       download: 'The sample could not be downloaded. Check your connection and try again.',
     } satisfies Record<ImportFailure, string>,
+  },
+  conflict: {
+    title: 'Two files for the same time',
+    body: (name: string) =>
+      `${name} has other visits and trips than your files for the same days. Each moment can come from one file only. Which one do you want to use?`,
+    differing: (count: string) => `${count} different records`,
+    options: {
+      new: {
+        name: 'Use the new file for these days',
+        hint: 'Your other files still fill the rest.',
+      },
+      stored: {
+        name: 'Keep your files for these days',
+        hint: 'The new file only adds the days that they lack.',
+      },
+      remove: {
+        name: 'Remove files that overlap',
+        hint: 'Deletes the files you choose, then adds the new one.',
+      },
+      all: {
+        name: 'Replace all files',
+        hint: (count: number) =>
+          count === 1
+            ? 'Deletes your file, then adds the new one.'
+            : `Deletes all ${count} files, then adds the new one.`,
+      },
+    },
+    recommended: 'Recommended',
+    choice: 'What to do',
+    files: 'Files to remove',
+    skip: 'Do not import',
+    confirm: 'Import file',
+    confirmDelete: (count: number) =>
+      count === 1 ? 'Delete 1 file and import' : `Delete ${count} files and import`,
   },
   range: {
     label: 'Date range',

@@ -18,8 +18,7 @@ export function Welcome({
   const isUpdating = useViewStore((state) => state.isUpdating);
   const [isFetching, setIsFetching] = useState(false);
   const [hasChosenSample, setHasChosenSample] = useState(false);
-  const isBusy =
-    isFetching || isUpdating || importStatus === 'reading' || importStatus === 'saving';
+  const isBusy = isFetching || isUpdating || (importStatus !== 'idle' && importStatus !== 'done');
   const handleSample = async () => {
     setHasChosenSample(true);
     setIsFetching(true);

@@ -2,11 +2,14 @@ import { TimelineParseError, parseTimeline } from '@/parser/parse-timeline';
 import { fetchCities, fetchCountries } from '@/places/map-files';
 import { type PlaceContext, createPlaceLookup } from '@/places/place-lookup';
 import { database } from '@/storage/database';
-import { saveImport } from '@/storage/repository';
-import type { ImportMessage } from './messages';
+import { type SaveOptions, loadSegments, saveImport } from '@/storage/repository';
+import { findConflicts } from '@/timeline/find-conflicts';
+import type { ImportMessage, ImportRequest } from './messages';
 
 const PROGRESS_INTERVAL_MS = 80;
 const send = (message: ImportMessage) => self.postMessage(message);
+
+let handleChoice: ((options: SaveOptions) => void) | null = null;
 
 async function* readChunks(file: File) {
   const reader = file.stream().getReader();
@@ -34,17 +37,22 @@ async function runImport(file: File) {
     contexts.set(visit.placeKey, context);
     return { ...visit, ...context };
   });
-  const result = await saveImport(database, {
-    ...parsed,
-    visits,
-    fileName: file.name,
-    importedAt: Date.now(),
-  });
+  const { datasets, ...stored } = await loadSegments(database);
+  const conflicts = findConflicts({ ...parsed, visits }, datasets, stored);
+  let options: SaveOptions | undefined;
+  if (conflicts.length > 0) {
+    send({ type: 'conflict', conflicts, storedCount: datasets.length });
+    options = await new Promise<SaveOptions>((resolve) => (handleChoice = resolve));
+    send({ type: 'saving' });
+  }
+  const input = { ...parsed, visits, fileName: file.name, importedAt: Date.now() };
+  const result = await saveImport(database, input, options);
   send({ type: 'done', result });
 }
 
-self.onmessage = (event: MessageEvent<File>) => {
-  runImport(event.data).catch((error: unknown) => {
+self.onmessage = ({ data }: MessageEvent<ImportRequest>) => {
+  if (data.type === 'choose') return handleChoice?.(data.options);
+  runImport(data.file).catch((error: unknown) => {
     // The error text can quote the file, so only its kind leaves the worker.
     send({ type: 'failed', reason: error instanceof TimelineParseError ? error.code : 'storage' });
   });

@@ -126,6 +126,7 @@ type Dataset = {
 	start: EpochMs;
 	end: EpochMs;
 	counts: { visits: number; activities: number; points: number; skipped: number };
+	priority?: number; // which file counts where files differ, see Duplicates
 };
 
 type RecordBase = {
@@ -198,7 +199,13 @@ Fail the import if it yields no records. Show the skipped count in the summary.
 People export again every few months, so files overlap. Handle duplicates in two steps.
 
 1. **Same content.** Build the record id from the kind, start, end, and coordinates rounded to 5 decimals. For a path block, include a hash of its points. If the id already exists, add the dataset id to `datasetIds` instead of adding a row. A second import of the same content produces the same dataset id, so report "Already imported" and change nothing.
-2. **Revised content.** Google can revise a segment between exports. `resolveTimeline` is a pure function that runs before statistics and playback. For each kind, it accepts records from the dataset with the latest `end` first. It then drops a record from another dataset when that record overlaps an accepted record by more than half of the shorter duration.
+2. **Different content for the same time.** Google can revise a segment between exports, and two files can come from two phones or two people. `resolveTimeline` is a pure function that runs before statistics and playback. Each moment comes from one file, the one that ranks first, and the other files only fill the time that it lacks. A visit or trip at the edge stays when at least half of it is outside. Path points inside the time of a file that ranks higher are left out.
+   - **Rank:** the `priority` of the dataset, then the latest `end`, then the latest import. The user's choice at the import sets `priority`. A newer export takes over the priority of the file that it shares records with.
+   - **Two exports of the same Timeline** have records in common. There the older one may also fill small holes, and path points and nested visits that the newer one lost. Between files without a common record, a hole of up to 6 hours belongs to the file around it.
+
+**The question at the import.** Before it saves, the import worker compares the file with each stored one (`src/timeline/find-conflicts.ts`). When more than 2 visits and trips differ in the shared time, and more than 20% of them, it waits and a window asks what to do. The user can take the new file for these days, keep the stored files for them, remove the files that overlap, replace all files, or leave the new file out. Files are deleted in the same transaction that saves the new one, so a failed import deletes nothing. A newer export of the same Timeline does not ask.
+
+**Several files at once** go in one after another, each with its own question. The view loads once, after the last one.
 
 To delete a dataset, remove its id from every `datasetIds` array and delete the rows whose array is empty.
 

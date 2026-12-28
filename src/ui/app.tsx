@@ -26,6 +26,7 @@ import { DetailsColumn, DetailsSheet } from './details-panel';
 import { ErrorBoundary } from './error-boundary';
 import { formatKm, formatRange, formatTime, placeName } from './format';
 import { Hint } from './hint';
+import { ImportConflict } from './import-conflict';
 import { ImportStatus } from './import-status';
 import { JourneyBar, JourneyMenu, type JourneyTool } from './journey-menu';
 import { Logo } from './logo';
@@ -362,12 +363,14 @@ export function App() {
       <input
         ref={input}
         type="file"
+        multiple
         accept=".json,application/json"
         aria-label={copy.empty.choose}
         className="hidden"
         onChange={onInputChange}
       />
       <ImportStatus />
+      <ImportConflict />
       <UpdatePrompt />
 
       {status === 'loading' && (

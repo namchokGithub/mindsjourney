@@ -1,55 +1,117 @@
 import { create } from 'zustand';
-import type { SaveResult } from '@/storage/repository';
-import type { ImportFailure, ImportMessage } from './messages';
+import type { SaveOptions, SaveResult } from '@/storage/repository';
+import type { Conflict } from '@/timeline/find-conflicts';
+import type { ImportFailure, ImportMessage, ImportRequest } from './messages';
+
+/** The place of a file among those that the user chose together. */
+export type Place = { position: number; count: number };
+export type FailedFile = { fileName: string; reason: ImportFailure };
 
 export type ImportState =
   | { status: 'idle' }
-  | { status: 'reading'; fileName: string; bytesRead: number; totalBytes: number }
-  | { status: 'saving'; fileName: string }
-  | { status: 'done'; result: SaveResult }
-  | { status: 'failed'; fileName: string; reason: ImportFailure };
+  | ({ status: 'reading'; fileName: string; bytesRead: number; totalBytes: number } & Place)
+  | ({ status: 'saving'; fileName: string } & Place)
+  /** The file says something else than stored ones about the same time. */
+  | ({
+      status: 'choosing';
+      fileName: string;
+      conflicts: Conflict[];
+      storedCount: number;
+    } & Place)
+  /** All files are through, and one of the lists has an entry at least. */
+  | { status: 'done'; results: SaveResult[]; failures: FailedFile[] };
 
 export const useImportStore = create<{ state: ImportState }>(() => ({ state: { status: 'idle' } }));
 
 const setState = (state: ImportState) => useImportStore.setState({ state });
+
+type Batch = {
+  files: File[];
+  position: number;
+  results: SaveResult[];
+  failures: FailedFile[];
+  onSaved: () => void;
+};
+let batch: Batch | null = null;
 let worker: Worker | null = null;
+
+const post = (message: ImportRequest) => worker?.postMessage(message);
 
 function stopWorker() {
   worker?.terminate();
   worker = null;
 }
 
-export function startImport(file: File, onSaved: () => void) {
+/** Ends the batch. The view loads once, after the last file. */
+function finish() {
   stopWorker();
+  if (!batch) return;
+  const { results, failures, onSaved } = batch;
+  batch = null;
+  setState(
+    results.length + failures.length > 0
+      ? { status: 'done', results, failures }
+      : { status: 'idle' },
+  );
+  if (results.some(({ alreadyImported }) => !alreadyImported)) onSaved();
+}
+
+function importNext() {
+  stopWorker();
+  const file = batch?.files[batch.position];
+  if (!batch || !file) return finish();
+  const { results, failures } = batch;
+  const place = { position: ++batch.position, count: batch.files.length };
   const fileName = file.name;
-  setState({ status: 'reading', fileName, bytesRead: 0, totalBytes: file.size });
+  const fail = (reason: ImportFailure) => {
+    failures.push({ fileName, reason });
+    importNext();
+  };
+  setState({ status: 'reading', fileName, bytesRead: 0, totalBytes: file.size, ...place });
   worker = new Worker(new URL('./import.worker.ts', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }: MessageEvent<ImportMessage>) => {
     if (data.type === 'progress') {
-      setState({ status: 'reading', fileName, bytesRead: data.bytesRead, totalBytes: file.size });
+      const { bytesRead } = data;
+      setState({ status: 'reading', fileName, bytesRead, totalBytes: file.size, ...place });
     } else if (data.type === 'saving') {
-      setState({ status: 'saving', fileName });
+      setState({ status: 'saving', fileName, ...place });
+    } else if (data.type === 'conflict') {
+      const { conflicts, storedCount } = data;
+      setState({ status: 'choosing', fileName, conflicts, storedCount, ...place });
     } else if (data.type === 'done') {
-      stopWorker();
-      setState({ status: 'done', result: data.result });
-      if (!data.result.alreadyImported) onSaved();
-    } else {
-      stopWorker();
-      setState({ status: 'failed', fileName, reason: data.reason });
-    }
+      results.push(data.result);
+      importNext();
+    } else fail(data.reason);
   };
-  worker.onerror = () => {
-    stopWorker();
-    setState({ status: 'failed', fileName, reason: 'storage' });
-  };
-  worker.postMessage(file);
+  worker.onerror = () => fail('storage');
+  post({ type: 'start', file });
 }
 
-export const failImport = (fileName: string, reason: ImportFailure) =>
-  setState({ status: 'failed', fileName, reason });
+/** Imports one file after another, because each one can ask about those before it. */
+export function startImport(files: File[], onSaved: () => void) {
+  if (files.length === 0) return;
+  if (batch) {
+    batch.files = [...batch.files, ...files];
+    return;
+  }
+  batch = { files, position: 0, results: [], failures: [], onSaved };
+  importNext();
+}
 
-/** Terminating the worker aborts an open transaction, so nothing is half saved. */
+/** Answers the question about a conflict. */
+export const chooseImport = (options: SaveOptions) => post({ type: 'choose', options });
+
+/** Leaves the current file out and goes on with the next one. */
+export const skipImport = importNext;
+
+export const failImport = (fileName: string, reason: ImportFailure) =>
+  setState({ status: 'done', results: [], failures: [{ fileName, reason }] });
+
+/**
+ * Closes the message, or stops at the current file. Terminating the worker aborts an open
+ * transaction, so no file is half saved. Files that are already in stay.
+ */
 export function dismissImport() {
-  stopWorker();
+  finish();
   setState({ status: 'idle' });
 }

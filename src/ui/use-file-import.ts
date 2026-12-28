@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { failImport, startImport } from '@/import/store';
 import { reloadView } from '@/view/store';
 
-const importFile = (file: File) => startImport(file, reloadView);
+const importFiles = (files: Iterable<File>) => startImport([...files], reloadView);
 
 const SAMPLE_NAME = 'Sample Timeline.json';
 
@@ -10,13 +10,13 @@ export async function importSample() {
   try {
     const response = await fetch(`${import.meta.env.BASE_URL}sample/Timeline.json`);
     if (!response.ok) throw new Error(`The sample is missing (${response.status})`);
-    importFile(new File([await response.blob()], SAMPLE_NAME));
+    importFiles([new File([await response.blob()], SAMPLE_NAME)]);
   } catch {
     failImport(SAMPLE_NAME, 'download');
   }
 }
 
-/** Opens the file picker, and accepts a file dropped anywhere on the page. */
+/** Opens the file picker, and accepts files dropped anywhere on the page. */
 export function useFileImport() {
   const [isDragging, setIsDragging] = useState(false);
   const input = useRef<HTMLInputElement | null>(null);
@@ -38,8 +38,7 @@ export function useFileImport() {
       event.preventDefault();
       depth = 0;
       setIsDragging(false);
-      const file = event.dataTransfer?.files[0];
-      if (file) importFile(file);
+      importFiles(event.dataTransfer?.files ?? []);
     };
     window.addEventListener('dragenter', onEnter);
     window.addEventListener('dragleave', onLeave);
@@ -55,10 +54,10 @@ export function useFileImport() {
 
   const chooseFile = useCallback(() => input.current?.click(), []);
   const onInputChange = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+    const files = [...(event.target.files ?? [])];
     // Reset, so that choosing the same file again fires another event.
     event.target.value = '';
-    if (file) importFile(file);
+    importFiles(files);
   }, []);
   return { isDragging, chooseFile, input, onInputChange };
 }

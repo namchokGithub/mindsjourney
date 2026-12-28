@@ -47,7 +47,11 @@ export const sections: Section[] = [
           },
           {
             name: 'Files',
-            text: 'Keeps several files, and deletes them one by one. A record that is in two files counts once, so your numbers stay right.',
+            text: 'Imports several files at once, keeps them, and deletes them one by one. A record that is in two files counts once, so your numbers stay right.',
+          },
+          {
+            name: 'Files for the same time',
+            text: 'Tells you when a new file says something else about the same days. You choose which file to use, which ones to remove, or to replace them all.',
           },
           {
             name: 'How to export your Timeline',

@@ -1,53 +1,106 @@
-import { lowerBound } from '@/domain/search';
-import type { Dataset, RecordBase, Timeline } from '@/domain/types';
-
-/** True when the records share more than half of the shorter one. */
-function isSameMoment(a: RecordBase, b: RecordBase): boolean {
-  const overlap = Math.min(a.end, b.end) - Math.max(a.start, b.start);
-  const shorter = Math.min(a.end - a.start, b.end - b.start);
-  return shorter === 0 ? overlap >= 0 : overlap > shorter / 2;
-}
+import type { Dataset, PathBlock, RecordBase, Timeline } from '@/domain/types';
+import {
+  type Coverage,
+  HOLE_MS,
+  coverageOf,
+  isCovered,
+  isMostlyCovered,
+  joinCoverages,
+} from './coverage';
 
 const byStart = (a: RecordBase, b: RecordBase) => a.start - b.start || a.end - b.end;
 
-function resolveKind<T extends RecordBase>(records: T[], rankOf: Map<string, number>): T[] {
-  const groups = new Map<number, T[]>();
-  for (const record of records) {
-    const rank = Math.min(...record.datasetIds.map((id) => rankOf.get(id) ?? Infinity));
-    const group = groups.get(rank);
-    if (group) group.push(record);
-    else groups.set(rank, [record]);
-  }
+/** The file that counts most comes first. */
+export function rankDatasets(datasets: Dataset[]): Dataset[] {
+  return [...datasets].sort(
+    (a, b) => (b.priority ?? 0) - (a.priority ?? 0) || b.end - a.end || b.importedAt - a.importedAt,
+  );
+}
 
-  let accepted: T[] = [];
-  for (const rank of [...groups.keys()].sort((a, b) => a - b)) {
-    const group = groups.get(rank)!;
-    const starts = accepted.map((record) => record.start);
-    const longest = accepted.reduce((max, record) => Math.max(max, record.end - record.start), 0);
-    const kept = group.filter((record) => {
-      for (let i = lowerBound(starts, record.start - longest); i < accepted.length; i++) {
-        if (accepted[i].start > record.end) return true;
-        if (isSameMoment(accepted[i], record)) return false;
-      }
-      return true;
-    });
-    accepted = accepted.concat(kept).sort(byStart);
-  }
-  return accepted;
+/** Leaves only the points outside the covered time. */
+function clipBlock(block: PathBlock, covered: Coverage): PathBlock | null {
+  const free = Array.from(block.times.keys()).filter((i) => !isCovered(covered, block.times[i]));
+  if (free.length === block.times.length) return block;
+  if (free.length === 0) return null;
+  const times = Float64Array.from(free, (i) => block.times[i]);
+  return {
+    ...block,
+    start: times[0],
+    end: times[times.length - 1],
+    times,
+    lats: Float64Array.from(free, (i) => block.lats[i]),
+    lngs: Float64Array.from(free, (i) => block.lngs[i]),
+  };
 }
 
 /**
- * Merges overlapping exports. Google can revise a segment between two exports, so the export
- * that reaches furthest in time wins and older versions of the same moment are dropped.
+ * Merges the files so that each moment comes from one of them, the one that ranks first. The other
+ * files only fill the time that it lacks. A record that crosses the edge stays when at least half
+ * of it is outside.
+ *
+ * Two exports of the same Timeline have records in common. There an older export may also fill
+ * small holes, and path points or nested visits that the newer one lost. Files without a common
+ * record can be from two people or two phones, so nothing of them may mix.
  */
 export function resolveTimeline(datasets: Dataset[], timeline: Timeline): Timeline {
-  const ranked = [...datasets].sort((a, b) => b.end - a.end || b.importedAt - a.importedAt);
-  const rankOf = new Map(ranked.map((dataset, index) => [dataset.id, index]));
+  const { activities, pathBlocks } = timeline;
+  const ranked = rankDatasets(datasets);
+  const rankOf = new Map(ranked.map(({ id }, rank) => [id, rank]));
+  const ranksOf = (record: RecordBase) => record.datasetIds.map((id) => rankOf.get(id) ?? Infinity);
   const topLevel = timeline.visits.filter((visit) => visit.level === 0);
   const nested = timeline.visits.filter((visit) => visit.level > 0);
+  if (ranked.length < 2) {
+    return {
+      visits: [...timeline.visits].sort(byStart),
+      activities: [...activities].sort(byStart),
+      pathBlocks: [...pathBlocks].sort(byStart),
+    };
+  }
+
+  const related = new Set<string>();
+  for (const record of [...topLevel, ...activities]) {
+    if (record.datasetIds.length < 2) continue;
+    const ranks = ranksOf(record);
+    for (const a of ranks) for (const b of ranks) related.add(`${a} ${b}`);
+  }
+
+  const files = ranked.map(({ id }) => {
+    const own = <T extends RecordBase>(records: T[]) =>
+      records.filter(({ datasetIds }) => datasetIds.includes(id));
+    const segments = [...own(topLevel), ...own(activities)];
+    return {
+      segments: coverageOf(segments),
+      nested: coverageOf(own(nested)),
+      paths: coverageOf(own(pathBlocks)),
+      whole: coverageOf(segments, HOLE_MS),
+    };
+  });
+  /** What the files before this one cover, for each kind of record. */
+  const taken = files.map((_, rank) => {
+    const before = files.slice(0, rank);
+    const isRelated = before.map((_, other) => related.has(`${rank} ${other}`));
+    const join = (kind: 'segments' | 'nested' | 'paths') =>
+      joinCoverages(
+        before.flatMap((file, i) => (isRelated[i] ? [file[kind]] : [file.whole, file[kind]])),
+      );
+    return { segments: join('segments'), nested: join('nested'), paths: join('paths') };
+  });
+
+  const takenFor = (record: RecordBase) => taken[Math.min(...ranksOf(record))];
+  const isFree = (kind: 'segments' | 'nested') => (record: RecordBase) => {
+    const before = takenFor(record);
+    return !before || !isMostlyCovered(before[kind], record);
+  };
   return {
-    visits: [...resolveKind(topLevel, rankOf), ...resolveKind(nested, rankOf)].sort(byStart),
-    activities: resolveKind(timeline.activities, rankOf),
-    pathBlocks: resolveKind(timeline.pathBlocks, rankOf),
+    visits: [...topLevel.filter(isFree('segments')), ...nested.filter(isFree('nested'))].sort(
+      byStart,
+    ),
+    activities: activities.filter(isFree('segments')).sort(byStart),
+    pathBlocks: pathBlocks
+      .flatMap((block) => {
+        const before = takenFor(block);
+        return (before ? clipBlock(block, before.paths) : block) ?? [];
+      })
+      .sort(byStart),
   };
 }

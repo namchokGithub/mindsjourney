@@ -28,6 +28,8 @@ export type Dataset = {
   start: EpochMs;
   end: EpochMs;
   counts: { visits: number; activities: number; points: number; skipped: number };
+  /** Where files differ, the highest one counts. Missing means 0. */
+  priority?: number;
 };
 
 export type RecordBase = {

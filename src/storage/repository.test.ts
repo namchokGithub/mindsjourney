@@ -93,3 +93,30 @@ it('restores typed arrays from storage', async () => {
   expect(timeline.pathBlocks[0].times).toBeInstanceOf(Float64Array);
   expect(timeline.pathBlocks[0].times[0]).toBe(T0 + HOUR);
 });
+
+it('counts the file that the user prefers, also after a newer export of it', async () => {
+  const other = (fileName: string, hours: number[]) => {
+    const input = makeImport(fileName, hours);
+    input.visits = input.visits.map((visit) => ({ ...visit, id: `x${visit.id}` }));
+    input.activities = input.activities.map((activity) => ({
+      ...activity,
+      id: `x${activity.id}`,
+      distanceMeters: 10,
+    }));
+    input.pathBlocks = input.pathBlocks.map((block) => ({ ...block, id: `x${block.id}` }));
+    return input;
+  };
+  await saveImport(db, makeImport('mine.json', [1, 2, 3]));
+  await saveImport(db, other('other.json', [1, 2, 3, 4]), { prefer: 'stored', remove: [] });
+  expect((await readTotals()).meters).toBe(3010);
+  await saveImport(db, other('other.json', [1, 2, 3, 4, 5]));
+  expect((await readTotals()).meters).toBe(3020);
+  await saveImport(db, other('again.json', [1, 2]), { prefer: 'new', remove: [] });
+  expect((await readTotals()).meters).toBe(20 + 1000 + 20);
+});
+
+it('deletes the files that a new one replaces', async () => {
+  const { dataset } = await saveImport(db, makeImport('one.json', [1, 2, 3]));
+  await saveImport(db, makeImport('two.json', [3, 4]), { prefer: 'new', remove: [dataset.id] });
+  expect(await readTotals()).toEqual({ datasets: 1, meters: 2000, visits: 2 });
+});

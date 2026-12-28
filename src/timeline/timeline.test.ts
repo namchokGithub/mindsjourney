@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { HOUR, makeActivity, makeBlock, makeDataset, makeVisit, T0 } from '@/test-support';
+import { localDay } from '@/domain/time';
 import { buildLegs, buildTrack } from './build-legs';
 import { buildSchedule, durationOf, itemAt, toPlayhead, toTimelineTime } from './build-schedule';
+import { findConflicts } from './find-conflicts';
 import { resolveTimeline } from './resolve-timeline';
+
+const DAY = localDay(T0, 0);
 
 describe('resolveTimeline', () => {
   const older = makeDataset('older', T0 + 10 * HOUR);
@@ -42,10 +46,85 @@ describe('resolveTimeline', () => {
     expect(resolve([long, short, inside])).toEqual(['long', 'short']);
   });
 
-  it('keeps overlaps inside one export and nested visits', () => {
-    const outer = makeVisit({ id: 'outer', datasetIds: ['newer'] });
+  it('keeps overlaps inside one export, and nested visits of an older export of it', () => {
+    const outer = makeVisit({ id: 'outer', datasetIds: ['newer', 'older'] });
     const nested = makeVisit({ id: 'nested', datasetIds: ['older'], level: 1 });
     expect(resolve([outer, nested]).sort()).toEqual(['nested', 'outer']);
+    expect(resolve([{ ...outer, datasetIds: ['newer'] }, nested])).toEqual(['outer']);
+  });
+
+  /** Another phone: the same days, but each trip half an hour later and somewhere else. */
+  const makeFile = (id: string, delay: number, hours: number[]) => ({
+    visits: hours.map((hour) =>
+      makeVisit({
+        id: `${id}-v${hour}`,
+        datasetIds: [id],
+        start: T0 + (hour + delay) * HOUR,
+        placeKey: id,
+      }),
+    ),
+    activities: hours.map((hour) =>
+      makeActivity({
+        id: `${id}-a${hour}`,
+        datasetIds: [id],
+        start: T0 + (hour + delay + 1) * HOUR,
+      }),
+    ),
+    pathBlocks: hours.map((hour) =>
+      makeBlock(
+        [10, 40, 70, 100].map((minute) => [(hour + delay) * 60 + minute, 1, 1]),
+        {
+          id: `${id}-p${hour}`,
+          start: T0 + (hour + delay) * HOUR,
+          datasetIds: [id],
+        },
+      ),
+    ),
+  });
+  const ids = (records: { id: string }[]) => records.map(({ id }) => id);
+
+  it('takes each moment from one of two different files', () => {
+    const [a, b] = [makeFile('newer', 0, [0, 2, 4]), makeFile('older', 0.5, [0, 2, 4, 20])];
+    const both = {
+      visits: [...a.visits, ...b.visits],
+      activities: [...a.activities, ...b.activities],
+      pathBlocks: [...a.pathBlocks, ...b.pathBlocks],
+    };
+    const merged = resolveTimeline([older, newer], both);
+    expect(ids(merged.visits)).toEqual(['newer-v0', 'newer-v2', 'newer-v4', 'older-v20']);
+    expect(ids(merged.activities).slice(0, 3)).toEqual(['newer-a0', 'newer-a2', 'newer-a4']);
+    // The last block of the older file reaches past the end of the newer one.
+    expect(merged.pathBlocks.map(({ id, times }) => [id, times.length])).toEqual([
+      ['newer-p0', 4],
+      ['newer-p2', 4],
+      ['newer-p4', 4],
+      ['older-p4', 1],
+      ['older-p20', 4],
+    ]);
+    // Half of the first visit is before the other file starts, so it stays.
+    const chosen = resolveTimeline([{ ...older, priority: 1 }, newer], both);
+    expect(ids(chosen.visits)).toEqual([
+      'newer-v0',
+      'older-v0',
+      'older-v2',
+      'older-v4',
+      'older-v20',
+    ]);
+  });
+
+  it('asks about another file for the same time, but not about a newer export', () => {
+    const hours = Array.from({ length: 20 }, (_, i) => i * 2);
+    const stored = makeFile('older', 0, hours);
+    const other = makeFile('newer', 0.5, hours);
+    expect(findConflicts(other, [older], stored)).toMatchObject([
+      { dataset: older, differing: 78, range: { fromDay: DAY, toDay: DAY + 1 } },
+    ]);
+    // The same records, a revised one, and a later day.
+    const next = makeFile('older', 0, [...hours, 60]);
+    next.activities[3] = { ...next.activities[3], id: 'revised' };
+    expect(findConflicts(next, [older], stored)).toEqual([]);
+    // Another year.
+    expect(findConflicts(makeFile('newer', 9000, hours), [older], stored)).toEqual([]);
   });
 });
 

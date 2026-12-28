@@ -23,6 +23,13 @@ export type SaveResult = {
   total: number;
 };
 
+export type SaveOptions = {
+  /** Which files count where the new one says something else than those before it. */
+  prefer: 'new' | 'stored';
+  /** Stored files to delete once the new one is in. */
+  remove: string[];
+};
+
 async function hashIds(ids: string[]): Promise<string> {
   const bytes = new TextEncoder().encode(ids.sort().join('\n'));
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
@@ -38,20 +45,35 @@ async function mergeRecords<T extends RecordBase>(
   table: EntityTable<T, 'id'>,
   records: Unsaved<T>[],
   datasetId: string,
+  related: Set<string>,
 ): Promise<number> {
   const existing = await table.bulkGet(records.map((record) => record.id) as never);
   let added = 0;
   const rows = records.map((record, i) => {
     const row = existing[i];
     if (!row) added++;
+    row?.datasetIds.forEach((id) => related.add(id));
     return { ...record, datasetIds: [...(row?.datasetIds ?? []), datasetId] } as T;
   });
   await table.bulkPut(rows as never);
   return added;
 }
 
+/** Without a choice, a newer export takes the place of the older one that it shares records with. */
+function priorityFor(datasets: Dataset[], related: Set<string>, prefer?: SaveOptions['prefer']) {
+  const priorities = datasets.map(({ priority = 0 }) => priority);
+  if (prefer === 'new') return Math.max(0, ...priorities) + 1;
+  if (prefer === 'stored') return Math.min(0, ...priorities) - 1;
+  const own = priorities.filter((_, i) => related.has(datasets[i].id));
+  return own.length > 0 ? Math.max(...own) : 0;
+}
+
 /** One transaction, so a crash or a cancelled worker leaves the database unchanged. */
-export async function saveImport(db: JourneyDatabase, input: ImportInput): Promise<SaveResult> {
+export async function saveImport(
+  db: JourneyDatabase,
+  input: ImportInput,
+  options?: SaveOptions,
+): Promise<SaveResult> {
   const visits = uniqueById(input.visits);
   const activities = uniqueById(input.activities);
   const pathBlocks = uniqueById(input.pathBlocks);
@@ -76,11 +98,15 @@ export async function saveImport(db: JourneyDatabase, input: ImportInput): Promi
   return db.transaction('rw', tables, async () => {
     const known = await db.datasets.get(id);
     if (known) return { dataset: known, alreadyImported: true, added: 0, total: all.length };
+    const datasets = await db.datasets.toArray();
+    const related = new Set<string>();
     const added =
-      (await mergeRecords(db.visits, visits, id)) +
-      (await mergeRecords(db.activities, activities, id)) +
-      (await mergeRecords(db.pathBlocks, pathBlocks, id));
+      (await mergeRecords(db.visits, visits, id, related)) +
+      (await mergeRecords(db.activities, activities, id, related)) +
+      (await mergeRecords(db.pathBlocks, pathBlocks, id, related));
+    dataset.priority = priorityFor(datasets, related, options?.prefer);
     await db.datasets.add(dataset);
+    for (const other of options?.remove ?? []) await deleteDataset(db, other);
     return { dataset, alreadyImported: false, added, total: all.length };
   });
 }
@@ -124,6 +150,20 @@ export async function loadTimeline(
       db.pathBlocks.toArray(),
     ]);
     return { datasets, timeline: { visits, activities, pathBlocks } };
+  });
+}
+
+/** Without the path points, which take most of the space. */
+export async function loadSegments(
+  db: JourneyDatabase,
+): Promise<{ datasets: Dataset[] } & Pick<Timeline, 'visits' | 'activities'>> {
+  return db.transaction('r', [db.datasets, db.visits, db.activities], async () => {
+    const [datasets, visits, activities] = await Promise.all([
+      db.datasets.toArray(),
+      db.visits.toArray(),
+      db.activities.toArray(),
+    ]);
+    return { datasets, visits, activities };
   });
 }
 
