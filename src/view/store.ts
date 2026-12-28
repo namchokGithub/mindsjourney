@@ -6,6 +6,7 @@ import { sendPlayback } from '@/playback/store';
 import { durationOf } from '@/timeline/build-schedule';
 import type { Statistics } from '@/statistics/compute-statistics';
 import type { JourneyDay } from '@/statistics/journey-days';
+import { readSavedRange, saveRange } from './saved-range';
 import type { CompareWith } from './compare-ranges';
 import type { Records } from './find-records';
 import type { Progress } from './measure-progress';
@@ -111,6 +112,7 @@ function handleView({ id, view, extent }: ViewResponse) {
   else if (view && isInTripList(selection)) next = { kind: 'trips' };
   if (isOpening) next = opening!.select(view);
   opening = null;
+  saveRange(view && view.range);
   useViewStore.setState({
     status: view ? 'ready' : 'empty',
     view,
@@ -213,6 +215,9 @@ function reload(range: DayRange | null) {
   useViewStore.setState({ days: null, records: null, progress: null });
   request({ reload: true, range });
 }
+
+/** Call when the app starts. Shows the same dates as before a reload of the page. */
+export const startView = () => reload(readSavedRange());
 
 /** Call after a file came or went. Selects the last 30 days of data. */
 export function reloadView() {

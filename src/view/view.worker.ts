@@ -1,4 +1,4 @@
-import { DEFAULT_RANGE_DAYS, lastDays } from '@/domain/day-ranges';
+import { DEFAULT_RANGE_DAYS, clipRanges, lastDays } from '@/domain/day-ranges';
 import type { Timeline } from '@/domain/types';
 import { type RegionMap, decodeRegionPack } from '@/places/region-lookup';
 import { database } from '@/storage/database';
@@ -40,12 +40,14 @@ async function readTimeline() {
 async function respondWithView({ id, reload, range, hiddenModes }: ViewRequest) {
   if (reload || !cache) cache = await readTimeline();
   const extent = findExtent(cache.timeline);
+  // Saved dates can be older than the data.
+  const isInData = extent && range && clipRanges([range], extent).length > 0;
   const view =
     extent &&
     buildView(
       cache.timeline,
       cache.track,
-      range ?? lastDays(extent, DEFAULT_RANGE_DAYS),
+      isInData ? range : lastDays(extent, DEFAULT_RANGE_DAYS),
       hiddenModes,
     );
   const response: ViewResponse = { kind: 'view', id, extent, view };

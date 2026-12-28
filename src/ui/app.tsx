@@ -13,11 +13,11 @@ import {
   type TripRange,
   clearSelection,
   compareRange,
-  reloadView,
   showProgress,
   isInTripList,
   showRecords,
   showTrips,
+  startView,
   useViewStore,
 } from '@/view/store';
 import { tripAt } from '@/view/trips';
@@ -130,7 +130,7 @@ export function App() {
 
   // First, so that it sees the first journey arrive.
   useEffect(startTourOnFirstJourney, []);
-  useEffect(reloadView, []);
+  useEffect(startView, []);
 
   const range = view?.range;
   const rangeKey = range && `${range.fromDay}-${range.toDay}`;
