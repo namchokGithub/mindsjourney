@@ -146,7 +146,7 @@ export const copy = {
     label: 'Date range',
     from: 'From',
     to: 'To',
-    chooseMonth: 'Choose a month',
+    choose: { months: 'Choose a month', years: 'Choose a year' },
     previous: { month: 'Previous month', year: 'Previous year' },
     next: { month: 'Next month', year: 'Next year' },
     year: 'Year',

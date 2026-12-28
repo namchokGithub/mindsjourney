@@ -2,7 +2,15 @@ import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { copy } from '@/copy';
-import { addMonths, DAY_MS, firstOfMonth, weekdayOf, weeksOfMonth } from '@/domain/time';
+import {
+  addMonths,
+  firstOfMonth,
+  firstOfYear,
+  weekdayOf,
+  weeksOfMonth,
+  yearOf,
+  yearsIn,
+} from '@/domain/time';
 import { cn } from '@/lib/utils';
 import { formatDate, formatMonth, formatShortMonth, formatWeekday } from './format';
 
@@ -11,10 +19,12 @@ export const CURRENT_DAY = 'data-current-day';
 
 const CELL =
   'cursor-pointer rounded-md tabular-nums outline-none hover:bg-white/8 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30';
+/** The months of a year, or the years. As wide as the days. */
+const LIST = 'grid w-56 grid-cols-3 gap-1 pointer-coarse:w-77 max-[350px]:pointer-coarse:w-70';
+const LIST_CELL = `${CELL} h-11 focus-visible:ring-inset`;
 const CHOSEN = 'bg-primary font-medium text-primary-foreground hover:bg-primary';
 
 const dayOfMonth = (day: number) => day - firstOfMonth(day) + 1;
-const dateOf = (day: number) => new Date(day * DAY_MS);
 
 function dayAfterKey(key: string, day: number): number | null {
   switch (key) {
@@ -43,33 +53,45 @@ export function Calendar({
   value,
   min,
   max,
+  edge,
   onChoose,
-  onChooseMonth,
+  onJump,
 }: {
   value: number;
   min: number;
   max: number;
+  /** Which end of a date range this is. A month or a year stands for its first or its last day. */
+  edge: 'from' | 'to';
   onChoose: (day: number) => void;
-  /** Gets the first day of the month. The calendar stays open for a choice of the day. */
-  onChooseMonth: (first: number) => void;
+  /** Gets the day of a chosen month or year. The calendar stays open for a choice of the day. */
+  onJump: (day: number) => void;
 }) {
   const [current, setCurrent] = useState(value);
-  const [isChoosingMonth, setIsChoosingMonth] = useState(false);
+  const [shown, setShown] = useState<'days' | 'months' | 'years'>('days');
+  /** The button of the current day, month, or year. */
   const currentButton = useRef<HTMLButtonElement>(null);
   const takesFocus = useRef(false);
   useEffect(() => {
+    if (shown === 'years') currentButton.current?.scrollIntoView({ block: 'center' });
     if (takesFocus.current) currentButton.current?.focus();
     takesFocus.current = false;
-  }, [current, isChoosingMonth]);
+  }, [current, shown]);
 
   const clamp = (day: number) => Math.min(max, Math.max(min, day));
   const moveTo = (day: number) => setCurrent(clamp(day));
-  const step = isChoosingMonth ? 12 : 1;
-  const unit = isChoosingMonth ? 'year' : 'month';
-  const january = addMonths(firstOfMonth(current), -dateOf(current).getUTCMonth());
-  const shownFrom = isChoosingMonth ? january : firstOfMonth(current);
+  const [step, unit] = shown === 'months' ? ([12, 'year'] as const) : ([1, 'month'] as const);
+  const year = yearOf(current);
+  const january = firstOfYear(year);
+  const shownFrom = shown === 'months' ? january : firstOfMonth(current);
   const weeks = weeksOfMonth(current);
 
+  const jump = (first: number, last: number, next: 'days' | 'months') => {
+    const day = clamp(edge === 'from' ? first : last);
+    takesFocus.current = true;
+    setCurrent(day);
+    setShown(next);
+    onJump(day);
+  };
   const handleKeyDown = (event: KeyboardEvent) => {
     const next = dayAfterKey(event.key, current);
     if (next === null) return;
@@ -87,53 +109,78 @@ export function Calendar({
           aria-label={copy.range.previous[unit]}
           disabled={shownFrom <= min}
           onClick={() => moveTo(addMonths(current, -step))}
+          className={cn(shown === 'years' && 'invisible')}
         >
           <ChevronLeft />
         </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          aria-expanded={isChoosingMonth}
-          onClick={() => setIsChoosingMonth(!isChoosingMonth)}
-        >
-          <span className="sr-only">{copy.range.chooseMonth}: </span>
-          <span aria-live="polite" className="tabular-nums">
-            {isChoosingMonth ? dateOf(january).getUTCFullYear() : formatMonth(current)}
-          </span>
-          <ChevronDown className={cn(isChoosingMonth && 'rotate-180')} />
-        </Button>
+        <div className="flex">
+          {(['months', 'years'] as const).map((list) => (
+            <Button
+              key={list}
+              size="sm"
+              variant="ghost"
+              aria-expanded={shown === list}
+              onClick={() => setShown(shown === list ? 'days' : list)}
+              className="gap-0.5 px-2 tabular-nums"
+            >
+              <span className="sr-only">{copy.range.choose[list]}: </span>
+              <span aria-live="polite">{list === 'months' ? formatShortMonth(current) : year}</span>
+              <ChevronDown className={cn(shown === list && 'rotate-180')} />
+            </Button>
+          ))}
+        </div>
         <Button
           size="icon-sm"
           variant="ghost"
           aria-label={copy.range.next[unit]}
           disabled={addMonths(shownFrom, step) > max}
           onClick={() => moveTo(addMonths(current, step))}
+          className={cn(shown === 'years' && 'invisible')}
         >
           <ChevronRight />
         </Button>
       </div>
-      {isChoosingMonth ? (
-        <div className="grid w-56 grid-cols-3 gap-1 pointer-coarse:w-77 max-[350px]:pointer-coarse:w-70">
-          {Array.from({ length: 12 }, (_, i) => addMonths(january, i)).map((first, i) => (
+      {shown === 'years' && (
+        // Half of the fifth row looks out, so that a long list shows that it goes on.
+        <div
+          className={cn(
+            LIST,
+            'fade-more max-h-54 overflow-y-auto overscroll-contain [scrollbar-width:thin]',
+          )}
+        >
+          {yearsIn({ fromDay: min, toDay: max }).map(({ year: each, range }) => (
+            <button
+              key={each}
+              ref={each === year ? currentButton : undefined}
+              type="button"
+              aria-pressed={each === yearOf(value)}
+              onClick={() => jump(range.fromDay, range.toDay, 'months')}
+              className={cn(LIST_CELL, each === yearOf(value) && CHOSEN)}
+            >
+              {each}
+            </button>
+          ))}
+        </div>
+      )}
+      {shown === 'months' && (
+        <div className={LIST}>
+          {Array.from({ length: 12 }, (_, i) => addMonths(january, i)).map((first) => (
             <button
               key={first}
+              ref={first === firstOfMonth(current) ? currentButton : undefined}
               type="button"
               aria-label={formatMonth(first)}
               aria-pressed={first === firstOfMonth(value)}
               disabled={first > max || addMonths(first, 1) <= min}
-              onClick={() => {
-                takesFocus.current = true;
-                moveTo(addMonths(current, i - dateOf(current).getUTCMonth()));
-                setIsChoosingMonth(false);
-                onChooseMonth(first);
-              }}
-              className={cn(CELL, 'h-11', first === firstOfMonth(value) && CHOSEN)}
+              onClick={() => jump(first, addMonths(first, 1) - 1, 'days')}
+              className={cn(LIST_CELL, first === firstOfMonth(value) && CHOSEN)}
             >
               {formatShortMonth(first)}
             </button>
           ))}
         </div>
-      ) : (
+      )}
+      {shown === 'days' && (
         <table role="grid" aria-label={formatMonth(current)} onKeyDown={handleKeyDown}>
           <thead>
             <tr>

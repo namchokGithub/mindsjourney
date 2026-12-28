@@ -2,7 +2,6 @@ import { CalendarDays } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { addMonths } from '@/domain/time';
 import { Calendar, CURRENT_DAY } from './calendar';
 import { formatDate } from './format';
 
@@ -14,7 +13,7 @@ export function DayInput({
   max,
   onChange,
 }: {
-  /** Which end of a date range this is. A chosen month sets its first or its last day. */
+  /** Which end of a date range this is. */
   edge: 'from' | 'to';
   label: string;
   day: number;
@@ -53,6 +52,7 @@ export function DayInput({
           onKeyDown={(event) => event.stopPropagation()}
         >
           <Calendar
+            edge={edge}
             value={day}
             min={min}
             max={max}
@@ -60,10 +60,7 @@ export function DayInput({
               setIsOpen(false);
               if (next !== day) onChange(next);
             }}
-            onChooseMonth={(first) => {
-              const next = edge === 'from' ? first : addMonths(first, 1) - 1;
-              onChange(Math.min(max, Math.max(min, next)));
-            }}
+            onJump={onChange}
           />
         </PopoverContent>
       </Popover>
