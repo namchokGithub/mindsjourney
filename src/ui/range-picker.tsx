@@ -5,39 +5,61 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { copy } from '@/copy';
 import type { DayRange } from '@/domain/types';
 import { yearsIn } from '@/domain/time';
+import { cn } from '@/lib/utils';
 import { setRange, useViewStore } from '@/view/store';
 import { DayInput } from './day-input';
 import { formatRange, formatShortRange } from './format';
+import { Picker, SEGMENT, SEGMENTS } from './picker';
 
-function RangeButtons({
-  label,
+type Option = { name: string; range: DayRange };
+
+/** Different choices can mean the same days in a short timeline. Those that repeat others stay out. */
+function findOptions(extent: DayRange): { presets: Option[]; years: Option[] } {
+  const length = extent.toDay - extent.fromDay + 1;
+  const presets = copy.range.presets
+    .filter(({ days }) => days === Infinity || days < length)
+    .map(({ days, label }) => ({
+      name: label,
+      range: { fromDay: Math.max(extent.fromDay, extent.toDay - days + 1), toDay: extent.toDay },
+    }));
+  const years = yearsIn(extent).map(({ year, range }) => ({ name: String(year), range }));
+  return { presets, years: years.length > 1 ? years : [] };
+}
+
+function RangeOptions({
+  title,
   options,
-  range,
+  current,
+  className,
 }: {
-  label: string;
-  options: { label: string; range: DayRange }[];
-  range: DayRange;
+  title: string;
+  options: Option[];
+  current: Option | undefined;
+  className: string;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex shrink-0 flex-wrap gap-1.5">
-      {options.map((option) => {
-        const isActive =
-          option.range.fromDay === range.fromDay && option.range.toDay === range.toDay;
-        return (
-          <Button
-            key={option.label}
-            size="sm"
-            variant={isActive ? 'default' : 'secondary'}
-            aria-pressed={isActive}
-            onClick={() => setRange(option.range)}
-            className="tabular-nums"
-          >
-            {option.label}
-          </Button>
-        );
-      })}
-    </div>
+    <Picker
+      title={title}
+      names={options.map(({ name }) => name)}
+      current={current && options.includes(current) ? current.name : ''}
+      onChoose={(chosen) => setRange(options.find(({ name }) => name === chosen)!.range)}
+      className={cn(SEGMENTS, 'shrink-0', className)}
+      itemClassName={cn(
+        SEGMENT,
+        'min-h-8 px-1.5 whitespace-nowrap tabular-nums focus-visible:ring-inset data-[state=on]:bg-primary data-[state=on]:text-primary-foreground pointer-coarse:min-h-11',
+      )}
+    >
+      {(name) => name}
+    </Picker>
   );
+}
+
+/** Opens the list with the chosen year in view. */
+function showChosen(list: HTMLDivElement | null) {
+  const chosen = list?.querySelector('[data-state=on]');
+  if (!list || !chosen) return;
+  const [outer, inner] = [list.getBoundingClientRect(), chosen.getBoundingClientRect()];
+  if (inner.bottom > outer.bottom) list.scrollTop += inner.bottom - outer.bottom + inner.height;
 }
 
 export function RangePicker({
@@ -51,11 +73,11 @@ export function RangePicker({
 }) {
   // The choice shows at once, also while the globe still has the old dates.
   const range = useViewStore((state) => state.range) ?? shownRange;
-  const years = yearsIn(extent).map(({ year, range }) => ({ label: String(year), range }));
-  const presets = copy.range.presets.map(({ days, label }) => ({
-    label,
-    range: { fromDay: Math.max(extent.fromDay, extent.toDay - days + 1), toDay: extent.toDay },
-  }));
+  const { presets, years } = findOptions(extent);
+  // One at most, also when a year and a preset are the same days.
+  const current = [...presets, ...years].find(
+    (option) => option.range.fromDay === range.fromDay && option.range.toDay === range.toDay,
+  );
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -77,9 +99,32 @@ export function RangePicker({
         align="end"
         className="max-h-(--radix-popover-content-available-height) w-72 max-w-[calc(100vw-2rem)] overflow-y-auto"
       >
-        <RangeButtons label={copy.range.presetsLabel} options={presets} range={range} />
-        <RangeButtons label={copy.range.years} options={years} range={range} />
-        <div className="grid grid-cols-2 gap-3">
+        <RangeOptions
+          title={copy.range.presetsLabel}
+          options={presets}
+          current={current}
+          className="auto-cols-auto grid-flow-col"
+        />
+        {years.length > 0 && (
+          <div className="flex shrink-0 flex-col gap-1.5">
+            <span aria-hidden className="text-xs text-muted-foreground">
+              {copy.range.year}
+            </span>
+            {/* Half of the fourth row looks out, so that a long list shows that it goes on. */}
+            <div
+              ref={showChosen}
+              className="fade-more max-h-29 overflow-y-auto overscroll-contain rounded-lg [scrollbar-width:thin] pointer-coarse:max-h-41"
+            >
+              <RangeOptions
+                title={copy.range.year}
+                options={years}
+                current={current}
+                className="grid-cols-4"
+              />
+            </div>
+          </div>
+        )}
+        <div className="grid shrink-0 grid-cols-2 gap-3">
           <DayInput
             edge="from"
             label={copy.range.from}
