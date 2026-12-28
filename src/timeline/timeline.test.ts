@@ -3,7 +3,7 @@ import { HOUR, makeActivity, makeBlock, makeDataset, makeVisit, T0 } from '@/tes
 import { localDay } from '@/domain/time';
 import { buildLegs, buildTrack } from './build-legs';
 import { buildSchedule, durationOf, itemAt, toPlayhead, toTimelineTime } from './build-schedule';
-import { findConflicts } from './find-conflicts';
+import { findConflicts, findOverlaps } from './find-conflicts';
 import { resolveTimeline } from './resolve-timeline';
 
 const DAY = localDay(T0, 0);
@@ -119,6 +119,11 @@ describe('resolveTimeline', () => {
     expect(findConflicts(other, [older], stored)).toMatchObject([
       { dataset: older, differing: 78, range: { fromDay: DAY, toDay: DAY + 1 } },
     ]);
+    const both = {
+      visits: [...stored.visits, ...other.visits],
+      activities: [...stored.activities, ...other.activities],
+    };
+    expect(findOverlaps([older, newer], both)).toEqual([['older', 'newer']]);
     // The same records, a revised one, and a later day.
     const next = makeFile('older', 0, [...hours, 60]);
     next.activities[3] = { ...next.activities[3], id: 'revised' };

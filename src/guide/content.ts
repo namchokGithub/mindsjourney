@@ -51,7 +51,7 @@ export const sections: Section[] = [
           },
           {
             name: 'Files for the same time',
-            text: 'Tells you when a new file says something else about the same days. You choose which file to use, which ones to remove, or to replace them all.',
+            text: 'Tells you when a new file says something else about the same days. You choose which file to use, which ones to remove, or to replace them all. You can change the file later in Files.',
           },
           {
             name: 'How to export your Timeline',

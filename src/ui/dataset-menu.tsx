@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { CircleHelp, FolderOpen, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { Check, CircleHelp, FolderOpen, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,9 +17,31 @@ import { copy } from '@/copy';
 import { localDay } from '@/domain/time';
 import type { Dataset } from '@/domain/types';
 import { database } from '@/storage/database';
-import { deleteDataset } from '@/storage/repository';
-import { reloadView } from '@/view/store';
+import { deleteDataset, preferDataset } from '@/storage/repository';
+import { rankDatasets } from '@/timeline/resolve-timeline';
+import { reloadRange, reloadView, requestOverlaps, useViewStore } from '@/view/store';
 import { formatCount, formatRange } from './format';
+
+/** For a file that says something else than another one about the same days: which one counts. */
+function Precedence({ winner, onPrefer }: { winner: Dataset | null; onPrefer: () => void }) {
+  if (!winner)
+    return (
+      <p className="mt-1 flex items-center gap-1 text-xs">
+        <Check aria-hidden className="size-3.5 shrink-0 text-emerald-300" />
+        {copy.datasets.used}
+      </p>
+    );
+  return (
+    <div className="mt-1 flex flex-col items-start gap-1.5">
+      <p className="text-xs wrap-anywhere text-muted-foreground">
+        {copy.datasets.unused(winner.fileName)}
+      </p>
+      <Button size="sm" variant="secondary" onClick={onPrefer}>
+        {copy.datasets.prefer}
+      </Button>
+    </div>
+  );
+}
 
 export function DatasetMenu({
   onChooseFile,
@@ -32,6 +54,24 @@ export function DatasetMenu({
   const [doomed, setDoomed] = useState<Dataset | null>(null);
   const datasets = useLiveQuery(() => database.datasets.orderBy('importedAt').reverse().toArray());
 
+  const overlaps = useViewStore((state) => state.overlaps);
+  const canOverlap = (datasets?.length ?? 0) > 1;
+  useEffect(() => {
+    if (isOpen && canOverlap && !overlaps) requestOverlaps();
+  }, [isOpen, canOverlap, overlaps]);
+  const ranked = rankDatasets(datasets ?? []);
+  /** The file that counts instead of this one, null when this one counts, or nothing to choose. */
+  const winnerOver = ({ id }: Dataset): Dataset | null | undefined => {
+    const others = (overlaps ?? []).flatMap(([a, b]) => (a === id ? b : b === id ? a : []));
+    if (others.length === 0) return undefined;
+    const first = ranked.find((each) => each.id === id || others.includes(each.id));
+    return first && first.id !== id ? first : null;
+  };
+
+  const prefer = async (dataset: Dataset) => {
+    await preferDataset(database, dataset.id);
+    reloadRange();
+  };
   const remove = async (dataset: Dataset) => {
     await deleteDataset(database, dataset.id);
     reloadView();
@@ -55,33 +95,39 @@ export function DatasetMenu({
           }
         >
           <ul className="flex max-h-72 flex-col gap-3 overflow-y-auto">
-            {datasets?.map((dataset) => (
-              <li key={dataset.id} className="flex items-start gap-2">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{dataset.fileName}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {formatRange({
-                      fromDay: localDay(dataset.start, 0),
-                      toDay: localDay(dataset.end, 0),
-                    })}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {copy.datasets.counts(
-                      formatCount(dataset.counts.visits),
-                      formatCount(dataset.counts.activities),
+            {datasets?.map((dataset) => {
+              const winner = winnerOver(dataset);
+              return (
+                <li key={dataset.id} className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{dataset.fileName}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatRange({
+                        fromDay: localDay(dataset.start, 0),
+                        toDay: localDay(dataset.end, 0),
+                      })}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {copy.datasets.counts(
+                        formatCount(dataset.counts.visits),
+                        formatCount(dataset.counts.activities),
+                      )}
+                    </p>
+                    {winner !== undefined && (
+                      <Precedence winner={winner} onPrefer={() => void prefer(dataset)} />
                     )}
-                  </p>
-                </div>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label={copy.datasets.remove(dataset.fileName)}
-                  onClick={() => setDoomed(dataset)}
-                >
-                  <Trash2 />
-                </Button>
-              </li>
-            ))}
+                  </div>
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={copy.datasets.remove(dataset.fileName)}
+                    onClick={() => setDoomed(dataset)}
+                  >
+                    <Trash2 />
+                  </Button>
+                </li>
+              );
+            })}
           </ul>
           <Button
             variant="secondary"

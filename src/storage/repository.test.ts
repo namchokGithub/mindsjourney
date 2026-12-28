@@ -9,6 +9,7 @@ import {
   deleteDataset,
   type ImportInput,
   loadTimeline,
+  preferDataset,
   saveImport,
   setPlaceLabel,
 } from './repository';
@@ -113,6 +114,9 @@ it('counts the file that the user prefers, also after a newer export of it', asy
   expect((await readTotals()).meters).toBe(3020);
   await saveImport(db, other('again.json', [1, 2]), { prefer: 'new', remove: [] });
   expect((await readTotals()).meters).toBe(20 + 1000 + 20);
+  const mine = (await db.datasets.toArray()).find(({ fileName }) => fileName === 'mine.json')!;
+  await preferDataset(db, mine.id);
+  expect((await readTotals()).meters).toBe(3020);
 });
 
 it('deletes the files that a new one replaces', async () => {

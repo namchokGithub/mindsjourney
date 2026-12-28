@@ -205,6 +205,8 @@ People export again every few months, so files overlap. Handle duplicates in two
 
 **The question at the import.** Before it saves, the import worker compares the file with each stored one (`src/timeline/find-conflicts.ts`). When more than 2 visits and trips differ in the shared time, and more than 20% of them, it waits and a window asks what to do. The user can take the new file for these days, keep the stored files for them, remove the files that overlap, replace all files, or leave the new file out. Files are deleted in the same transaction that saves the new one, so a failed import deletes nothing. A newer export of the same Timeline does not ask.
 
+**Changing the choice.** The dataset menu shows which file counts for the days that overlap, and a button makes another one count (`preferDataset`). Only files that differ show this. The dates of the globe stay.
+
 **Several files at once** go in one after another, each with its own question. The view loads once, after the last one.
 
 To delete a dataset, remove its id from every `datasetIds` array and delete the rows whose array is empty.

@@ -144,3 +144,8 @@ export type RecordsResponse = { kind: 'records'; id: number; records: Records };
 export type TotalsRequest = { kind: 'totals'; id: number; range: DayRange };
 
 export type TotalsResponse = { kind: 'totals'; id: number; range: DayRange; totals: Statistics };
+
+/** Asks which stored files say something else about the same days. */
+export type OverlapsRequest = { kind: 'overlaps'; id: number };
+/** Each pair holds the ids of two datasets. */
+export type OverlapsResponse = { kind: 'overlaps'; id: number; pairs: [string, string][] };

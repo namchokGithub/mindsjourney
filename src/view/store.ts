@@ -13,6 +13,8 @@ import type {
   JourneyView,
   NewGroundRequest,
   NewGroundResponse,
+  OverlapsRequest,
+  OverlapsResponse,
   ProgressRequest,
   ProgressResponse,
   RecordsRequest,
@@ -57,6 +59,8 @@ type ViewState = {
   records: Records | null;
   /** The visited countries and regions, or null until the user asks for them. */
   progress: Progress | null;
+  /** Pairs of files that say something else about the same days, or null until the menu asks. */
+  overlaps: [string, string][] | null;
   /** Goes up when `openRange` is done, also when the date range stays the same. */
   openCount: number;
 };
@@ -74,6 +78,7 @@ export const useViewStore = create<ViewState>(() => ({
   days: null,
   records: null,
   progress: null,
+  overlaps: null,
   openCount: 0,
 }));
 
@@ -84,6 +89,7 @@ let latestNewGroundId = 0;
 let latestDaysId = 0;
 let latestRecordsId = 0;
 let latestProgressId = 0;
+let latestOverlapsId = 0;
 /** What `openRange` selects when its view arrives. */
 let opening: { id: number; select: (view: JourneyView) => Selection | null } | null = null;
 
@@ -115,6 +121,7 @@ function handleResponse({
   | NewGroundResponse
   | DaysResponse
   | RecordsResponse
+  | OverlapsResponse
   | ProgressResponse
 >) {
   if (data.kind === 'view') handleView(data);
@@ -124,6 +131,8 @@ function handleResponse({
     if (data.id === latestDaysId) useViewStore.setState({ days: data.days });
   } else if (data.kind === 'records') {
     if (data.id === latestRecordsId) useViewStore.setState({ records: data.records });
+  } else if (data.kind === 'overlaps') {
+    if (data.id === latestOverlapsId) useViewStore.setState({ overlaps: data.pairs });
   } else if (data.kind === 'progress') {
     if (data.id === latestProgressId) useViewStore.setState({ progress: data.progress });
   } else if (data.id === latestTotalsId)
@@ -132,7 +141,13 @@ function handleResponse({
 
 function post(
   message:
-    ViewRequest | TotalsRequest | NewGroundRequest | DaysRequest | RecordsRequest | ProgressRequest,
+    | ViewRequest
+    | TotalsRequest
+    | NewGroundRequest
+    | DaysRequest
+    | RecordsRequest
+    | OverlapsRequest
+    | ProgressRequest,
 ) {
   if (!worker) {
     worker = new Worker(new URL('./view.worker.ts', import.meta.url), { type: 'module' });
@@ -170,20 +185,34 @@ export function requestProgress(regions: Blob) {
   post({ kind: 'progress', id: ++latestProgressId, regions });
 }
 
+/** The answer arrives in `overlaps`. */
+export function requestOverlaps() {
+  post({ kind: 'overlaps', id: ++latestOverlapsId });
+}
+
 /** The answer arrives in `days`. */
 export function requestDays() {
   post({ kind: 'days', id: ++latestDaysId });
 }
 
-/** Call after the database changed. Selects the last 30 days of data. */
-export function reloadView() {
+function reload(range: DayRange | null) {
   // These belong to the old data, also those that are still on their way.
   latestDaysId++;
   latestRecordsId++;
   latestProgressId++;
   useViewStore.setState({ days: null, records: null, progress: null });
-  request({ reload: true, range: null });
+  request({ reload: true, range });
 }
+
+/** Call after a file came or went. Selects the last 30 days of data. */
+export function reloadView() {
+  latestOverlapsId++;
+  useViewStore.setState({ overlaps: null });
+  reload(null);
+}
+
+/** Call after another file counts. The dates stay. */
+export const reloadRange = () => reload(useViewStore.getState().range);
 
 export function setRange(range: DayRange) {
   request({ reload: false, range });

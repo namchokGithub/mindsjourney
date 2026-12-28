@@ -1,10 +1,11 @@
 import type { Timeline } from '@/domain/types';
 import { type RegionMap, decodeRegionPack } from '@/places/region-lookup';
 import { database } from '@/storage/database';
-import { loadTimeline } from '@/storage/repository';
+import { loadSegments, loadTimeline } from '@/storage/repository';
 import { computeStatistics } from '@/statistics/compute-statistics';
 import { computeDays } from '@/statistics/journey-days';
 import { type PointTrack, buildTrack } from '@/timeline/build-legs';
+import { findOverlaps } from '@/timeline/find-conflicts';
 import { resolveTimeline } from '@/timeline/resolve-timeline';
 import { DEFAULT_RANGE_DAYS, buildView, findExtent, lastDays } from './build-view';
 import { findRecords } from './find-records';
@@ -15,6 +16,8 @@ import type {
   DaysResponse,
   NewGroundRequest,
   NewGroundResponse,
+  OverlapsRequest,
+  OverlapsResponse,
   ProgressRequest,
   ProgressResponse,
   RecordsRequest,
@@ -80,6 +83,12 @@ async function respondWithRecords({ id }: RecordsRequest) {
   self.postMessage({ kind: 'records', id, records } satisfies RecordsResponse);
 }
 
+async function respondWithOverlaps({ id }: OverlapsRequest) {
+  const { datasets, ...segments } = await loadSegments(database);
+  const pairs = findOverlaps(datasets, segments);
+  self.postMessage({ kind: 'overlaps', id, pairs } satisfies OverlapsResponse);
+}
+
 let regionMap: RegionMap | null = null;
 
 async function respondWithProgress({ id, regions }: ProgressRequest) {
@@ -90,13 +99,20 @@ async function respondWithProgress({ id, regions }: ProgressRequest) {
 }
 
 type Request =
-  ViewRequest | TotalsRequest | NewGroundRequest | DaysRequest | RecordsRequest | ProgressRequest;
+  | ViewRequest
+  | TotalsRequest
+  | NewGroundRequest
+  | DaysRequest
+  | RecordsRequest
+  | OverlapsRequest
+  | ProgressRequest;
 
 function respond(request: Request) {
   if (request.kind === 'view') return respondWithView(request);
   if (request.kind === 'totals') return respondWithTotals(request);
   if (request.kind === 'days') return respondWithDays(request);
   if (request.kind === 'records') return respondWithRecords(request);
+  if (request.kind === 'overlaps') return respondWithOverlaps(request);
   if (request.kind === 'progress') return respondWithProgress(request);
   return respondWithNewGround(request);
 }

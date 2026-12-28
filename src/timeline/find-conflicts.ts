@@ -36,6 +36,23 @@ function compare(records: Segment[], others: Segment[]) {
   return { differing, isSame };
 }
 
+/** The pairs of stored files that say something else about the same time. */
+export function findOverlaps(
+  datasets: Dataset[],
+  stored: Segments<Visit, Activity>,
+): [string, string][] {
+  return datasets.flatMap(({ id }, i) => {
+    const isOwn = ({ datasetIds }: RecordBase) => datasetIds.includes(id);
+    const own = {
+      visits: stored.visits.filter(isOwn),
+      activities: stored.activities.filter(isOwn),
+    };
+    return findConflicts(own, datasets.slice(i + 1), stored).map(
+      ({ dataset }): [string, string] => [id, dataset.id],
+    );
+  });
+}
+
 /** Finds the stored files to ask about. A newer export of the same Timeline is not a conflict. */
 export function findConflicts(
   incoming: Segments<Unsaved<Visit>, Unsaved<Activity>>,

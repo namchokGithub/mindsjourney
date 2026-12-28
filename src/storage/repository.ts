@@ -138,6 +138,15 @@ export async function deleteDataset(db: JourneyDatabase, datasetId: string): Pro
   });
 }
 
+/** From now on this file counts where files differ. */
+export async function preferDataset(db: JourneyDatabase, datasetId: string): Promise<void> {
+  await db.transaction('rw', db.datasets, async () => {
+    const datasets = await db.datasets.toArray();
+    const priority = priorityFor(datasets, new Set(), 'new');
+    await db.datasets.update(datasetId, { priority });
+  });
+}
+
 export async function loadTimeline(
   db: JourneyDatabase,
 ): Promise<{ datasets: Dataset[]; timeline: Timeline }> {

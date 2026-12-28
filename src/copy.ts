@@ -118,6 +118,9 @@ export const copy = {
       'This removes its visits and routes from this device. Records that another file also contains stay. Names that you gave to places stay.',
     confirm: 'Delete file',
     cancel: 'Keep file',
+    used: 'Used for the days that overlap',
+    unused: (winner: string) => `${winner} is used for the days that overlap.`,
+    prefer: 'Use this file instead',
     counts: (visits: string, activities: string) => `${visits} visits, ${activities} trips`,
   },
   import: {
