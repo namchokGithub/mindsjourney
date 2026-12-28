@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Check, CircleHelp, FolderOpen, Plus, Trash2 } from 'lucide-react';
+import { Check, CircleHelp, FolderOpen, GitCompareArrows, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   AlertDialog,
@@ -20,6 +20,7 @@ import { database } from '@/storage/database';
 import { deleteDataset, preferDataset } from '@/storage/repository';
 import { rankDatasets } from '@/timeline/resolve-timeline';
 import { reloadRange, reloadView, requestOverlaps, useViewStore } from '@/view/store';
+import { ReviewWindow } from './conflict-review';
 import { formatCount, formatRange } from './format';
 
 /** For a file that says something else than another one about the same days: which one counts. */
@@ -51,6 +52,7 @@ export function DatasetMenu({
   onShowTour: () => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [isReviewing, setIsReviewing] = useState(false);
   const [doomed, setDoomed] = useState<Dataset | null>(null);
   const datasets = useLiveQuery(() => database.datasets.orderBy('importedAt').reverse().toArray());
 
@@ -115,6 +117,11 @@ export function DatasetMenu({
                         formatCount(dataset.counts.activities),
                       )}
                     </p>
+                    {dataset.days && dataset.days.length > 0 && (
+                      <p className="mt-1 text-xs">
+                        {copy.datasets.days(dataset.days.map(formatRange).join(', '))}
+                      </p>
+                    )}
                     {winner !== undefined && (
                       <Precedence winner={winner} onPrefer={() => void prefer(dataset)} />
                     )}
@@ -131,6 +138,18 @@ export function DatasetMenu({
               );
             })}
           </ul>
+          {overlaps && overlaps.length > 0 && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setIsOpen(false);
+                setIsReviewing(true);
+              }}
+            >
+              <GitCompareArrows />
+              {copy.datasets.review}
+            </Button>
+          )}
           <Button
             variant="secondary"
             onClick={() => {
@@ -153,6 +172,7 @@ export function DatasetMenu({
           </Button>
         </PopoverContent>
       </Popover>
+      <ReviewWindow isOpen={isReviewing} onOpenChange={setIsReviewing} />
       <AlertDialog open={doomed !== null} onOpenChange={(open) => !open && setDoomed(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>

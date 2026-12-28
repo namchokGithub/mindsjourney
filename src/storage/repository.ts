@@ -1,5 +1,15 @@
 import type { EntityTable } from 'dexie';
-import type { Activity, Dataset, PathBlock, RecordBase, Timeline, Visit } from '@/domain/types';
+import { clipRanges, joinRanges, subtractRange } from '@/domain/day-ranges';
+import { localDay } from '@/domain/time';
+import type {
+  Activity,
+  Dataset,
+  DayRange,
+  PathBlock,
+  RecordBase,
+  Timeline,
+  Visit,
+} from '@/domain/types';
 import type { JourneyDatabase } from './database';
 
 type Unsaved<T extends RecordBase> = Omit<T, 'datasetIds'>;
@@ -72,6 +82,21 @@ function priorityFor(datasets: Dataset[], related: Set<string>, prefer?: SaveOpt
 export const datasetIdOf = ({ visits, activities, pathBlocks }: ImportInput): Promise<string> =>
   hashIds([...new Set([...visits, ...activities, ...pathBlocks].map(({ id }) => id))]);
 
+const daysOf = (records: (Unsaved<Visit> | Unsaved<Activity>)[]): DayRange =>
+  records.reduce<DayRange>(
+    ({ fromDay, toDay }, { start, end, utcOffsetMinutes }) => ({
+      fromDay: Math.min(fromDay, localDay(start, utcOffsetMinutes)),
+      toDay: Math.max(toDay, localDay(end, utcOffsetMinutes)),
+    }),
+    { fromDay: Infinity, toDay: -Infinity },
+  );
+
+/** Drops these days from the choices of all files. */
+async function freeDays(db: JourneyDatabase, range: DayRange): Promise<void> {
+  for (const { id, days } of await db.datasets.toArray())
+    if (days?.length) await db.datasets.update(id, { days: subtractRange(days, range) });
+}
+
 /** One transaction, so a crash or a cancelled worker leaves the database unchanged. */
 export async function saveImport(
   db: JourneyDatabase,
@@ -109,6 +134,16 @@ export async function saveImport(
       (await mergeRecords(db.activities, activities, id, related)) +
       (await mergeRecords(db.pathBlocks, pathBlocks, id, related));
     dataset.priority = priorityFor(datasets, related, options?.prefer);
+    if (options?.prefer !== 'stored') {
+      const range = daysOf([...visits, ...activities]);
+      // A newer export also takes over the days that the user chose for the older one.
+      const inherited = options?.prefer
+        ? []
+        : datasets.filter((other) => related.has(other.id)).flatMap(({ days = [] }) => days);
+      if (options?.prefer) await freeDays(db, range);
+      else for (const days of clipRanges(inherited, range)) await freeDays(db, days);
+      dataset.days = joinRanges(clipRanges(inherited, range));
+    }
     await db.datasets.add(dataset);
     for (const other of options?.remove ?? []) await deleteDataset(db, other);
     return { dataset, alreadyImported: false, added, total: all.length };
@@ -148,6 +183,20 @@ export async function preferDataset(db: JourneyDatabase, datasetId: string): Pro
     const datasets = await db.datasets.toArray();
     const priority = priorityFor(datasets, new Set(), 'new');
     await db.datasets.update(datasetId, { priority });
+  });
+}
+
+/** On these days this file counts before all others. Null leaves them to the order of the files. */
+export async function chooseDays(
+  db: JourneyDatabase,
+  range: DayRange,
+  datasetId: string | null,
+): Promise<void> {
+  await db.transaction('rw', db.datasets, async () => {
+    await freeDays(db, range);
+    const dataset = datasetId === null ? undefined : await db.datasets.get(datasetId);
+    if (dataset)
+      await db.datasets.update(dataset.id, { days: joinRanges([...(dataset.days ?? []), range]) });
   });
 }
 

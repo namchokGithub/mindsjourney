@@ -1,4 +1,13 @@
-import type { Dataset, PathBlock, RecordBase, Timeline } from '@/domain/types';
+import { DAY_MS, MINUTE_MS, inRange } from '@/domain/time';
+import type {
+  Activity,
+  Dataset,
+  DayRange,
+  PathBlock,
+  RecordBase,
+  Timeline,
+  Visit,
+} from '@/domain/types';
 import {
   type Coverage,
   HOLE_MS,
@@ -33,10 +42,43 @@ function clipBlock(block: PathBlock, covered: Coverage): PathBlock | null {
   };
 }
 
+/** Cuts the visit at the local midnights where chosen days begin or end. */
+function splitVisit(visit: Visit, chosen: DayRange[]): Visit[] {
+  const cuts = chosen
+    .flatMap(({ fromDay, toDay }) => [fromDay, toDay + 1])
+    .map((day) => day * DAY_MS - visit.utcOffsetMinutes * MINUTE_MS)
+    .filter((time) => time > visit.start && time < visit.end);
+  if (cuts.length === 0) return [visit];
+  const edges = [visit.start, ...new Set(cuts.sort((a, b) => a - b)), visit.end];
+  return edges.slice(1).map((end, i) => ({ ...visit, start: edges[i], end }));
+}
+
+/** Undoes the cuts between parts that both stayed. A part after a gap becomes a visit of its own. */
+function rejoinVisits(parts: Visit[]): Visit[] {
+  const visits: Visit[] = [];
+  const last = new Map<string, Visit>();
+  for (const part of parts.sort(byStart)) {
+    const before = last.get(part.id);
+    if (before?.end === part.start) {
+      before.end = part.end;
+      continue;
+    }
+    const visit = { ...part, id: before ? `${part.id}|${part.start}` : part.id };
+    last.set(part.id, visit);
+    visits.push(visit);
+  }
+  return visits;
+}
+
+type Segment = Visit | Activity;
+
+const isOn = (days: DayRange[], { start, end, utcOffsetMinutes }: Segment) =>
+  days.some((range) => inRange(range, (start + end) / 2, utcOffsetMinutes));
+
 /**
  * Merges the files so that each moment comes from one of them, the one that ranks first. The other
  * files only fill the time that it lacks. A record that crosses the edge stays when at least half
- * of it is outside.
+ * of it is outside. On days that the user chose for a file, that file goes before all others.
  *
  * Two exports of the same Timeline have records in common. There an older export may also fill
  * small holes, and path points or nested visits that the newer one lost. Files without a common
@@ -45,10 +87,6 @@ function clipBlock(block: PathBlock, covered: Coverage): PathBlock | null {
 export function resolveTimeline(datasets: Dataset[], timeline: Timeline): Timeline {
   const { activities, pathBlocks } = timeline;
   const ranked = rankDatasets(datasets);
-  const rankOf = new Map(ranked.map(({ id }, rank) => [id, rank]));
-  const ranksOf = (record: RecordBase) => record.datasetIds.map((id) => rankOf.get(id) ?? Infinity);
-  const topLevel = timeline.visits.filter((visit) => visit.level === 0);
-  const nested = timeline.visits.filter((visit) => visit.level > 0);
   if (ranked.length < 2) {
     return {
       visits: [...timeline.visits].sort(byStart),
@@ -56,50 +94,76 @@ export function resolveTimeline(datasets: Dataset[], timeline: Timeline): Timeli
       pathBlocks: [...pathBlocks].sort(byStart),
     };
   }
+  const chosen = ranked.flatMap(({ days = [] }) => days);
+  const visits =
+    chosen.length > 0
+      ? timeline.visits.flatMap((visit) => splitVisit(visit, chosen))
+      : timeline.visits;
+  const topLevel = visits.filter((visit) => visit.level === 0);
+  const nested = visits.filter((visit) => visit.level > 0);
 
   const related = new Set<string>();
-  for (const record of [...topLevel, ...activities]) {
-    if (record.datasetIds.length < 2) continue;
-    const ranks = ranksOf(record);
-    for (const a of ranks) for (const b of ranks) related.add(`${a} ${b}`);
+  for (const { datasetIds } of [...topLevel, ...activities]) {
+    if (datasetIds.length < 2) continue;
+    for (const a of datasetIds) for (const b of datasetIds) related.add(`${a} ${b}`);
   }
 
-  const files = ranked.map(({ id }) => {
+  /** The records of a file, or only those on the days that the user chose for it. */
+  const makeLayer = (id: string, days?: DayRange[]) => {
     const own = <T extends RecordBase>(records: T[]) =>
       records.filter(({ datasetIds }) => datasetIds.includes(id));
-    const segments = [...own(topLevel), ...own(activities)];
+    const ownSegments = <T extends Segment>(records: T[]) =>
+      days ? own(records).filter((record) => isOn(days, record)) : own(records);
+    const segments = [...ownSegments(topLevel), ...ownSegments(activities)];
+    const whole = coverageOf(segments, HOLE_MS);
+    // A path has no time zone, so it follows the visits and trips around it.
+    const holdsPath = (block: PathBlock) => !days || isMostlyCovered(whole, block);
     return {
+      id,
+      holdsSegment: (record: Segment) => !days || isOn(days, record),
+      holdsPath,
       segments: coverageOf(segments),
-      nested: coverageOf(own(nested)),
-      paths: coverageOf(own(pathBlocks)),
-      whole: coverageOf(segments, HOLE_MS),
+      nested: coverageOf(ownSegments(nested)),
+      paths: coverageOf(own(pathBlocks).filter(holdsPath)),
+      whole,
     };
-  });
-  /** What the files before this one cover, for each kind of record. */
-  const taken = files.map((_, rank) => {
-    const before = files.slice(0, rank);
-    const isRelated = before.map((_, other) => related.has(`${rank} ${other}`));
+  };
+  const layers = [
+    ...ranked.flatMap(({ id, days }) => (days?.length ? makeLayer(id, days) : [])),
+    ...ranked.map(({ id }) => makeLayer(id)),
+  ];
+  /** What the layers before this one cover, for each kind of record. */
+  const taken = layers.map(({ id }, rank) => {
+    const before = layers.slice(0, rank);
     const join = (kind: 'segments' | 'nested' | 'paths') =>
       joinCoverages(
-        before.flatMap((file, i) => (isRelated[i] ? [file[kind]] : [file.whole, file[kind]])),
+        before.flatMap((layer) =>
+          layer.id === id || related.has(`${id} ${layer.id}`)
+            ? [layer[kind]]
+            : [layer.whole, layer[kind]],
+        ),
       );
     return { segments: join('segments'), nested: join('nested'), paths: join('paths') };
   });
 
-  const takenFor = (record: RecordBase) => taken[Math.min(...ranksOf(record))];
-  const isFree = (kind: 'segments' | 'nested') => (record: RecordBase) => {
-    const before = takenFor(record);
-    return !before || !isMostlyCovered(before[kind], record);
-  };
+  const isFree =
+    (kind: 'segments' | 'nested') =>
+    (record: Segment): boolean => {
+      const rank = layers.findIndex(
+        (layer) => record.datasetIds.includes(layer.id) && layer.holdsSegment(record),
+      );
+      return rank < 0 || !isMostlyCovered(taken[rank][kind], record);
+    };
+  const kept = [...topLevel.filter(isFree('segments')), ...nested.filter(isFree('nested'))];
   return {
-    visits: [...topLevel.filter(isFree('segments')), ...nested.filter(isFree('nested'))].sort(
-      byStart,
-    ),
+    visits: chosen.length > 0 ? rejoinVisits(kept) : kept.sort(byStart),
     activities: activities.filter(isFree('segments')).sort(byStart),
     pathBlocks: pathBlocks
       .flatMap((block) => {
-        const before = takenFor(block);
-        return (before ? clipBlock(block, before.paths) : block) ?? [];
+        const rank = layers.findIndex(
+          (layer) => block.datasetIds.includes(layer.id) && layer.holdsPath(block),
+        );
+        return (rank < 0 ? block : clipBlock(block, taken[rank].paths)) ?? [];
       })
       .sort(byStart),
   };

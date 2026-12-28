@@ -77,6 +77,7 @@ describe('resolveTimeline', () => {
         {
           id: `${id}-p${hour}`,
           start: T0 + (hour + delay) * HOUR,
+          end: T0 + (hour + delay + 2) * HOUR,
           datasetIds: [id],
         },
       ),
@@ -111,6 +112,43 @@ describe('resolveTimeline', () => {
       'older-v4',
       'older-v20',
     ]);
+  });
+
+  it('uses the other file on the days that the user chose', () => {
+    // The newer file stays at one place for three days, and the older one travels.
+    const stay = makeVisit({ id: 'stay', datasetIds: ['newer'], start: T0, end: T0 + 72 * HOUR });
+    const trips = makeFile('older', 0, [0, 6, 12, 24, 30, 36, 42, 50, 56, 62, 68]);
+    const all = { ...trips, visits: [stay, ...trips.visits] };
+    expect(resolveTimeline([older, newer], all).activities).toEqual([]);
+    const days = [{ fromDay: DAY + 1, toDay: DAY + 1 }];
+    const merged = resolveTimeline([{ ...older, days }, newer], all);
+    const dayOf = ({ start }: { start: number }) => localDay(start, 0);
+    expect(merged.activities.length).toBeGreaterThan(2);
+    expect(new Set(merged.activities.map(dayOf))).toEqual(new Set([DAY + 1]));
+    expect(new Set(merged.pathBlocks.map(dayOf))).toEqual(new Set([DAY + 1]));
+    const midnight = (day: number) => day * 24 * HOUR;
+    const stays = merged.visits.filter(({ placeKey }) => placeKey === stay.placeKey);
+    expect(stays.map(({ start, end }) => [start, end])).toEqual([
+      [T0, midnight(DAY + 1)],
+      [midnight(DAY + 2), T0 + 72 * HOUR],
+    ]);
+    expect(new Set(ids(merged.visits)).size).toBe(merged.visits.length);
+    // The other way round, a part of the long visit takes the day, and the trips keep the rest.
+    const swapped = resolveTimeline(
+      [
+        { ...older, priority: 1 },
+        { ...newer, days },
+      ],
+      all,
+    );
+    expect(swapped.activities.map(dayOf)).not.toContain(DAY + 1);
+    expect(swapped.visits.find(({ id }) => id === 'stay')).toMatchObject({
+      start: midnight(DAY + 1),
+      end: midnight(DAY + 2),
+    });
+    // A visit across the edge of chosen days stays in one piece when nothing takes its place.
+    const alone = { visits: [stay], activities: [], pathBlocks: [] };
+    expect(resolveTimeline([older, { ...newer, days }], alone).visits).toEqual([stay]);
   });
 
   it('asks about another file for the same time, but not about a newer export', () => {

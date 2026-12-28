@@ -6,6 +6,7 @@ import { HOUR, makeActivity, makeBlock, makeVisit, T0 } from '@/test-support';
 import { resolveTimeline } from '@/timeline/resolve-timeline';
 import { JourneyDatabase } from './database';
 import {
+  chooseDays,
   deleteDataset,
   type ImportInput,
   loadTimeline,
@@ -123,4 +124,39 @@ it('deletes the files that a new one replaces', async () => {
   const { dataset } = await saveImport(db, makeImport('one.json', [1, 2, 3]));
   await saveImport(db, makeImport('two.json', [3, 4]), { prefer: 'new', remove: [dataset.id] });
   expect(await readTotals()).toEqual({ datasets: 1, meters: 2000, visits: 2 });
+});
+
+it('gives each chosen day to one file, and hands the days on to a newer export', async () => {
+  const day = localDay(T0, 0);
+  const daysOf = async () =>
+    Object.fromEntries(
+      (await db.datasets.toArray()).map(({ fileName, days = [] }) => [
+        fileName,
+        days.map(({ fromDay, toDay }) => [fromDay - day, toDay - day]),
+      ]),
+    );
+  const one = await saveImport(db, makeImport('one.json', [1, 2, 30, 80]));
+  const two = await saveImport(db, makeImport('two.json', [5, 6]));
+  await chooseDays(db, { fromDay: day, toDay: day + 3 }, one.dataset.id);
+  await chooseDays(db, { fromDay: day + 1, toDay: day + 1 }, two.dataset.id);
+  expect(await daysOf()).toEqual({
+    'one.json': [
+      [0, 0],
+      [2, 3],
+    ],
+    'two.json': [[1, 1]],
+  });
+  await chooseDays(db, { fromDay: day + 1, toDay: day + 1 }, null);
+  await chooseDays(db, { fromDay: day + 1, toDay: day + 1 }, one.dataset.id);
+  expect(await daysOf()).toEqual({ 'one.json': [[0, 3]], 'two.json': [] });
+  // The newer export ends earlier, so the last days stay with the older one.
+  await saveImport(db, makeImport('one-again.json', [1, 2, 30]));
+  const [[, end]] = (await daysOf())['one-again.json'];
+  expect(await daysOf()).toMatchObject({
+    'one-again.json': [[0, end]],
+    'one.json': [[end + 1, 3]],
+  });
+  // A new file that the user prefers takes all of its days.
+  await saveImport(db, makeImport('three.json', [3, 90]), { prefer: 'new', remove: [] });
+  expect(Object.values(await daysOf()).flat()).toEqual([]);
 });

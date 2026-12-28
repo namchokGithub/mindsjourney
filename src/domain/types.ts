@@ -30,6 +30,8 @@ export type Dataset = {
   counts: { visits: number; activities: number; points: number; skipped: number };
   /** Where files differ, the highest one counts. Missing means 0. */
   priority?: number;
+  /** Local days on which this file counts before all others. No two files share a day. */
+  days?: DayRange[];
 };
 
 export type RecordBase = {

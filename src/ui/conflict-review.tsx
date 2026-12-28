@@ -1,15 +1,105 @@
-import { X } from 'lucide-react';
+import { CalendarRange, X } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Dialog, RadioGroup } from 'radix-ui';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { copy } from '@/copy';
+import { clipRanges } from '@/domain/day-ranges';
+import type { Dataset, DayRange } from '@/domain/types';
 import { database } from '@/storage/database';
-import { preferDataset } from '@/storage/repository';
+import { chooseDays, preferDataset } from '@/storage/repository';
 import { rankDatasets } from '@/timeline/resolve-timeline';
 import { reloadRange, requestOverlaps, useViewStore } from '@/view/store';
+import { DayInput } from './day-input';
 import { formatCount, formatRange } from './format';
 import { RadioOption } from './radio-option';
+
+const change = async (saved: Promise<void>) => {
+  await saved;
+  reloadRange();
+};
+
+/** The days on which one file of the pair counts whatever the choice for the rest is. */
+function ChosenDays({ range, pair }: { range: DayRange; pair: Dataset[] }) {
+  const chosen = pair
+    .flatMap((dataset) => clipRanges(dataset.days ?? [], range).map((days) => ({ dataset, days })))
+    .sort((a, b) => a.days.fromDay - b.days.fromDay);
+  if (chosen.length === 0) return null;
+  return (
+    <ul className="mt-2 flex flex-col divide-y divide-border rounded-lg bg-muted/50 px-3">
+      {chosen.map(({ dataset, days }) => (
+        <li key={days.fromDay} className="flex items-center gap-2 py-1.5">
+          <div className="min-w-0 flex-1">
+            <p className="tabular-nums">{formatRange(days)}</p>
+            <p className="truncate text-xs text-muted-foreground">{dataset.fileName}</p>
+          </div>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label={copy.review.removeDays(formatRange(days), dataset.fileName)}
+            onClick={() => void change(chooseDays(database, days, null))}
+          >
+            <X />
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Asks for some days on which the other file of the pair counts. */
+function DaysForm({ range, other }: { range: DayRange; other: Dataset }) {
+  const [days, setDays] = useState<DayRange | null>(null);
+  if (!days)
+    return (
+      <Button
+        size="sm"
+        variant="ghost"
+        className="mt-2"
+        onClick={() => setDays({ fromDay: range.fromDay, toDay: range.fromDay })}
+      >
+        <CalendarRange />
+        {copy.review.addDays}
+      </Button>
+    );
+  return (
+    <div className="mt-2 flex flex-col gap-3 rounded-lg border border-border p-3">
+      <div className="grid grid-cols-2 gap-2">
+        <DayInput
+          edge="from"
+          label={copy.range.from}
+          day={days.fromDay}
+          min={range.fromDay}
+          max={range.toDay}
+          onChange={(fromDay) => setDays({ fromDay, toDay: Math.max(fromDay, days.toDay) })}
+        />
+        <DayInput
+          edge="to"
+          label={copy.range.to}
+          day={days.toDay}
+          min={days.fromDay}
+          max={range.toDay}
+          onChange={(toDay) => setDays({ ...days, toDay })}
+        />
+      </div>
+      <div className="flex justify-end gap-2">
+        <Button size="sm" variant="ghost" onClick={() => setDays(null)}>
+          {copy.review.cancelDays}
+        </Button>
+        <Button
+          size="sm"
+          className="min-w-0 shrink"
+          onClick={() => {
+            setDays(null);
+            void change(chooseDays(database, days, other.id));
+          }}
+        >
+          <span className="truncate">{copy.review.useFor(other.fileName)}</span>
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 function Overlaps() {
   const datasets = useLiveQuery(() => database.datasets.toArray());
@@ -21,10 +111,6 @@ function Overlaps() {
   if (!datasets || !overlaps) return <p className="text-muted-foreground">{copy.review.loading}</p>;
   if (overlaps.length === 0) return <p className="text-muted-foreground">{copy.review.none}</p>;
   const ranked = rankDatasets(datasets);
-  const prefer = async (datasetId: string) => {
-    await preferDataset(database, datasetId);
-    reloadRange();
-  };
   return (
     <ul className="flex flex-col gap-5">
       {overlaps.map(({ ids, range, differing }) => {
@@ -39,7 +125,7 @@ function Overlaps() {
             <RadioGroup.Root
               aria-label={copy.review.choice(days)}
               value={pair[0]?.id ?? ''}
-              onValueChange={(id) => void prefer(id)}
+              onValueChange={(id) => void change(preferDataset(database, id))}
               className="mt-2 flex flex-col gap-2"
             >
               {/* The order of the pair stays, so that a choice does not move the files. */}
@@ -60,6 +146,8 @@ function Overlaps() {
                 );
               })}
             </RadioGroup.Root>
+            <ChosenDays range={range} pair={pair} />
+            {pair[1] && <DaysForm range={range} other={pair[1]} />}
           </li>
         );
       })}
@@ -67,15 +155,15 @@ function Overlaps() {
   );
 }
 
-/** The button on the result of an import, and the window with all files that differ. */
-export function ConflictReview() {
+export function ReviewWindow({
+  isOpen,
+  onOpenChange,
+}: {
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+}) {
   return (
-    <Dialog.Root>
-      <Dialog.Trigger asChild>
-        <Button size="sm" variant="secondary">
-          {copy.review.open}
-        </Button>
-      </Dialog.Trigger>
+    <Dialog.Root open={isOpen} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 animate-in bg-black/50 fade-in-0 motion-reduce:animate-none" />
         <Dialog.Content className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 animate-in flex-col rounded-xl bg-popover text-sm text-popover-foreground ring-1 ring-foreground/10 outline-none fade-in-0 zoom-in-95 motion-reduce:animate-none">
@@ -98,5 +186,18 @@ export function ConflictReview() {
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+/** The button on the result of an import, and the window with all files that differ. */
+export function ConflictReview() {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <Button size="sm" variant="secondary" onClick={() => setIsOpen(true)}>
+        {copy.review.open}
+      </Button>
+      <ReviewWindow isOpen={isOpen} onOpenChange={setIsOpen} />
+    </>
   );
 }
