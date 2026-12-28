@@ -286,6 +286,12 @@ export const copy = {
     } satisfies Record<VehicleStyleName, { name: string; hint: string }>,
   },
   map: {
+    menu: {
+      title: 'This point on the map',
+      copy: 'Copy coordinates',
+      copied: 'Coordinates copied',
+      copyFailed: (text: string) => `The browser did not allow the copy: ${text}`,
+    },
     label: 'Map settings',
     title: 'Map',
     subtitle: (style: string, layer: string) => `${style} · ${layer}`,

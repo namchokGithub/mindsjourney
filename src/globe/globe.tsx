@@ -2,13 +2,13 @@ import { Canvas } from '@react-three/fiber';
 import { type CSSProperties, useCallback, useMemo, useRef, useState } from 'react';
 import type { PerspectiveCamera } from 'three';
 import { copy } from '@/copy';
-import { toUnit } from '@/domain/geo';
+import { toLatLng, toUnit } from '@/domain/geo';
 import type { LatLng } from '@/domain/types';
 import { cn } from '@/lib/utils';
 import { clearSelection, selectPlace, selectPlaces, selectTrip, useViewStore } from '@/view/store';
 import type { Cluster } from '@/view/cluster-places';
 import { removeBootRing } from './boot-ring';
-import { CameraRig, project } from './camera-rig';
+import { CameraRig, project, unproject } from './camera-rig';
 import { FIELD_OF_VIEW, type Shot } from './camera-model';
 import { openCluster, useCameraStore } from './camera-store';
 import { ClusterCounts } from './cluster-counts';
@@ -22,6 +22,7 @@ import { FlowMap } from './flow';
 import { TripHighlight } from './trip-highlight';
 import { pickTrip } from './pick-trip';
 import { Fog } from './fog';
+import { GlobeMenu } from './globe-menu';
 import { Heatmap } from './heatmap';
 import { LostVehicleArrow, LostVehicleWatch } from './lost-vehicle';
 import { Markers } from './markers';
@@ -41,6 +42,25 @@ import { ShotContext } from './use-shot-frame';
 const PICK_PIXELS = 18;
 /** Space between the controls at the bottom and the scale bar. */
 const SCALE_BAR_GAP = 28;
+
+/** The dot under a pixel of the window, or null. */
+function pickCluster(
+  camera: PerspectiveCamera,
+  box: HTMLElement,
+  x: number,
+  y: number,
+): Cluster | null {
+  let best: Cluster | null = null;
+  let bestPixels = Infinity;
+  for (const cluster of [...drawn.clusters, ...drawn.waiting]) {
+    const { lat, lng } = cluster.place.at;
+    const at = project(camera, toUnit(lat, lng), box.clientWidth, box.clientHeight);
+    const pixels = at ? Math.hypot(at.x - x, at.y - y) : Infinity;
+    const reach = Math.max(PICK_PIXELS, cluster.members.length > 1 ? diameterOf(cluster) / 2 : 0);
+    if (pixels < reach && pixels < bestPixels) [best, bestPixels] = [cluster, pixels];
+  }
+  return best;
+}
 
 type GlobeProps = {
   namedPlaces: NamedPlace[];
@@ -64,6 +84,8 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
   const camera = useRef<PerspectiveCamera | null>(null);
   const container = useRef<HTMLDivElement>(null);
   const hasDetail = useRef(false);
+  /** The end of the long press that opens the menu is not a click. */
+  const isMenuOpen = useRef(false);
   const [isReady, setIsReady] = useState(false);
   const handleReady = useCallback(() => {
     setIsReady(true);
@@ -84,19 +106,8 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
     (x: number, y: number) => {
       const { view } = useViewStore.getState();
       const box = container.current;
-      if (!canSelect || !view || !box || !camera.current) return;
-      let best: Cluster | null = null;
-      let bestPixels = Infinity;
-      for (const cluster of [...drawn.clusters, ...drawn.waiting]) {
-        const { lat, lng } = cluster.place.at;
-        const at = project(camera.current, toUnit(lat, lng), box.clientWidth, box.clientHeight);
-        const pixels = at ? Math.hypot(at.x - x, at.y - y) : Infinity;
-        const reach = Math.max(
-          PICK_PIXELS,
-          cluster.members.length > 1 ? diameterOf(cluster) / 2 : 0,
-        );
-        if (pixels < reach && pixels < bestPixels) [best, bestPixels] = [cluster, pixels];
-      }
+      if (isMenuOpen.current || !canSelect || !view || !box || !camera.current) return;
+      const best = pickCluster(camera.current, box, x, y);
       if (best && best.members.length > 1) {
         if (isInseparable(best)) selectPlaces(best.members.map(({ placeKey }) => placeKey));
         else openCluster(capOfCluster(best));
@@ -110,6 +121,16 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
     [canSelect],
   );
 
+  const locateGround = useCallback((x: number, y: number): LatLng | null => {
+    const box = container.current;
+    if (!box || !camera.current) return null;
+    // On a dot the place itself is meant, not the pixel next to its center.
+    const dot = useViewStore.getState().view && pickCluster(camera.current, box, x, y);
+    if (dot?.members.length === 1) return dot.place.at;
+    const unit = unproject(camera.current, x, y, box.clientWidth, box.clientHeight);
+    return unit && toLatLng(unit);
+  }, []);
+
   return (
     <div
       ref={container}
@@ -120,41 +141,45 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
       style={{ '--map-label': label, '--map-street': street.name } as CSSProperties}
     >
       <ShotContext value={shot}>
-        <Canvas
-          frameloop="demand"
-          // Tone mapping would darken the land and shift the colors of the legend.
-          flat
-          dpr={[1, 2]}
-          camera={{ fov: FIELD_OF_VIEW, position: [0, 0, initialShot.spanKm] }}
-          gl={{ antialias: true, powerPreference: 'high-performance' }}
-          className="touch-none"
-          onCreated={(state) => {
-            camera.current = state.camera as PerspectiveCamera;
-            state.gl.setClearColor(GLOBE_COLORS.background);
-          }}
-        >
-          <CameraRig onClick={handleClick} />
-          <Crossfade canvas={oldPicture} />
-          <Stars />
-          <Earth hasDetail={() => hasDetail.current} onReady={handleReady} onError={onError} />
-          {(style === 'geo' || style === 'satellite') && <SharpGround key={style} style={style} />}
-          {/* The first screen shows only the whole globe, so it needs no roads yet. */}
-          {view && hasStreets && <Streets hasSmall={streets === 'all'} labels={labels} />}
-          {view && hasPoi && <PointsOfInterest container={labels} />}
-          <Detail onReady={() => (hasDetail.current = true)} />
-          {view && layer === 'heatmap' && <Heatmap view={view} />}
-          {view && layer === 'exploration' && <Fog view={view} names={labels} />}
-          {view && <Routes view={view} />}
-          {view && layer === 'flow' && <FlowMap view={view} />}
-          {view && selection?.kind === 'trip' && (
-            <TripHighlight view={view} trip={selection.trip} />
-          )}
-          {view && <Markers view={view} />}
-          {view && <Vehicle view={view} badge={badge} />}
-          {view && <LostVehicleWatch view={view} arrow={arrow} />}
-          <ClusterCounts container={labels} />
-          <Overlay refs={refs} places={namedPlaces} selected={selected} />
-        </Canvas>
+        <GlobeMenu locate={locateGround} onOpenChange={(isOpen) => (isMenuOpen.current = isOpen)}>
+          <Canvas
+            frameloop="demand"
+            // Tone mapping would darken the land and shift the colors of the legend.
+            flat
+            dpr={[1, 2]}
+            camera={{ fov: FIELD_OF_VIEW, position: [0, 0, initialShot.spanKm] }}
+            gl={{ antialias: true, powerPreference: 'high-performance' }}
+            className="touch-none"
+            onCreated={(state) => {
+              camera.current = state.camera as PerspectiveCamera;
+              state.gl.setClearColor(GLOBE_COLORS.background);
+            }}
+          >
+            <CameraRig onClick={handleClick} />
+            <Crossfade canvas={oldPicture} />
+            <Stars />
+            <Earth hasDetail={() => hasDetail.current} onReady={handleReady} onError={onError} />
+            {(style === 'geo' || style === 'satellite') && (
+              <SharpGround key={style} style={style} />
+            )}
+            {/* The first screen shows only the whole globe, so it needs no roads yet. */}
+            {view && hasStreets && <Streets hasSmall={streets === 'all'} labels={labels} />}
+            {view && hasPoi && <PointsOfInterest container={labels} />}
+            <Detail onReady={() => (hasDetail.current = true)} />
+            {view && layer === 'heatmap' && <Heatmap view={view} />}
+            {view && layer === 'exploration' && <Fog view={view} names={labels} />}
+            {view && <Routes view={view} />}
+            {view && layer === 'flow' && <FlowMap view={view} />}
+            {view && selection?.kind === 'trip' && (
+              <TripHighlight view={view} trip={selection.trip} />
+            )}
+            {view && <Markers view={view} />}
+            {view && <Vehicle view={view} badge={badge} />}
+            {view && <LostVehicleWatch view={view} arrow={arrow} />}
+            <ClusterCounts container={labels} />
+            <Overlay refs={refs} places={namedPlaces} selected={selected} />
+          </Canvas>
+        </GlobeMenu>
       </ShotContext>
       <canvas
         ref={oldPicture}

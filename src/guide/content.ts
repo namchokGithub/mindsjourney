@@ -250,6 +250,10 @@ export const sections: Section[] = [
             text: 'The time, distance, and transport of each part, and other trips between the same two places. You can play from that trip or make a recap of it alone.',
           },
           {
+            name: 'Copy coordinates',
+            text: 'Right-click the map, or press and hold on a phone, to copy the latitude and longitude of that point for a search in Google Maps.',
+          },
+          {
             name: 'Grouped dots',
             text: 'Places close together become one dot with a number, and come apart as you zoom in.',
           },

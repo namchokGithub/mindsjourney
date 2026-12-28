@@ -1,6 +1,6 @@
 import { useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
-import { type PerspectiveCamera, Vector3 } from 'three';
+import { type PerspectiveCamera, Ray, Sphere, Vector3 } from 'three';
 import { type Vec3, GLOBE_RADIUS } from '@/domain/geo';
 import { usePlaybackStore } from '@/playback/store';
 import { locate } from '@/view/locate';
@@ -61,6 +61,8 @@ function usePointerControls(onClick: (x: number, y: number) => void) {
       return Math.hypot(a.x - b.x, a.y - b.y);
     };
     const onDown = (event: PointerEvent) => {
+      // The other buttons belong to the menu.
+      if (event.button !== 0) return;
       element.setPointerCapture(event.pointerId);
       if (pointers.size === 0) travelled = 0;
       pointers.set(event.pointerId, { x: event.offsetX, y: event.offsetY });
@@ -83,6 +85,8 @@ function usePointerControls(onClick: (x: number, y: number) => void) {
         onClick(event.offsetX, event.offsetY);
       }
     };
+    // A menu swallows the end of the press that opened it.
+    const onMenu = () => pointers.clear();
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       const pixels =
@@ -93,12 +97,14 @@ function usePointerControls(onClick: (x: number, y: number) => void) {
     element.addEventListener('pointermove', onMove);
     element.addEventListener('pointerup', onUp);
     element.addEventListener('pointercancel', onUp);
+    element.addEventListener('contextmenu', onMenu);
     element.addEventListener('wheel', onWheel, { passive: false });
     return () => {
       element.removeEventListener('pointerdown', onDown);
       element.removeEventListener('pointermove', onMove);
       element.removeEventListener('pointerup', onUp);
       element.removeEventListener('pointercancel', onUp);
+      element.removeEventListener('contextmenu', onMenu);
       element.removeEventListener('wheel', onWheel);
     };
   }, [element, onClick]);
@@ -190,4 +196,19 @@ export function project(camera: PerspectiveCamera, unit: Vec3, width: number, he
   const point = new Vector3(...unit).multiplyScalar(GLOBE_RADIUS).project(camera);
   if (Math.abs(point.x) > 1 || Math.abs(point.y) > 1) return null;
   return { x: ((point.x + 1) / 2) * width, y: ((1 - point.y) / 2) * height };
+}
+
+const GLOBE = new Sphere(new Vector3(), GLOBE_RADIUS);
+
+/** The point of the globe under a pixel, or null next to the globe. The reverse of `project`. */
+export function unproject(
+  camera: PerspectiveCamera,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): Vec3 | null {
+  const toward = new Vector3((x / width) * 2 - 1, 1 - (y / height) * 2, 0.5).unproject(camera);
+  const ray = new Ray(camera.position, toward.sub(camera.position).normalize());
+  return ray.intersectSphere(GLOBE, new Vector3())?.normalize().toArray() ?? null;
 }
