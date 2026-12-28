@@ -8,6 +8,14 @@ MindsJourney is a local-first web app that replays your Google Maps Timeline on 
 >
 > ในนามของผู้สร้างระบบ ข้าขอเชื้อเชิญเจ้าเข้าสู่โลกใบนี้ ในฐานะ **Beta Tester Player** แห่งยุคแรกเริ่ม
 
+![The globe with the routes of a month, the journey summary, and the player](docs/images/feature-guide/overview.webp)
+
+| Replay a trip                                                                                                | Share a Journey Recap                                                                                      |
+| ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| ![A runner follows a recorded route through the streets of Bangkok](docs/images/feature-guide/playback.webp) | ![The Journey Recap editor with a neon picture of the routes](docs/images/feature-guide/journey-recap.webp) |
+
+The pictures show the synthetic sample data. The [feature guide](FEATURE_GUIDE.md), in Thai, has more of them.
+
 ## Run the app
 
 You need Node 22.12 or later and pnpm.
