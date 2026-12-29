@@ -705,6 +705,12 @@ export const copy = {
     keep: 'Keep hidden',
     area: 'Private area',
   },
+  info: {
+    open: 'About this app',
+    github: 'GitHub',
+    linkedin: 'LinkedIn',
+    version: (version: string) => `v${version}`,
+  },
   update: { ready: 'A new version is ready.', reload: 'Reload', later: 'Later' },
   modes: {
     walking: 'Walking',

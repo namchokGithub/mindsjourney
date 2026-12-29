@@ -49,6 +49,7 @@ import { TripInspector } from './trip-inspector';
 import { HideNotice } from './hide-notice';
 import { UpdatePrompt } from './update-prompt';
 import { useEndNames } from './use-end-names';
+import { AppInfo, AppInfoButton } from './app-info';
 import { importSample, useFileImport } from './use-file-import';
 import { useIsSideways, useIsTouch, useIsWide } from './use-is-wide';
 import { useShortcuts } from './use-shortcuts';
@@ -423,10 +424,14 @@ export function App() {
             className="pointer-events-none absolute top-(--edge-top) right-(--edge-right) left-(--edge-left) z-20 flex items-start justify-between gap-2 max-[350px]:gap-1 *:pointer-events-auto"
           >
             {!isFocusMode && (
-              <div className="panel flex shrink-0 items-center gap-1 p-1 pl-2 sm:gap-2 sm:pl-3">
+              <div className="panel relative flex shrink-0 items-center gap-1 p-1 pl-2 sm:gap-2 sm:pl-3">
                 <Logo className="size-7" />
                 <h1 className="hidden text-sm font-semibold sm:block">{copy.appName}</h1>
                 <DatasetMenu onChooseFile={chooseFile} onShowTour={showTour} />
+                {/* On a phone the dates need the space of the bar, so the button goes below it. */}
+                {!isWide && (
+                  <AppInfoButton className="upright:absolute upright:top-full upright:left-0 upright:mt-2 upright:rounded-xl upright:border upright:border-border upright:bg-card/92 upright:p-1 upright:shadow-lg upright:shadow-black/40" />
+                )}
               </div>
             )}
             {!isFocusMode && (
@@ -516,7 +521,10 @@ export function App() {
                 />
               )}
               {isWide && !isFocusMode && (
-                <TourGuide onAccept={showTour} className="absolute right-0 -bottom-2 size-18" />
+                <div className="pointer-events-none! absolute right-0 bottom-0 flex flex-col items-center *:pointer-events-auto">
+                  <TourGuide onAccept={showTour} className="-mb-1.5 size-18" />
+                  <AppInfo className="rounded-md bg-background/70" />
+                </div>
               )}
               {/* Left of the transport modes, or above them when they lie down. */}
               {hasSideSpace && (

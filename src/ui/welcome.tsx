@@ -5,6 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { copy } from '@/copy';
 import { useImportStore } from '@/import/store';
 import { useViewStore } from '@/view/store';
+import { AppInfo } from './app-info';
 import { ExportGuide } from './export-guide';
 import { Mascot } from './mascot';
 import { SAMPLES, type SampleName } from './use-file-import';
@@ -90,6 +91,7 @@ export function Welcome({
           {copy.empty.privacy}
         </p>
         <ExportGuide onChooseFile={onChooseFile} />
+        <AppInfo className="-ml-1.5" />
       </div>
     </main>
   );
