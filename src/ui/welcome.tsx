@@ -1,28 +1,34 @@
-import { FileUp, LoaderCircle, LockKeyhole } from 'lucide-react';
+import { ChevronDown, FileUp, LoaderCircle, LockKeyhole } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { copy } from '@/copy';
 import { useImportStore } from '@/import/store';
 import { useViewStore } from '@/view/store';
 import { ExportGuide } from './export-guide';
 import { Mascot } from './mascot';
+import { SAMPLES, type SampleName } from './use-file-import';
+
+const SAMPLE_NAMES = Object.keys(SAMPLES) as SampleName[];
 
 export function Welcome({
   onChooseFile,
   onSample,
 }: {
   onChooseFile: () => void;
-  onSample: () => Promise<void>;
+  onSample: (name: SampleName) => Promise<void>;
 }) {
   const importStatus = useImportStore(({ state }) => state.status);
   const isUpdating = useViewStore((state) => state.isUpdating);
   const [isFetching, setIsFetching] = useState(false);
+  const [isChoosing, setIsChoosing] = useState(false);
   const [hasChosenSample, setHasChosenSample] = useState(false);
   const isBusy = isFetching || isUpdating || (importStatus !== 'idle' && importStatus !== 'done');
-  const handleSample = async () => {
+  const handleSample = async (name: SampleName) => {
+    setIsChoosing(false);
     setHasChosenSample(true);
     setIsFetching(true);
-    await onSample();
+    await onSample(name);
     setIsFetching(false);
   };
   return (
@@ -41,18 +47,42 @@ export function Welcome({
             <FileUp />
             {copy.empty.choose}
           </Button>
-          <Button
-            size="lg"
-            variant="secondary"
-            disabled={isBusy}
-            aria-busy={isBusy && hasChosenSample}
-            onClick={() => void handleSample()}
-          >
-            {isBusy && hasChosenSample && (
-              <LoaderCircle className="animate-spin motion-reduce:animate-none" />
-            )}
-            {copy.empty.sample}
-          </Button>
+          <Popover open={isChoosing} onOpenChange={setIsChoosing}>
+            <PopoverTrigger asChild>
+              <Button
+                size="lg"
+                variant="secondary"
+                disabled={isBusy}
+                aria-busy={isBusy && hasChosenSample}
+              >
+                {copy.empty.sample}
+                {isBusy && hasChosenSample ? (
+                  <LoaderCircle className="animate-spin motion-reduce:animate-none" />
+                ) : (
+                  <ChevronDown aria-hidden />
+                )}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              align="start"
+              aria-label={copy.empty.sample}
+              className="max-h-(--radix-popover-content-available-height) w-80 max-w-[calc(100vw-2rem)] gap-1 overflow-y-auto p-1.5"
+            >
+              {SAMPLE_NAMES.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => void handleSample(name)}
+                  className="cursor-pointer rounded-md p-2.5 text-left outline-none hover:bg-white/8 focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span className="block font-medium">{copy.empty.samples[name].name}</span>
+                  <span className="block text-xs text-pretty text-muted-foreground">
+                    {copy.empty.samples[name].hint}
+                  </span>
+                </button>
+              ))}
+            </PopoverContent>
+          </Popover>
           <span className="hidden text-sm text-muted-foreground sm:inline">{copy.empty.drop}</span>
         </div>
         <p className="flex items-center gap-2 text-sm text-foreground/80">

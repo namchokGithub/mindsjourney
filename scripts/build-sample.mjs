@@ -1,24 +1,30 @@
 // Writes synthetic Timeline exports. No real location history is involved. The routes follow real
 // roads, rails, and ferry lines from sample-routes.json, which build-sample-routes.mjs makes.
 //   node scripts/build-sample.mjs                                   public/sample/Timeline.json
+//   node scripts/build-sample.mjs --sample years                    public/sample/Timeline-5-years.json
 //   node scripts/build-sample.mjs --out FILE --format ios           the same trips as an iOS export
 //   node scripts/build-sample.mjs --out FILE --mb 100               a large file for load tests
 import { createWriteStream } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
+import { months } from './sample-months.mjs';
 import { PLACES } from './sample-places.mjs';
+import { years } from './sample-years.mjs';
 
 const { values: options } = parseArgs({
   options: {
-    out: { type: 'string', default: 'public/sample/Timeline.json' },
+    sample: { type: 'string', default: 'months' },
+    out: { type: 'string' },
     format: { type: 'string', default: 'android' },
     mb: { type: 'string', default: '0' },
   },
 });
+const plan = { months, years }[options.sample];
+if (!plan) throw new Error('--sample is months or years');
+const out = options.out ?? plan.out;
 const isIos = options.format === 'ios';
 const MINUTE = 60_000;
-const DAYS = 182;
 const routes = JSON.parse(await readFile(new URL('sample-routes.json', import.meta.url), 'utf8'));
 
 let seed = 20240401;
@@ -28,112 +34,6 @@ function random() {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
-
-/** Trips away from home by their first day, a Monday being day 0: day, hour, minute, place, mode. */
-const JOURNEYS = {
-  24: [
-    [24, 19, 30, 'bkk', 'IN_PASSENGER_VEHICLE'],
-    [24, 23, 10, 'icn', 'FLYING'],
-    [25, 8, 0, 'seoulStation', 'IN_TRAIN'],
-    [25, 9, 30, 'seoul', 'WALKING'],
-    [25, 14, 0, 'bukchon', 'WALKING'],
-    [25, 17, 0, 'seoul', 'WALKING'],
-    [26, 11, 0, 'gangnam', 'IN_SUBWAY'],
-    [26, 20, 0, 'seoul', 'IN_SUBWAY'],
-    [27, 9, 0, 'seoulStation', 'WALKING'],
-    [27, 10, 0, 'busan', 'IN_TRAIN'],
-    [27, 13, 30, 'haeundae', 'IN_BUS'],
-    [29, 9, 0, 'pus', 'IN_PASSENGER_VEHICLE'],
-    [29, 12, 0, 'bkk', 'FLYING'],
-    [29, 18, 0, 'home', 'IN_PASSENGER_VEHICLE'],
-  ],
-  78: [
-    [78, 19, 30, 'bkk', 'IN_PASSENGER_VEHICLE'],
-    [78, 23, 0, 'nrt', 'FLYING'],
-    [79, 9, 0, 'shibuya', 'IN_TRAIN'],
-    [80, 10, 0, 'asakusa', 'IN_SUBWAY'],
-    [80, 15, 0, 'shibuya', 'IN_SUBWAY'],
-    [81, 9, 0, 'hakone', 'IN_BUS'],
-    [82, 11, 0, 'odawara', 'IN_BUS'],
-    [82, 12, 0, 'kyoto', 'IN_TRAIN'],
-    [84, 9, 0, 'nara', 'IN_TRAIN'],
-    [84, 16, 0, 'kyoto', 'IN_TRAIN'],
-    [86, 8, 0, 'kix', 'IN_BUS'],
-    [86, 11, 30, 'bkk', 'FLYING'],
-    [86, 18, 0, 'home', 'IN_PASSENGER_VEHICLE'],
-  ],
-  113: [
-    [113, 21, 0, 'bkk', 'IN_PASSENGER_VEHICLE'],
-    [114, 0, 30, 'lhr', 'FLYING'],
-    [114, 9, 0, 'london', 'IN_SUBWAY'],
-    [115, 9, 30, 'westminster', 'WALKING'],
-    [115, 12, 0, 'towerBridge', 'WALKING'],
-    [115, 16, 0, 'london', 'IN_BUS'],
-    [116, 9, 0, 'oxford', 'IN_BUS'],
-    [116, 17, 0, 'london', 'IN_BUS'],
-    [117, 9, 30, 'kingsCross', 'WALKING'],
-    [117, 10, 30, 'edinburgh', 'IN_TRAIN'],
-    [118, 10, 0, 'edinburghCastle', 'WALKING'],
-    [118, 14, 0, 'edinburgh', 'WALKING'],
-    [120, 8, 0, 'edi', 'IN_TRAM'],
-    [120, 11, 0, 'lhr', 'FLYING'],
-    [120, 16, 0, 'bkk', 'FLYING'],
-    [121, 12, 0, 'home', 'IN_PASSENGER_VEHICLE'],
-  ],
-  136: [
-    [136, 7, 0, 'bkk', 'IN_PASSENGER_VEHICLE'],
-    [136, 10, 0, 'icn', 'FLYING'],
-    [136, 20, 0, 'sfo', 'FLYING'],
-    [136, 16, 0, 'sanFrancisco', 'IN_PASSENGER_VEHICLE'],
-    [137, 9, 30, 'sausalito', 'CYCLING'],
-    [137, 14, 0, 'sfFerry', 'IN_FERRY'],
-    [137, 16, 0, 'sanFrancisco', 'WALKING'],
-    [138, 9, 0, 'monterey', 'IN_PASSENGER_VEHICLE'],
-    [139, 8, 0, 'losAngeles', 'IN_PASSENGER_VEHICLE'],
-    [140, 14, 0, 'santaMonica', 'IN_PASSENGER_VEHICLE'],
-    [140, 20, 0, 'losAngeles', 'IN_PASSENGER_VEHICLE'],
-    [141, 9, 0, 'lasVegas', 'IN_PASSENGER_VEHICLE'],
-    [142, 8, 0, 'grandCanyon', 'IN_PASSENGER_VEHICLE'],
-    [143, 11, 0, 'lasVegas', 'IN_PASSENGER_VEHICLE'],
-    [144, 8, 0, 'las', 'IN_PASSENGER_VEHICLE'],
-    [144, 10, 30, 'jfk', 'FLYING'],
-    [144, 19, 30, 'newYork', 'IN_PASSENGER_VEHICLE'],
-    [145, 10, 0, 'centralPark', 'WALKING'],
-    [145, 14, 0, 'newYork', 'WALKING'],
-    [146, 11, 0, 'brooklynBridge', 'IN_PASSENGER_VEHICLE'],
-    [146, 16, 0, 'newYork', 'IN_PASSENGER_VEHICLE'],
-    [148, 9, 0, 'jfk', 'IN_PASSENGER_VEHICLE'],
-    [148, 13, 0, 'icn', 'FLYING'],
-    [149, 19, 0, 'bkk', 'FLYING'],
-    [150, 0, 30, 'home', 'IN_PASSENGER_VEHICLE'],
-  ],
-  159: [
-    [159, 8, 0, 'rayong', 'IN_PASSENGER_VEHICLE'],
-    [159, 13, 0, 'maePhim', 'IN_PASSENGER_VEHICLE'],
-    [160, 11, 0, 'rayong', 'IN_PASSENGER_VEHICLE'],
-    [160, 13, 30, 'home', 'IN_PASSENGER_VEHICLE'],
-  ],
-  163: [
-    [163, 7, 0, 'nakhonSawan', 'IN_PASSENGER_VEHICLE'],
-    [163, 11, 30, 'chiangMai', 'IN_PASSENGER_VEHICLE'],
-    [164, 9, 0, 'doiSuthep', 'MOTORCYCLING'],
-    [164, 13, 0, 'chiangMai', 'MOTORCYCLING'],
-    [166, 9, 0, 'phitsanulok', 'IN_PASSENGER_VEHICLE'],
-    [167, 10, 0, 'home', 'IN_PASSENGER_VEHICLE'],
-  ],
-  170: [
-    [170, 8, 0, 'chumphon', 'IN_PASSENGER_VEHICLE'],
-    [171, 9, 0, 'phuket', 'IN_PASSENGER_VEHICLE'],
-    [172, 7, 30, 'rassada', 'IN_BUS'],
-    [172, 8, 30, 'phiPhi', 'IN_FERRY'],
-    [173, 14, 0, 'rassada', 'IN_FERRY'],
-    [173, 16, 0, 'phuket', 'IN_BUS'],
-    [173, 17, 0, 'phromthep', 'MOTORCYCLING'],
-    [173, 19, 30, 'phuket', 'MOTORCYCLING'],
-    [174, 9, 0, 'chumphon', 'IN_PASSENGER_VEHICLE'],
-    [175, 9, 0, 'home', 'IN_PASSENGER_VEHICLE'],
-  ],
-};
 
 /** Speeds in km/h, the second one for trips of more than 60 km. */
 const KMH = {
@@ -182,12 +82,12 @@ const at = (lat, lng) =>
 const wrap = (lat, lng) => (isIos ? at(lat, lng) : { latLng: at(lat, lng) });
 const number = (n) => (isIos ? n.toFixed(6) : n);
 
-/** The segments of one cycle that starts at `origin`, a Monday. */
+/** The segments of one run of the plan that starts at `origin`. */
 function buildCycle(origin) {
   const segments = [];
   const track = [];
   let now = origin;
-  let here = 'home';
+  let here = plan.home;
 
   const span = (start, end, offset) => ({
     startTime: stamp(start, offset),
@@ -219,7 +119,7 @@ function buildCycle(origin) {
         },
       },
     });
-    for (let t = now; t < end; t += 60 * MINUTE)
+    for (let t = now; t < end; t += plan.stayMinutes * MINUTE)
       track.push([t, lat + (random() - 0.5) * 2e-4, lng + (random() - 0.5) * 2e-4, offset]);
     now = end;
   };
@@ -268,80 +168,11 @@ function buildCycle(origin) {
     now += 40 * MINUTE;
     here = at;
   };
-  /** The eyes, the nose, and the mouth of the bear. A recorded way there would cross the face. */
-  const draw = (part, type, end = part) => {
-    appear(part);
-    go(end, type, part);
-    appear('home');
+  /** Leaves out everything up to that time, as when Timeline was off for months. */
+  const skipUntil = (day, hour) => {
+    now = origin + (day * 24 + hour) * 60 * MINUTE;
   };
-
-  // These four run along the outline of the bear.
-  const modes = ['MOTORCYCLING', 'IN_BUS', 'IN_PASSENGER_VEHICLE', 'CYCLING'];
-  const workday = (day) => {
-    const mode = modes[Math.floor(random() * modes.length)];
-    stayUntil(day, 8, 0);
-    go('work', mode);
-    stayUntil(day, 12, 10);
-    go('lunch', 'WALKING');
-    stayUntil(day, 13, 0);
-    go('work', 'WALKING');
-    stayUntil(day, 18, 10);
-    if (random() < 0.4) {
-      go('gym', mode);
-      stayUntil(day, 20, 0);
-    }
-    go('home', mode);
-  };
-  /** One of six days off, each a part of the bear or a trip that stays out of it. */
-  const dayOff = [
-    (day) => {
-      stayUntil(day, 6, 30);
-      go('home', 'CYCLING', 'outline');
-    },
-    (day) => {
-      stayUntil(day, 6, 30);
-      draw('leftEye', 'RUNNING');
-      stayUntil(day, 16, 30);
-      draw('rightEye', 'RUNNING');
-    },
-    (day) => {
-      stayUntil(day, 9, 0);
-      go('cafe', 'CYCLING');
-      stayUntil(day, 13, 0);
-      go('home', 'CYCLING');
-    },
-    (day) => {
-      stayUntil(day, 6, 30);
-      draw('nose', 'RUNNING');
-      stayUntil(day, 16, 30);
-      draw('mouth', 'WALKING', 'mouthEnd');
-    },
-    (day) => {
-      stayUntil(day, 9, 0);
-      go('mrt', 'MOTORCYCLING');
-      go('watPho', 'IN_SUBWAY');
-      stayUntil(day, 13, 0);
-      go('sathorn', 'IN_FERRY');
-      stayUntil(day, 17, 0);
-      go('home', 'IN_BUS');
-    },
-    () => {},
-  ];
-
-  for (let day = 0; day < DAYS; day++) {
-    if (JOURNEYS[day]) {
-      for (const [on, hour, minute, to, type] of JOURNEYS[day]) {
-        stayUntil(on, hour, minute);
-        go(to, type);
-        day = on;
-      }
-    } else if (day % 7 >= 5) {
-      dayOff[(Math.floor(day / 7) % 3) * 2 + (day % 7) - 5](day);
-    } else {
-      workday(day);
-    }
-  }
-  stayUntil(DAYS, 0);
+  plan.record({ stayUntil, go, appear, skipUntil, random });
 
   const blocks = [];
   const width = 120 * MINUTE;
@@ -366,8 +197,8 @@ function buildCycle(origin) {
   return [...segments, ...paths].sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
 }
 
-await mkdir(dirname(options.out), { recursive: true });
-const file = createWriteStream(options.out);
+await mkdir(dirname(out), { recursive: true });
+const file = createWriteStream(out);
 let bytes = 0;
 const write = async (text) => {
   bytes += Buffer.byteLength(text);
@@ -375,13 +206,13 @@ const write = async (text) => {
 };
 await write(isIos ? '[' : '{"semanticSegments":[');
 const indent = Number(options.mb) > 0 ? 2 : 0;
-const cycle = DAYS * 24 * 60 * MINUTE;
+const cycle = plan.days * 24 * 60 * MINUTE;
 let count = 0;
 // Large files repeat the cycle backwards in time so that they always end on the same day.
 const cycles = [];
 let size = 0;
 do {
-  const text = buildCycle(Date.parse('2026-01-05T00:00:00+07:00') - cycles.length * cycle)
+  const text = buildCycle(Date.parse(plan.start) - cycles.length * cycle)
     .map((segment) => (count++, JSON.stringify(segment, null, indent)))
     .join(',\n');
   size += Buffer.byteLength(text);
@@ -390,4 +221,4 @@ do {
 await write(cycles.reverse().join(',\n'));
 await write(isIos ? ']' : '],"rawSignals":[],"userLocationProfile":{}}');
 await new Promise((resolve) => file.end(resolve));
-console.log(options.out, `${(bytes / 1e6).toFixed(1)} MB`, `${count} segments`);
+console.log(out, `${(bytes / 1e6).toFixed(1)} MB`, `${count} segments`);

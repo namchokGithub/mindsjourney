@@ -89,13 +89,13 @@ pnpm relief        # Download the relief for the Geo style, about 0.5 GB (macOS,
 pnpm satellite     # Download the pictures for the Satellite style, about 2 GB (macOS, needs cwebp)
 pnpm streets       # Download the OpenStreetMap extract of Thailand, about 0.3 GB, and rebuild the roads (Node 24)
 pnpm places        # Rebuild the places of interest from the same extract (Node 24)
-pnpm sample-data   # Rebuild the synthetic sample in public/sample/
+pnpm sample-data   # Rebuild the two synthetic samples in public/sample/
 pnpm sample-routes # Find the routes of the sample again after a change in scripts/sample-places.mjs (network, Node 24)
 ```
 
 - `/vehicle-preview.html` in `pnpm dev` shows all 3D vehicle models. Drag to turn them. Add `?turn=130`, `?span=200` (real size), or `?ground=geo`.
 - `/guide.html` is the feature guide in English, also in the build. `FEATURE_GUIDE.md` has the same content in Thai. Change both together.
-- `node scripts/build-sample.mjs --out FILE --format ios` writes an iOS export. Add `--mb 100` for a large file. Write test files outside the repository.
+- `node scripts/build-sample.mjs --out FILE --format ios` writes an iOS export. `--sample years` takes the larger sample. Add `--mb 100` for a large file. Write test files outside the repository.
 
 - Use existing project scripts, tooling, package manager, and lockfile conventions.
 - Respect project-specific testing and command restrictions.
@@ -108,7 +108,7 @@ mindsjourney/
   scripts/          # Map data and synthetic sample generators
   public/map/       # Generated map data. Edit only LICENSES.md by hand.
   public/images/    # Logo and its animation, app icons, and map style previews
-  public/sample/    # Generated synthetic Timeline export
+  public/sample/    # Generated synthetic Timeline exports
   src/
     domain/         # Types, geometry, hidden ground, time and search helpers
     parser/         # Streaming parser for Android and iOS exports

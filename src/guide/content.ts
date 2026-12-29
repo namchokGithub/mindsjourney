@@ -43,7 +43,7 @@ export const sections: Section[] = [
           },
           {
             name: 'Try sample data',
-            text: 'Shows the app without a file of your own. The sample has trips in Thailand, Japan, South Korea, the United Kingdom, and the United States.',
+            text: 'Shows the app without a file of your own. Choose 6 months, with Bangkok, drives through Thailand, and 4 other countries, or 5 years, with every region of Thailand and 8 countries on 6 continents. Two of the five years have only one month of data.',
           },
           {
             name: 'Files',

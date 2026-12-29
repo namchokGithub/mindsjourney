@@ -105,7 +105,10 @@ const [countries, cities] = await Promise.all([
 ]);
 
 // ISO_A2 is -99 for France and Norway. ISO_A2_EH is not, but a few territories have neither.
-const codeOf = ({ ISO_A2_EH, ADM0_A3 }) => (ISO_A2_EH === '-99' ? ADM0_A3 : ISO_A2_EH);
+// Two territories have the code of Australia, and every code must belong to one entry.
+const SHARED_CODES = new Set(['IOA', 'ATC']);
+const codeOf = ({ ISO_A2_EH, ADM0_A3 }) =>
+  ISO_A2_EH === '-99' || SHARED_CODES.has(ADM0_A3) ? ADM0_A3 : ISO_A2_EH;
 const rings = [];
 const countryList = countries.features.map(({ properties, geometry }) => {
   const polygons = geometry.type === 'MultiPolygon' ? geometry.coordinates : [geometry.coordinates];
@@ -217,4 +220,4 @@ const regionPack = new Uint8Array(4 + regionNames.length + regionLines.length);
 new DataView(regionPack.buffer).setUint32(0, regionNames.length);
 regionPack.set(regionNames, 4);
 regionPack.set(regionLines, 4 + regionNames.length);
-await save('regions-world-1.pack', regionPack);
+await save('regions-world-2.pack', regionPack);

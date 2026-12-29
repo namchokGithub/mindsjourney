@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { decodeRegionPack } from './region-lookup';
 
-const file = readFileSync(new URL('../../public/map/regions-world-1.pack', import.meta.url));
+const file = readFileSync(new URL('../../public/map/regions-world-2.pack', import.meta.url));
 const { countries, regionAt } = decodeRegionPack(new Uint8Array(file).buffer);
 const countryOf = (code: string) => countries.find((country) => country.code === code)!;
 

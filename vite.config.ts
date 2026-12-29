@@ -101,8 +101,8 @@ export default defineConfig({
           '**/*.{js,css,html,svg,woff2,bin,json,webp}',
           'images/{favicon.ico,mindsjourney-64x64.png,mindsjourney-128x128.png}',
         ],
-        // The pictures of the feature guide load when someone opens it, not with the app.
-        globIgnores: [`${GUIDE_PICTURES}/**`],
+        // These load when someone asks for them, not with the app.
+        globIgnores: [`${GUIDE_PICTURES}/**`, 'sample/Timeline-5-years.json'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },
     }),

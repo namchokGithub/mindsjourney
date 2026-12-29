@@ -4,15 +4,20 @@ import { reloadView } from '@/view/store';
 
 const importFiles = (files: Iterable<File>) => startImport([...files], reloadView);
 
-const SAMPLE_NAME = 'Sample Timeline.json';
+export const SAMPLES = {
+  months: { path: 'Timeline.json', fileName: 'Sample Timeline.json' },
+  years: { path: 'Timeline-5-years.json', fileName: 'Sample Timeline 5 years.json' },
+};
+export type SampleName = keyof typeof SAMPLES;
 
-export async function importSample() {
+export async function importSample(name: SampleName) {
+  const { path, fileName } = SAMPLES[name];
   try {
-    const response = await fetch(`${import.meta.env.BASE_URL}sample/Timeline.json`);
+    const response = await fetch(`${import.meta.env.BASE_URL}sample/${path}`);
     if (!response.ok) throw new Error(`The sample is missing (${response.status})`);
-    importFiles([new File([await response.blob()], SAMPLE_NAME)]);
+    importFiles([new File([await response.blob()], fileName)]);
   } catch {
-    failImport(SAMPLE_NAME, 'download');
+    failImport(fileName, 'download');
   }
 }
 

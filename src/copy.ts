@@ -24,6 +24,8 @@ import type {
   Tone,
 } from '@/share/card';
 
+import type { SampleName } from '@/ui/use-file-import';
+
 /** Every text in the interface. Replace this file to translate the app. */
 export const copy = {
   appName: 'MindsJourney',
@@ -34,6 +36,16 @@ export const copy = {
     choose: 'Choose Timeline file',
     drop: 'or drop it anywhere on this page',
     sample: 'Try sample data',
+    samples: {
+      months: {
+        name: '6 months',
+        hint: 'Everyday trips in Bangkok, drives through Thailand, and 4 other countries. January to July 2026.',
+      },
+      years: {
+        name: '5 years',
+        hint: 'All over Bangkok, every region of Thailand, and 8 countries on 6 continents. 2023 to 2025, and one month each in 2021 and 2022.',
+      },
+    } satisfies Record<SampleName, { name: string; hint: string }>,
   },
   tour: {
     open: 'Show the tour',

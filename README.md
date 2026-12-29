@@ -47,7 +47,7 @@ The workflow sets `SITE_URL` to the address of the site. Chat apps need it to sh
    - On iPhone, open Google Maps, tap your picture, then **Your Timeline**, **Settings**, **Location & Privacy**, and **Export Timeline data**.
 2. Drop the JSON file on the page.
 
-Old Google Takeout files are not supported. To look around first, choose **Try sample data**. The sample is synthetic.
+Old Google Takeout files are not supported. To look around first, choose **Try sample data**. It offers half a year or five years, both synthetic.
 
 ## Know the limits
 

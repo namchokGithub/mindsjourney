@@ -26,6 +26,11 @@ describe('place lookup on the bundled map', () => {
     if (city) expect(result.nearestCity).toBe(city);
   });
 
+  it('has one country for every code', () => {
+    expect(new Set(countries.map(({ code }) => code)).size).toBe(countries.length);
+    expect(countries.find(({ code }) => code === 'AU')?.name).toBe('Australia');
+  });
+
   it('finds nothing in the open sea', () => {
     expect(lookup({ lat: 0, lng: -150 })).toEqual({ countryCode: null, nearestCity: null });
   });
