@@ -311,7 +311,7 @@ export const sections: Section[] = [
           },
           {
             name: 'Hide home and work',
-            text: 'Pictures follow the same switch as the map. Links always hide home and work.',
+            text: 'Pictures follow the same switch as the map. Links always hide home and work, at the distance you chose.',
           },
         ],
         pictures: [
@@ -365,7 +365,7 @@ export const sections: Section[] = [
           },
           {
             name: 'Hide home and work',
-            text: 'The map and the Journey Recap leave out about 500 m around them. It is on at first, and you can turn it off in Map settings. Your statistics stay complete. It needs a file that marks your home or work.',
+            text: 'The map and the Journey Recap leave out the area around them. Choose 500 m, 1 km, 2 km, 4 km, or 8 km. It starts at 2 km. You can change the distance or turn it off in Map settings. Your statistics stay complete. It needs a file that marks your home or work.',
           },
           {
             name: 'Nobody watches',

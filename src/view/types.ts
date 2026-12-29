@@ -1,3 +1,4 @@
+import type { HiddenCircle, HiddenRadiusKm } from '@/domain/hidden-ground';
 import type { Overlap } from '@/timeline/find-conflicts';
 import type { Cap } from '@/domain/geo';
 import type { DayRange, EpochMs, LatLng, PlaceKind, TransportMode } from '@/domain/types';
@@ -98,14 +99,14 @@ export type JourneyView = {
   /** The ground around home and work is cut out of everything above. */
   isHiding: boolean;
   /**
-   * The middles of the circles around home and work of all files, also when the range or the shown
+   * The circles around home and work of all files, also when the range or the shown
    * file has no visit there. Known also while nothing is hidden, because a link always hides them.
    */
-  hiddenCenters: LatLng[];
+  hiddenCircles: HiddenCircle[];
 };
 
 /** Whether home and work are hidden. `salt` decides where the hidden circles lie. */
-export type HidingChoice = { isOn: boolean; salt: string };
+export type HidingChoice = { isOn: boolean; salt: string; radiusKm: HiddenRadiusKm };
 
 export type ViewRequest = {
   kind: 'view';

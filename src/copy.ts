@@ -682,11 +682,13 @@ export const copy = {
   },
   hide: {
     name: 'Hide home and work',
-    on: 'Cuts about 500 m around them out of the map and the Journey Recap. Your numbers stay complete.',
+    on: (radius: string) =>
+      `Cuts about ${radius} around them out of the map and the Journey Recap. Your numbers stay complete.`,
+    radius: 'Distance around home and work',
     off: 'The map and the Journey Recap can show where you live or work.',
     unknown: 'Your file marks no home or work, so nothing is hidden. Check the ends of the routes.',
-    notice:
-      'Home and work are hidden on the map, so routes stop about 500 m before them. You can change this in Map settings.',
+    notice: (radius: string) =>
+      `Home and work are hidden on the map, so routes stop about ${radius} before them. You can change this in Map settings.`,
     show: 'Show them',
     keep: 'Keep hidden',
   },

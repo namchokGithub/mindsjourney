@@ -1,5 +1,5 @@
 import { DEFAULT_RANGE_DAYS, clipRanges, lastDays } from '@/domain/day-ranges';
-import { type PrivatePlace, findHiddenCenters } from '@/domain/hidden-ground';
+import { type PrivatePlace, findHiddenCircles } from '@/domain/hidden-ground';
 import type { DayRange, Timeline } from '@/domain/types';
 import { type RegionMap, decodeRegionPack } from '@/places/region-lookup';
 import { database } from '@/storage/database';
@@ -59,7 +59,7 @@ async function respondWithView({ id, reload, range, hiddenModes, hiding }: ViewR
     extent &&
     buildView(cache.timeline, cache.track, fitRange(range, extent), hiddenModes, {
       isOn: hiding.isOn,
-      centers: findHiddenCenters(cache.privatePlaces, hiding.salt),
+      circles: findHiddenCircles(cache.privatePlaces, hiding.salt, hiding.radiusKm),
     });
   const response: ViewResponse = { kind: 'view', id, extent, view };
   const transfer = view
@@ -94,8 +94,8 @@ async function respondWithDays({ id }: DaysRequest) {
 
 async function respondWithRecords({ id, hiding }: RecordsRequest) {
   cache ??= await readTimeline();
-  const centers = findHiddenCenters(cache.privatePlaces, hiding.salt);
-  const records = findRecords(cache.timeline, hiding.isOn ? centers : []);
+  const circles = findHiddenCircles(cache.privatePlaces, hiding.salt, hiding.radiusKm);
+  const records = findRecords(cache.timeline, hiding.isOn ? circles : []);
   self.postMessage({ kind: 'records', id, records } satisfies RecordsResponse);
 }
 

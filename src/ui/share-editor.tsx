@@ -43,6 +43,7 @@ import {
   ToolLabel,
   type ToolName,
 } from './share-tools';
+import { formatRadius } from './format';
 import { HideSwitch } from './hide-switch';
 
 const MINUTES_PER_DAY = 1440;
@@ -122,6 +123,7 @@ export default function ShareEditor({
   const [ratio, setRatio] = useState<Ratio>('4:5');
   const [isBusiestOnly, setIsBusiestOnly] = useState(false);
   const isHiding = useViewStore((state) => state.isHiding);
+  const radiusKm = useViewStore((state) => state.hiddenRadiusKm);
   const [hasOutlines, setHasOutlines] = useState(false);
   const [outlines, setOutlines] = useState<Outlines | null>(null);
   const [chosen, setChosen] = useState<FigureName[]>(
@@ -135,7 +137,7 @@ export default function ShareEditor({
   const busiest = useMemo(() => (trip ? null : findBusiestPlace(view.places)), [view, trip]);
   const around = isBusiestOnly && busiest ? busiest.at : null;
   const whole = useMemo(() => selectSubject(view, { trip, around }), [view, trip, around]);
-  const hidden = useMemo(() => hidePlaces(whole, view.hiddenCenters), [whole, view]);
+  const hidden = useMemo(() => hidePlaces(whole, view.hiddenCircles), [whole, view]);
   const subject = isHiding ? hidden : whole;
   const isTrip = trip !== null;
   const allFacts = useMemo(() => findFacts(view, whole.items, isTrip), [view, whole, isTrip]);
@@ -232,11 +234,11 @@ export default function ShareEditor({
     ? copy.share.allHidden
     : copy.share.empty;
   const subtitle = trip ? copy.share.trip(texts.title) : copy.share.range(texts.title);
-  const privacy = !isHiding ? 'exposed' : view.hiddenCenters.length === 0 ? 'unknown' : 'hidden';
+  const privacy = !isHiding ? 'exposed' : view.hiddenCircles.length === 0 ? 'unknown' : 'hidden';
   const hideHint = {
     exposed: copy.hide.off,
     unknown: copy.hide.unknown,
-    hidden: copy.hide.on,
+    hidden: copy.hide.on(formatRadius(radiusKm)),
   }[privacy];
   const isSafe = privacy === 'hidden';
   const PrivacyIcon = isSafe ? ShieldCheck : ShieldAlert;
@@ -346,7 +348,7 @@ export default function ShareEditor({
                     <LinkPanel
                       shared={shared}
                       hint={
-                        view.hiddenCenters.length === 0 ? copy.hide.unknown : copy.share.link.hidden
+                        view.hiddenCircles.length === 0 ? copy.hide.unknown : copy.share.link.hidden
                       }
                       // The picture can show home when the user chose so, but not next to a link.
                       makePicture={isHiding ? () => makeFile('png') : null}

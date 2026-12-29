@@ -1,5 +1,5 @@
 import { type Cap, EARTH_RADIUS_KM, capOf, haversineKm, mergeCaps, toUnit } from '@/domain/geo';
-import { type PrivatePlace, HIDDEN_KM } from '@/domain/hidden-ground';
+import type { HiddenCircle, PrivatePlace } from '@/domain/hidden-ground';
 import { inRange, localDay } from '@/domain/time';
 import type { DayRange, LatLng, Leg, Timeline, TransportMode, Visit } from '@/domain/types';
 import { computeStatistics } from '@/statistics/compute-statistics';
@@ -8,7 +8,7 @@ import { buildSchedule } from '@/timeline/build-schedule';
 import { buildExplored, findGround, measureKm2 } from './build-explored';
 import { buildFlows } from './build-flows';
 import { buildSegments } from './build-segments';
-import { hiddenCenterAt, hideLegs } from './hide-legs';
+import { circleAt, hideLegs } from './hide-legs';
 import type { JourneyItem, JourneyView, LegEnd, PlaceSummary } from './types';
 
 /** Large places such as airports have their center far from where a trip starts. */
@@ -81,11 +81,11 @@ export function linkLegEnds(items: JourneyItem[], places: PlaceSummary[]) {
 }
 
 /** Moves every place and trip end in a hidden circle to its middle. */
-export function hideEnds(items: JourneyItem[], places: PlaceSummary[], centers: LatLng[]) {
-  const hide = (at: LatLng) => hiddenCenterAt(at, centers) ?? at;
+export function hideEnds(items: JourneyItem[], places: PlaceSummary[], circles: HiddenCircle[]) {
+  const hide = (at: LatLng) => circleAt(at, circles)?.center ?? at;
   for (const place of places) {
-    const center = hiddenCenterAt(place.at, centers);
-    if (center) Object.assign(place, { at: center, isHidden: true });
+    const circle = circleAt(place.at, circles);
+    if (circle) Object.assign(place, { at: circle.center, isHidden: true });
   }
   for (const item of items) {
     if (item.kind !== 'leg') continue;
@@ -94,10 +94,13 @@ export function hideEnds(items: JourneyItem[], places: PlaceSummary[], centers: 
   }
 }
 
-/** What may not show on the map. The centers are known also while nothing is hidden. */
-export type Hiding = { isOn: boolean; centers: LatLng[] };
+/** What may not show on the map. The circles are known also while nothing is hidden. */
+export type Hiding = { isOn: boolean; circles: HiddenCircle[] };
 
-const HIDDEN_RADIUS = HIDDEN_KM / EARTH_RADIUS_KM;
+const capOfCircle = ({ center, radiusKm }: HiddenCircle): Cap => ({
+  center: toUnit(center.lat, center.lng),
+  radius: radiusKm / EARTH_RADIUS_KM,
+});
 
 /**
  * Expects a resolved timeline and the track of its path blocks.
@@ -110,7 +113,7 @@ export function buildView(
   track: PointTrack,
   range: DayRange,
   hiddenModes: TransportMode[],
-  hiding: Hiding = { isOn: false, centers: [] },
+  hiding: Hiding = { isOn: false, circles: [] },
 ): JourneyView {
   const visits = timeline.visits.filter(
     (visit) => visit.level === 0 && inRange(range, visit.start, visit.utcOffsetMinutes),
@@ -120,12 +123,12 @@ export function buildView(
       !hiddenModes.includes(activity.mode) &&
       inRange(range, activity.start, activity.utcOffsetMinutes),
   );
-  const hidden = hiding.isOn ? hiding.centers : [];
+  const hidden = hiding.isOn ? hiding.circles : [];
   const wholeLegs = buildLegs(activities, track);
   const legs = hideLegs(wholeLegs, hidden);
-  const hiddenCap = (at: LatLng): Cap => {
-    const { lat, lng } = hiddenCenterAt(at, hidden) ?? at;
-    return { center: toUnit(lat, lng), radius: HIDDEN_RADIUS };
+  const capAt = (at: LatLng): Cap => {
+    const circle = circleAt(at, hidden);
+    return circle ? capOfCircle(circle) : { center: toUnit(at.lat, at.lng), radius: 0 };
   };
   const legItems = legs.map((leg, i): JourneyItem => ({
     kind: 'leg',
@@ -134,25 +137,21 @@ export function buildView(
     end: leg.end,
     utcOffsetMinutes: leg.utcOffsetMinutes,
     distanceMeters: leg.distanceMeters,
-    cap: legCap(leg) ?? hiddenCap(activities[i].from),
+    cap: legCap(leg) ?? capAt(activities[i].from),
     from: { at: activities[i].from, placeKey: null },
     to: { at: activities[i].to, placeKey: null },
   }));
   const items = [
     ...legItems,
-    ...visits.map((visit): JourneyItem => {
-      const center = hiddenCenterAt(visit.at, hidden);
-      const { lat, lng } = center ?? visit.at;
-      return {
-        kind: 'visit',
-        placeKey: visit.placeKey,
-        start: visit.start,
-        end: visit.end,
-        utcOffsetMinutes: visit.utcOffsetMinutes,
-        cap: { center: toUnit(lat, lng), radius: center ? HIDDEN_RADIUS : 0 },
-        isHidden: center !== null,
-      };
-    }),
+    ...visits.map((visit): JourneyItem => ({
+      kind: 'visit',
+      placeKey: visit.placeKey,
+      start: visit.start,
+      end: visit.end,
+      utcOffsetMinutes: visit.utcOffsetMinutes,
+      cap: capAt(visit.at),
+      isHidden: circleAt(visit.at, hidden) !== null,
+    })),
   ].sort((a, b) => a.start - b.start || a.end - b.end);
   const places = summarizePlaces(visits);
   linkLegEnds(items, places);
@@ -189,6 +188,6 @@ export function buildView(
       null,
     ),
     isHiding: hiding.isOn,
-    hiddenCenters: hiding.centers,
+    hiddenCircles: hiding.circles,
   };
 }

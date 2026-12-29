@@ -148,3 +148,5 @@ export function placeName(
   }
   return country || `${place.at.lat.toFixed(3)}, ${place.at.lng.toFixed(3)}`;
 }
+
+export const formatRadius = (km: number) => (km < 1 ? `${km * 1000} m` : `${km} km`);

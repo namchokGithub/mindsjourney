@@ -1,5 +1,6 @@
 import { localDay } from '@/domain/time';
-import type { DayRange, LatLng, Timeline } from '@/domain/types';
+import type { HiddenCircle } from '@/domain/hidden-ground';
+import type { DayRange, Timeline } from '@/domain/types';
 import { hideEnds, linkLegEnds, summarizePlaces } from './build-view';
 import { type Trip, findTrips } from './trips';
 import type { JourneyItem, NameablePlace, PlaceSummary } from './types';
@@ -23,10 +24,10 @@ export type Records = {
 const NO_CAP: JourneyItem['cap'] = { center: [1, 0, 0], radius: 0 };
 
 /**
- * Looks at the whole timeline with all transport modes, whatever the view shows. `hidden` holds the
- * middles of the circles that no position may be in.
+ * Looks at the whole timeline with all transport modes, whatever the view shows. No position may be
+ * in one of the `hidden` circles.
  */
-export function findRecords(timeline: Timeline, hidden: LatLng[] = []): Records {
+export function findRecords(timeline: Timeline, hidden: HiddenCircle[] = []): Records {
   const visits = timeline.visits.filter(({ level }) => level === 0);
   const items = [
     ...timeline.activities.map((activity): JourneyItem => ({

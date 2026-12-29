@@ -16,7 +16,7 @@ import {
   type StyleName,
   buildCard,
 } from './card';
-import { HIDDEN_KM, findHiddenCenters } from '@/domain/hidden-ground';
+import { findHiddenCircles } from '@/domain/hidden-ground';
 import { hidePlaces } from './hide-places';
 import { createOutlines } from './outlines';
 import { type RouteLine, computeFigures, findBusiestPlace, selectSubject } from './route';
@@ -27,6 +27,7 @@ const range = { fromDay: day, toDay: day };
 const HOME: LatLng = { lat: 10, lng: 20 };
 const MALL: LatLng = { lat: 10.1, lng: 20.1 };
 const FAR: LatLng = { lat: 14, lng: 24 };
+const HIDDEN_KM = 0.5;
 const whole = { trip: null, around: null };
 
 const visits = [
@@ -121,7 +122,7 @@ describe('hidePlaces', () => {
   const hide = (lines: RouteLine[], salt = 'a') =>
     hidePlaces(
       { items: [], lines, stops: [HOME, MALL], modes: [] },
-      findHiddenCenters([home], salt),
+      findHiddenCircles([home], salt, HIDDEN_KM),
     );
 
   it('knows a home that has no visit in the date range', () => {
@@ -131,7 +132,10 @@ describe('hidePlaces', () => {
 
   it('leaves no point near the place, for any salt', () => {
     for (let i = 0; i < 50; i++) {
-      const { lines, stops } = hidePlaces(subject, findHiddenCenters([home], `salt ${i}`));
+      const { lines, stops } = hidePlaces(
+        subject,
+        findHiddenCircles([home], `salt ${i}`, HIDDEN_KM),
+      );
       const distances = lines.flatMap(({ points }) => points.map((point) => kmTo(HOME, point)));
       expect(Math.min(...distances)).toBeGreaterThan(HIDDEN_KM - 0.26);
       expect(stops).not.toContain(HOME);

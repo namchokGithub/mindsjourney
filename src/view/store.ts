@@ -2,11 +2,12 @@ import type { Overlap } from '@/timeline/find-conflicts';
 import { create } from 'zustand';
 import { DEFAULT_RANGE_DAYS, clipRanges, joinRanges, lastDays } from '@/domain/day-ranges';
 import type { DayRange, TransportMode } from '@/domain/types';
+import { DEFAULT_HIDDEN_RADIUS_KM, type HiddenRadiusKm } from '@/domain/hidden-ground';
 import { sendPlayback } from '@/playback/store';
 import { durationOf } from '@/timeline/build-schedule';
 import type { Statistics } from '@/statistics/compute-statistics';
 import type { JourneyDay } from '@/statistics/journey-days';
-import { readHiding, readSalt, saveHiding } from './saved-hiding';
+import { readHiding, readRadiusKm, readSalt, saveHiding, saveRadiusKm } from './saved-hiding';
 import { readSavedRange, saveRange } from './saved-range';
 import type { Records } from './find-records';
 import type { Progress } from './measure-progress';
@@ -20,6 +21,7 @@ import type {
   OverlapsResponse,
   ProgressRequest,
   ProgressResponse,
+  HidingChoice,
   RecordsRequest,
   RecordsResponse,
   TotalsRequest,
@@ -58,6 +60,8 @@ type ViewState = {
   hiddenModes: TransportMode[];
   /** Home and work do not show on the map. The view follows a moment later. */
   isHiding: boolean;
+  /** How far around them. A link uses it also while `isHiding` is off. */
+  hiddenRadiusKm: HiddenRadiusKm;
   selection: Selection | null;
   /** The totals that arrived last for the comparison. */
   compared: { ranges: DayRange[]; totals: Statistics[] } | null;
@@ -83,6 +87,7 @@ export const useViewStore = create<ViewState>(() => ({
   range: null,
   hiddenModes: [],
   isHiding: true,
+  hiddenRadiusKm: DEFAULT_HIDDEN_RADIUS_KM,
   selection: null,
   compared: null,
   newGround: null,
@@ -176,7 +181,10 @@ function post(
   worker.postMessage(message);
 }
 
-const hidingChoice = () => ({ isOn: useViewStore.getState().isHiding, salt: readSalt() });
+function hidingChoice(): HidingChoice {
+  const { isHiding, hiddenRadiusKm } = useViewStore.getState();
+  return { isOn: isHiding, salt: readSalt(), radiusKm: hiddenRadiusKm };
+}
 
 function request(message: Pick<ViewRequest, 'reload' | 'range'>) {
   const { hiddenModes } = useViewStore.getState();
@@ -227,7 +235,7 @@ function reload(range: DayRange | null) {
 
 /** Call when the app starts. Shows the same dates as before a reload of the page. */
 export function startView() {
-  useViewStore.setState({ isHiding: readHiding() });
+  useViewStore.setState({ isHiding: readHiding(), hiddenRadiusKm: readRadiusKm() });
   reload(readSavedRange());
 }
 
@@ -286,13 +294,11 @@ export function hideModes(hiddenModes: TransportMode[]) {
   if (view) request({ reload: false, range });
 }
 
-/** Shows or hides home and work. What the user looks at and the playback stay. */
-export function setHiding(isHiding: boolean) {
-  const { view, range, isUpdating } = useViewStore.getState();
-  saveHiding(isHiding);
+/** What the user looks at and the playback stay. */
+function changeHiding(change: Partial<Pick<ViewState, 'isHiding' | 'hiddenRadiusKm'>>) {
+  const { view, range, isUpdating, selection } = useViewStore.getState();
   // The records hold positions too.
-  const { selection } = useViewStore.getState();
-  useViewStore.setState({ isHiding, records: null });
+  useViewStore.setState({ ...change, records: null });
   if (selection?.kind === 'records') requestRecords();
   else latestRecordsId++;
   if (!view) return;
@@ -300,6 +306,17 @@ export function setHiding(isHiding: boolean) {
   const isSame = !isUpdating || latestId === sameViewId;
   request({ reload: false, range });
   if (isSame) sameViewId = latestId;
+}
+
+/** Shows or hides home and work. */
+export function setHiding(isHiding: boolean) {
+  saveHiding(isHiding);
+  changeHiding({ isHiding });
+}
+
+export function setHiddenRadius(hiddenRadiusKm: HiddenRadiusKm) {
+  saveRadiusKm(hiddenRadiusKm);
+  changeHiding({ hiddenRadiusKm });
 }
 
 export const selectPlace = (placeKey: string) =>

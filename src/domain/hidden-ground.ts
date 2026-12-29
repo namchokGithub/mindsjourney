@@ -1,14 +1,21 @@
 import { EARTH_RADIUS_KM } from './geo';
 import type { EpochMs, LatLng } from './types';
 
-export const HIDDEN_KM = 0.5;
-/** How far the hidden circle is from the place, so that its middle does not give the place away. */
-const MIN_SHIFT_KM = 0.1;
-export const MAX_SHIFT_KM = 0.25;
+/** What the user can choose. */
+export const HIDDEN_RADII_KM = [0.5, 1, 2, 4, 8] as const;
+export type HiddenRadiusKm = (typeof HIDDEN_RADII_KM)[number];
+export const DEFAULT_HIDDEN_RADIUS_KM: HiddenRadiusKm = 2;
+/**
+ * How far the hidden circle is from the place, as a share of its radius, so that its middle does not
+ * give the place away.
+ */
+const MIN_SHIFT = 0.2;
+const MAX_SHIFT = 0.5;
 
 const KM_PER_DEGREE = (EARTH_RADIUS_KM * Math.PI) / 180;
 
 export type PrivatePlace = { placeKey: string; at: LatLng };
+export type HiddenCircle = { center: LatLng; radiusKm: number };
 /** `points` holds longitude, latitude pairs, with one time each. */
 export type TimedLine = { isEstimated: boolean; points: [number, number][]; times: EpochMs[] };
 type Km = [number, number];
@@ -39,11 +46,11 @@ function flatten(origin: LatLng) {
 }
 
 /** The parts of the way from `a` to `b` outside the circle around zero, as shares of the way. */
-function outsideParts([ax, ay]: Km, [bx, by]: Km): [number, number][] {
+function outsideParts([ax, ay]: Km, [bx, by]: Km, radiusKm: number): [number, number][] {
   const [dx, dy] = [bx - ax, by - ay];
   const a = dx * dx + dy * dy;
   const b = ax * dx + ay * dy;
-  const c = ax * ax + ay * ay - HIDDEN_KM ** 2;
+  const c = ax * ax + ay * ay - radiusKm ** 2;
   if (a === 0) return c > 0 ? [[0, 1]] : [];
   const root = b * b - a * c;
   if (root <= 0) return [[0, 1]];
@@ -61,33 +68,45 @@ export function kmBetween(a: LatLng, b: LatLng): number {
   return Math.hypot(x, y);
 }
 
+export const isInCircle = (at: LatLng, { center, radiusKm }: HiddenCircle): boolean =>
+  kmBetween(center, at) < radiusKm;
+
 /**
- * The middles of the hidden circles. They are the same each time with the same `salt`, because
- * several circles around one place would narrow it down. For the same reason a place that lies well
+ * The circles to hide. They are the same each time with the same `salt` and radius, because several
+ * circles around one place would narrow it down. Each radius has its own direction. With the same
+ * one, two radii would point at the place. For the same reason a place that lies well
  * inside the circle of an earlier one gets none of its own: a home without a place id has a new key
  * for each visit.
  */
-export function findHiddenCenters(places: PrivatePlace[], salt: string): LatLng[] {
-  const centers: LatLng[] = [];
+export function findHiddenCircles(
+  places: PrivatePlace[],
+  salt: string,
+  radiusKm: number,
+): HiddenCircle[] {
+  const circles: HiddenCircle[] = [];
   for (const { placeKey, at } of places) {
-    if (centers.some((center) => kmBetween(center, at) < HIDDEN_KM - MIN_SHIFT_KM)) continue;
-    const angle = hash(`${salt} angle ${placeKey}`) * 2 * Math.PI;
-    const shift = MIN_SHIFT_KM + hash(`${salt} shift ${placeKey}`) * (MAX_SHIFT_KM - MIN_SHIFT_KM);
+    if (circles.some(({ center }) => kmBetween(center, at) < radiusKm * (1 - MIN_SHIFT))) continue;
+    const angle = hash(`${salt} ${radiusKm} angle ${placeKey}`) * 2 * Math.PI;
+    const share = hash(`${salt} ${radiusKm} shift ${placeKey}`);
+    const shift = radiusKm * (MIN_SHIFT + share * (MAX_SHIFT - MIN_SHIFT));
     const [lng, lat] = flatten(at).toPoint([Math.cos(angle) * shift, Math.sin(angle) * shift]);
-    centers.push({ lat, lng });
+    circles.push({ center: { lat, lng }, radiusKm });
   }
-  return centers;
+  return circles;
 }
 
 /** The parts of the line outside the circle. */
-export function hideInLine<Line extends TimedLine>(line: Line, center: LatLng): Line[] {
+export function hideInLine<Line extends TimedLine>(
+  line: Line,
+  { center, radiusKm }: HiddenCircle,
+): Line[] {
   const { toKm, toPoint } = flatten(center);
   let points = line.points.map(toKm);
   const last = points.length - 1;
-  const isInside = points.map(([x, y]) => Math.hypot(x, y) < HIDDEN_KM);
+  const isInside = points.map(([x, y]) => Math.hypot(x, y) < radiusKm);
   const isTouched = points.some((point, i) => {
     if (i === 0) return isInside[0];
-    const parts = outsideParts(points[i - 1], point);
+    const parts = outsideParts(points[i - 1], point, radiusKm);
     return parts.length !== 1 || parts[0][0] > 0 || parts[0][1] < 1;
   });
   if (!isTouched) return [line];
@@ -113,7 +132,7 @@ export function hideInLine<Line extends TimedLine>(line: Line, center: LatLng): 
   for (let i = 1; i <= last; i++) {
     const [a, b] = [turned[i - 1], turned[i]];
     const [startTime, endTime] = [line.times[i - 1], line.times[i]];
-    const parts = outsideParts(a, b);
+    const parts = outsideParts(a, b, radiusKm);
     if (parts.length === 0) current = null;
     for (const [from, to] of parts) {
       const pointAt = (share: number) =>
