@@ -18,6 +18,9 @@ export const MODE_COLORS: Record<TransportMode, string> = {
 
 export const PLACE_COLORS = { home: '#ffd9a0', work: '#a8c7ff', other: '#e8f0ff' };
 
+/** The edge and the lock of the hidden ground around home and work. */
+export const PRIVATE_COLOR = '#ffc46b';
+
 /** From one trip to the most trips on one road. */
 export const TRIP_COLORS = ['#3ddc97', '#ffe14d', '#ff9a3d', '#ff4a3d'];
 

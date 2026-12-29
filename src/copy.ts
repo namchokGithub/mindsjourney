@@ -703,6 +703,7 @@ export const copy = {
       `Home and work are hidden on the map, so routes stop about ${radius} before them. You can change this in Map settings.`,
     show: 'Show them',
     keep: 'Keep hidden',
+    area: 'Private area',
   },
   update: { ready: 'A new version is ready.', reload: 'Reload', later: 'Later' },
   modes: {

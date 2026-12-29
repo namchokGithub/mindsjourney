@@ -71,6 +71,15 @@ export function kmBetween(a: LatLng, b: LatLng): number {
 export const isInCircle = (at: LatLng, { center, radiusKm }: HiddenCircle): boolean =>
   kmBetween(center, at) < radiusKm;
 
+/** `angle` is in radians and goes from east to north. The routes stop on this edge. */
+export function pointOnEdge({ center, radiusKm }: HiddenCircle, angle: number): LatLng {
+  const [lng, lat] = flatten(center).toPoint([
+    Math.cos(angle) * radiusKm,
+    Math.sin(angle) * radiusKm,
+  ]);
+  return { lat, lng };
+}
+
 /**
  * The circles to hide. They are the same each time with the same `salt` and radius, because several
  * circles around one place would narrow it down. Each radius has its own direction. With the same

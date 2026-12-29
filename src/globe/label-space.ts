@@ -8,6 +8,8 @@ export type LabelBox = { x: number; y: number; width: number };
 export const labelSpace = {
   boxes: [] as LabelBox[],
   boxesVersion: 0,
+  /** The badges of the private areas. They come before all names. */
+  privateAreas: [] as LabelBox[],
   /** Points along the street names. */
   streets: [] as { x: number; y: number }[],
   streetsVersion: 0,

@@ -77,7 +77,7 @@ export function Overlay({
   }, [places, cities, selected, invalidate]);
 
   const pick = (spanKm: number) => {
-    const taken: LabelBox[] = [];
+    const taken: LabelBox[] = [...labelSpace.privateAreas];
     const picked: Label[] = [];
     // A place inside a cluster has no dot of its own, so it gets no name either.
     const absorbed = new Set<string>();

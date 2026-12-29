@@ -140,6 +140,22 @@
   .globe-count {
     @apply absolute top-0 left-0 text-[0.6875rem] leading-none font-semibold text-background tabular-nums will-change-transform;
   }
+  .private-badge {
+    @apply absolute top-0 left-0 flex flex-col items-center gap-1.5 will-change-transform;
+    filter: drop-shadow(0 0 3px #04070f);
+  }
+  .private-badge > svg {
+    @apply size-4;
+  }
+  .private-badge > span {
+    @apply hidden text-[0.6875rem] leading-none font-medium tracking-wider whitespace-nowrap uppercase;
+  }
+  .private-badge[data-named] > svg {
+    @apply size-6;
+  }
+  .private-badge[data-named] > span {
+    @apply block;
+  }
   .globe-street {
     @apply absolute top-0 left-0 text-[0.6875rem] leading-none whitespace-nowrap text-(--map-street) will-change-transform;
     text-shadow:

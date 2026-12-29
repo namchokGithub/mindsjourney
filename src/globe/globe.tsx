@@ -31,6 +31,7 @@ import { GLOBE_COLORS } from './palette';
 import { PointsOfInterest } from './poi';
 import { usePoiStore } from './poi-store';
 import { PoiSymbols } from './poi-symbols';
+import { PrivateAreas, PrivateBadges } from './private-areas';
 import { Routes } from './routes';
 import { SharpGround } from './sharp-ground';
 import { Stars } from './stars';
@@ -72,6 +73,7 @@ type GlobeProps = {
 
 export default function Globe({ namedPlaces, selected, canSelect, onError }: GlobeProps) {
   const view = useViewStore((state) => state.view);
+  const privateAreas = view?.isHiding ? view.hiddenCircles : [];
   const { label, street } = useMapStyle();
   const streets = useStreetsStore((state) => state.name);
   const hasStreets = streets !== 'off';
@@ -99,6 +101,7 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
   const scaleBar = useRef<HTMLDivElement>(null);
   const scaleText = useRef<HTMLSpanElement>(null);
   const anchor = useRef<HTMLDivElement>(null);
+  const locks = useRef<HTMLDivElement>(null);
   const badge = useRef<HTMLDivElement>(null);
   const refs = useMemo(() => ({ labels, scaleBar, scaleText, anchor }), []);
 
@@ -148,7 +151,8 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
             flat
             dpr={[1, 2]}
             camera={{ fov: FIELD_OF_VIEW, position: [0, 0, initialShot.spanKm] }}
-            gl={{ antialias: true, powerPreference: 'high-performance' }}
+            // The private areas need the stencil.
+            gl={{ antialias: true, stencil: true, powerPreference: 'high-performance' }}
             className="touch-none"
             onCreated={(state) => {
               camera.current = state.camera as PerspectiveCamera;
@@ -173,6 +177,9 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
             {view && selection?.kind === 'trip' && (
               <TripHighlight view={view} trip={selection.trip} />
             )}
+            {view && privateAreas.length > 0 && (
+              <PrivateAreas areas={view.hiddenCircles} badges={locks} />
+            )}
             {view && <Markers view={view} />}
             {view && <Vehicle view={view} badge={badge} />}
             {view && <LostVehicleWatch view={view} arrow={arrow} />}
@@ -190,6 +197,7 @@ export default function Globe({ namedPlaces, selected, canSelect, onError }: Glo
       />
       {hasPoi && <PoiSymbols />}
       <div ref={labels} aria-hidden className="pointer-events-none absolute inset-0" />
+      <PrivateBadges ref={locks} areas={privateAreas} />
       {view && <VehicleBadge ref={badge} view={view} />}
       <div ref={anchor} aria-hidden className="pointer-events-none absolute top-0 left-0 size-0">
         {selected && (
