@@ -19,6 +19,7 @@ import { setPoi, usePoiStore } from '@/globe/poi-store';
 import { createSavedChoice } from '@/globe/saved-choice';
 import { type StreetChoice, setStreets, useStreetsStore } from '@/globe/street-store';
 import { cn } from '@/lib/utils';
+import { HideSwitch } from './hide-switch';
 import { LayerPicture } from './layer-picture';
 import { PackBadge, PackDownloads } from './pack-status';
 import { Picker, SEGMENT, SEGMENTS, TILE, TILE_PICTURE } from './picker';
@@ -210,6 +211,7 @@ export function MapPanel() {
           {copy.map.offline}
         </p>
       )}
+      <HideSwitch />
       <Section name="style" value={copy.map.styles[style].name} packs={['geo', 'satellite']}>
         <StylePicker current={style} />
       </Section>

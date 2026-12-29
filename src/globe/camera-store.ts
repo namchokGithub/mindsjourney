@@ -39,7 +39,9 @@ export const showCap = (cap: Cap) => setState({ goal: shotOf(cap) });
 export const focusOn = (cap: Cap, position: Vec3) =>
   setState({ goal: shotToward(cap, position), isFollowing: true });
 
-export function showPlace(at: LatLng) {
+/** A hidden place stays where it is not seen, so the camera does not go there. */
+export function showPlace({ at, isHidden }: { at: LatLng; isHidden?: boolean }) {
+  if (isHidden) return;
   const spanKm = Math.min(getState().goal.spanKm, MIN_FOLLOW_SPAN_KM);
   setState({ goal: { center: toUnit(at.lat, at.lng), spanKm }, isFollowing: false });
 }

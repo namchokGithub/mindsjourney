@@ -1,17 +1,12 @@
 import { haversineKm, toLatLng } from '@/domain/geo';
 import { localDay } from '@/domain/time';
-import { type EpochMs, type LatLng, TRANSPORT_MODES, type TransportMode } from '@/domain/types';
+import type { TimedLine } from '@/domain/hidden-ground';
+import { type LatLng, TRANSPORT_MODES, type TransportMode } from '@/domain/types';
 import type { TripRange } from '@/view/store';
 import { findTrips } from '@/view/trips';
 import type { JourneyItem, JourneyView, PlaceSummary, SegmentSet } from '@/view/types';
 
-/** `points` holds longitude, latitude pairs, with one time each. */
-export type RouteLine = {
-  isEstimated: boolean;
-  mode: TransportMode;
-  points: [number, number][];
-  times: EpochMs[];
-};
+export type RouteLine = TimedLine & { mode: TransportMode };
 
 /** What a card shows: the items of a trip, an area, or the whole date range. */
 export type Subject = {

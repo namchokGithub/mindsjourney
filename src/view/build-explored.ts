@@ -174,10 +174,12 @@ export function findGround(
   };
 }
 
+/** `km2` is the area when the lines do not show all of it. */
 export function buildExplored(
   recorded: SegmentSet,
   items: JourneyItem[],
   places: PlaceSummary[],
+  km2?: number,
 ): Explored {
   const { all, merged } = findGround(recorded, items, places);
   return {
@@ -185,6 +187,6 @@ export function buildExplored(
     radiiKm: Float32Array.from(all.flatMap(({ radiiKm }) => radiiKm)),
     starts: Float64Array.from(all, ({ start }) => start),
     ends: Float64Array.from(all, ({ end }) => end),
-    km2: measureKm2(merged),
+    km2: km2 ?? measureKm2(merged),
   };
 }

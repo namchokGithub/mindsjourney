@@ -329,7 +329,7 @@ A button next to the zoom controls opens the map panel with three sections: the 
 - The view worker counts trips in cells of about 500 m. A trip counts once per cell, in either direction. A segment gets the average of its cells.
 - The color scale is logarithmic, from 1 to the highest count in the date range. The summary shows it as a legend.
 
-- The heatmap adds up the hours of all visits at each place in the date range. Playback does not change it.
+- The heatmap adds up the hours of all visits at each place in the date range. Hidden places have no heat and do not set the scale. Playback does not change it.
 - It blurs each place by a fixed number of screen pixels, so nearby places melt together when the user zooms out. Its color scale is logarithmic, from zero to the longest total time at one place. Merged places above that keep the hottest color.
 
 - Exploration clears the fog within 500 m of recorded ground routes, places, and both ends of every trip. A place reaches further with the hours spent there in the date range: `0.5 * sqrt(1 + hours / 2)` km, up to 2 km. During playback it grows from visit to visit. A road reaches further from the third trip on: `0.5 * sqrt(trips / 2)` km, up to 1.5 km. It has its full width from the first trip on. Flights and estimated routes do not count. During playback the fog clears along the way.
@@ -411,8 +411,13 @@ default-src 'self'; connect-src 'self'; script-src 'self'; worker-src 'self' blo
 
 - Call `z.config({ jitless: true })` before any schema runs, because the policy blocks `eval`.
 - Bundle fonts. Do not use a font CDN.
-- **Hide home and work** in Journey Recap is on at first. It cuts a circle of 500 m out of the routes, also when the date range has no visit at home. The middle of the circle is 100 to 250 m away from the place, in a direction that is random for each device but the same on every card, because several cards with different circles would narrow the place down. Straight lines turn towards the middle of the circle, so that they do not point at the place. The gap still tells the neighborhood. A file that marks no home or work hides nothing, and the editor says so.
-- **Card links always hide home and work**, also when the switch for the picture is off. Browsers do not send the part after the `#` to the web host. Everyone who has the link can read the routes in it, the app that carries the message included, and nobody can take a link back. The editor says so before the user copies it.
+- **Hide home and work** is one switch for the globe and the Journey Recap, in the map settings and in the editor. It is on at first for everybody. `localStorage` keeps the choice, and the reset of the map does not change it. A message tells it once, after the tour and the import, with a button that turns it off.
+  - It cuts a circle of 500 m around each place that the files mark as home or work, also when the date range or the shown file has no visit there. The middle of the circle is 100 to 250 m away from the place, in a direction that is random for each device but always the same there, because several circles would narrow the place down. Straight lines turn towards the middle, so that they do not point at the place. The gap still tells the neighborhood.
+  - The view worker cuts the data (`hideEnds` and `hideLegs`), so no position inside a circle reaches the globe. Every other place in a circle is hidden too. Hidden places and trip ends move to the middle of the circle. They have no dot, name, or heat, and the flow curves end at the middle. The vehicle disappears inside, and the camera does not go there.
+  - The names Home and Work, times, distances, statistics, and the explored area stay complete, because they come from the whole data. A screenshot with an open panel can still tell when the user was at home.
+  - A file that marks no home or work hides nothing, and the switch says so. The app does not guess a home.
+  - It protects what others see on the screen or in a picture. The database in the browser still holds everything.
+- **Card links always hide home and work**, also when the switch is off. Browsers do not send the part after the `#` to the web host. Everyone who has the link can read the routes in it, the app that carries the message included, and nobody can take a link back. The editor says so before the user copies it.
 - Do not add analytics or error reporting. Do not log coordinates, place ids, or file contents.
 - `docs/sample/` holds a real personal export and Git ignores it. An agent may import it locally to check the app. Never commit it, copy it into a fixture, or quote its values in code, documents, logs, or replies.
 
@@ -444,7 +449,7 @@ These versions were installed together without peer dependency conflicts on 2026
 scripts/build-map-data.mjs    # Natural Earth download and packing
 public/map/                   # Packed map data
 src/
-  domain/                     # Types, geo math, time helpers. No dependencies on other folders.
+  domain/                     # Types, geo math, hidden ground, time helpers. No dependencies on other folders.
   parser/                     # Format detection, Zod schemas, conversion to domain types
   storage/                    # Dexie schema, import transaction, delete, queries
   timeline/                   # resolveTimeline, buildLegs, buildSchedule

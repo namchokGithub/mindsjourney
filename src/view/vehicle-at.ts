@@ -14,6 +14,8 @@ export type VehicleState = {
   position: Vec3;
   /** Unit vector along the route, or null for a leg that stays in one place. */
   heading: Vec3 | null;
+  /** It is near home or work, and the map must not show it. */
+  isHidden: boolean;
 };
 
 /** What travels at `playhead`. During a visit the vehicle of the leg before it waits there. */
@@ -37,7 +39,7 @@ export function vehicleAt(view: JourneyView, playhead: number): VehicleState | n
   const heading =
     directionOf(view, clamp(now - WINDOW_SECONDS), clamp(now + WINDOW_SECONDS)) ??
     directionOf(view, start, end);
-  return { mode: leg.mode, position: at.position, heading };
+  return { mode: leg.mode, position: at.position, heading, isHidden: at.isHidden };
 }
 
 function directionOf(view: JourneyView, from: number, to: number): Vec3 | null {

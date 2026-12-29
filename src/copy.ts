@@ -625,18 +625,11 @@ export const copy = {
       countries: (count: number) => (count === 1 ? 'Country' : 'Countries'),
     },
     minutes: (minutes: number) => `${minutes} min`,
-    hide: {
-      name: 'Hide home and work',
-      hint: 'Cuts the routes about 500 m around them out of the picture.',
-      unknown:
-        'Your file marks no home or work, so nothing is hidden. Check the ends of the routes.',
-    },
     privacy: {
       hidden: 'Home and work hidden',
       unknown: 'No home or work marked',
       exposed: 'Home and work can show',
     },
-    exposed: 'The picture can show where you live or work.',
     empty: 'No routes to draw. Choose other dates.',
     allHidden: 'All routes are close to home or work, so nothing is left to draw.',
     link: {
@@ -680,11 +673,22 @@ export const copy = {
     last: 'Last visit',
     average: 'Average stay',
     history: 'Visits in this date range',
+    hidden: 'Hidden on the map. You can change this in Map settings.',
     group: (count: number) => `${count} places close together`,
     totals: (visits: string, time: string) => `${visits}, ${time}`,
     visits: (count: number) => (count === 1 ? '1 visit' : `${count} visits`),
     near: (city: string) => `Near ${city}`,
     kinds: { home: 'Home', work: 'Work', other: null } satisfies Record<PlaceKind, string | null>,
+  },
+  hide: {
+    name: 'Hide home and work',
+    on: 'Cuts about 500 m around them out of the map and the Journey Recap. Your numbers stay complete.',
+    off: 'The map and the Journey Recap can show where you live or work.',
+    unknown: 'Your file marks no home or work, so nothing is hidden. Check the ends of the routes.',
+    notice:
+      'Home and work are hidden on the map, so routes stop about 500 m before them. You can change this in Map settings.',
+    show: 'Show them',
+    keep: 'Keep hidden',
   },
   update: { ready: 'A new version is ready.', reload: 'Reload', later: 'Later' },
   modes: {

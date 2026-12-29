@@ -1,6 +1,6 @@
 import { localDay } from '@/domain/time';
-import type { DayRange, Timeline } from '@/domain/types';
-import { linkLegEnds, summarizePlaces } from './build-view';
+import type { DayRange, LatLng, Timeline } from '@/domain/types';
+import { hideEnds, linkLegEnds, summarizePlaces } from './build-view';
 import { type Trip, findTrips } from './trips';
 import type { JourneyItem, NameablePlace, PlaceSummary } from './types';
 
@@ -22,8 +22,11 @@ export type Records = {
 /** Nothing here is drawn. */
 const NO_CAP: JourneyItem['cap'] = { center: [1, 0, 0], radius: 0 };
 
-/** Looks at the whole timeline with all transport modes, whatever the view shows. */
-export function findRecords(timeline: Timeline): Records {
+/**
+ * Looks at the whole timeline with all transport modes, whatever the view shows. `hidden` holds the
+ * middles of the circles that no position may be in.
+ */
+export function findRecords(timeline: Timeline, hidden: LatLng[] = []): Records {
   const visits = timeline.visits.filter(({ level }) => level === 0);
   const items = [
     ...timeline.activities.map((activity): JourneyItem => ({
@@ -48,6 +51,7 @@ export function findRecords(timeline: Timeline): Records {
   ].sort((a, b) => a.start - b.start || a.end - b.end);
   const places = summarizePlaces(visits);
   linkLegEnds(items, places);
+  hideEnds(items, places, hidden);
 
   const days = new Map<number, { trips: number; meters: number }>();
   const dayAt = (time: number, utcOffsetMinutes: number) => {

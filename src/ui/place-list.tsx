@@ -19,7 +19,7 @@ export function PlaceList({
           type="button"
           className="row-button flex items-baseline justify-between gap-3 text-sm"
           onClick={() => {
-            showPlace(place.at);
+            showPlace(place);
             selectPlace(place.placeKey);
           }}
         >

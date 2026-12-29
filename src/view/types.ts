@@ -46,7 +46,7 @@ type ItemBase = {
 export type LegEnd = { at: LatLng; placeKey: string | null };
 
 export type JourneyItem =
-  | (ItemBase & { kind: 'visit'; placeKey: string })
+  | (ItemBase & { kind: 'visit'; placeKey: string; isHidden?: boolean })
   | (ItemBase & {
       kind: 'leg';
       mode: TransportMode;
@@ -64,6 +64,8 @@ export type PlaceSummary = {
   visits: number;
   milliseconds: number;
   firstVisit: number;
+  /** Not on the map. `at` is then the middle of the hidden circle and not the place. */
+  isHidden?: boolean;
 };
 
 /** The part of a place that decides its name. */
@@ -86,16 +88,24 @@ export type JourneyView = {
   items: JourneyItem[];
   /** Sorted by first visit. */
   places: PlaceSummary[];
-  /** The longest time spent at one place. */
+  /** The longest time spent at one place that shows on the map. */
   maxPlaceMilliseconds: number;
   explored: Explored;
   /** The most frequent pairs of places, sorted by trips. */
   flows: Flow[];
   statistics: Statistics;
   bounds: Cap | null;
-  /** Home and work from all files, also when the range or the shown file has no visit there. */
-  privatePlaces: { placeKey: string; at: LatLng }[];
+  /** The ground around home and work is cut out of everything above. */
+  isHiding: boolean;
+  /**
+   * The middles of the circles around home and work of all files, also when the range or the shown
+   * file has no visit there. Known also while nothing is hidden, because a link always hides them.
+   */
+  hiddenCenters: LatLng[];
 };
+
+/** Whether home and work are hidden. `salt` decides where the hidden circles lie. */
+export type HidingChoice = { isOn: boolean; salt: string };
 
 export type ViewRequest = {
   kind: 'view';
@@ -105,6 +115,7 @@ export type ViewRequest = {
   /** Null selects the last 30 days of data. */
   range: DayRange | null;
   hiddenModes: TransportMode[];
+  hiding: HidingChoice;
 };
 
 export type ViewResponse = {
@@ -137,7 +148,7 @@ export type ProgressRequest = { kind: 'progress'; id: number; regions: Blob };
 export type ProgressResponse = { kind: 'progress'; id: number; progress: Progress };
 
 /** Asks for the records of the whole timeline. */
-export type RecordsRequest = { kind: 'records'; id: number };
+export type RecordsRequest = { kind: 'records'; id: number; hiding: HidingChoice };
 
 export type RecordsResponse = { kind: 'records'; id: number; records: Records };
 

@@ -24,7 +24,8 @@ Shared instructions for AI coding agents working in this repository, regardless 
 - Select a date range and display recorded travel paths and visited locations on a 3D globe.
 - Animate camera movement and travel routes chronologically.
 - Control playback with play, pause, restart, speed, and timeline scrubbing.
-- Make a Journey Recap, a picture of the routes to share, without home and work.
+- Hide home and work on the globe and in the Journey Recap. On at first.
+- Make a Journey Recap, a picture of the routes to share.
 - Make a link that holds a Journey Recap in itself, always without home and work.
 - Display travel statistics, including distance, visited locations, and transportation types.
 - Introduce the main controls in a short tour with the first journey.
@@ -109,7 +110,7 @@ mindsjourney/
   public/images/    # Logo and its animation, app icons, and map style previews
   public/sample/    # Generated synthetic Timeline export
   src/
-    domain/         # Types, geometry, time and search helpers
+    domain/         # Types, geometry, hidden ground, time and search helpers
     parser/         # Streaming parser for Android and iOS exports
     storage/        # Dexie database, import transaction, delete
     timeline/       # Merging of exports, legs, playback schedule

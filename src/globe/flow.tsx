@@ -23,6 +23,10 @@ const MIN_POINTS = 32;
 const MAX_PIECE_KM = 25;
 const WIDTH = { min: 1.5, max: 8 };
 
+/** Without the pairs that are hidden in the same circle. They have no way between them. */
+export const drawnFlows = ({ flows }: Pick<JourneyView, 'flows'>): Flow[] =>
+  flows.filter(({ from, to }) => from.at.lat !== to.at.lat || from.at.lng !== to.at.lng);
+
 /** A curve on the ground, so that it does not look like a recorded route. */
 export function curveOf({ from, to }: Pick<Flow, 'from' | 'to'>): number[] {
   const a = toUnit(from.at.lat, from.at.lng);
@@ -64,7 +68,7 @@ function buildCurve(flow: Flow, maxTrips: number, order: number): Line2 {
 export function FlowMap({ view }: { view: JourneyView }) {
   const invalidate = useThree((state) => state.invalidate);
   const lines = useMemo(() => {
-    const { flows } = view;
+    const flows = drawnFlows(view);
     // Above the routes and below the places. The most frequent pair comes last and stays on top.
     return flows.map((flow, i) => buildCurve(flow, flows[0].trips, 3.9 - (i / flows.length) * 0.5));
   }, [view]);

@@ -210,7 +210,7 @@ export const sections: Section[] = [
           },
           {
             image: 'layer-heatmap',
-            alt: 'Glowing areas at home and work',
+            alt: 'Glowing areas at the places with the most time',
             title: 'Heatmap',
             text: 'Where you spent the most time.',
           },
@@ -311,7 +311,7 @@ export const sections: Section[] = [
           },
           {
             name: 'Hide home and work',
-            text: 'Cuts out the routes around them. It is on at first for pictures, and always on for links. It needs a file that marks your home or work.',
+            text: 'Pictures follow the same switch as the map. Links always hide home and work.',
           },
         ],
         pictures: [
@@ -362,6 +362,10 @@ export const sections: Section[] = [
           {
             name: 'Your file stays with you',
             text: 'Your Timeline is kept only in the browser on your device. The app never uploads it.',
+          },
+          {
+            name: 'Hide home and work',
+            text: 'The map and the Journey Recap leave out about 500 m around them. It is on at first, and you can turn it off in Map settings. Your statistics stay complete. It needs a file that marks your home or work.',
           },
           {
             name: 'Nobody watches',

@@ -4,7 +4,7 @@ import { usePlaybackStore } from '@/playback/store';
 import { locate } from '@/view/locate';
 import { type Trip, sameTrips, tripAt } from '@/view/trips';
 import type { JourneyView } from '@/view/types';
-import { curveOf } from './flow';
+import { curveOf, drawnFlows } from './flow';
 import { useMapLayerStore } from './map-layers';
 import { type Projection, pickLine } from './pick-line';
 
@@ -18,15 +18,15 @@ function toLines(points: number[]): number[] {
 }
 
 /** On the flow map a curve stands for many trips. The newest one opens. */
-function pickFlow({ flows, items }: JourneyView, projection: Projection, x: number, y: number) {
+function pickFlow(view: JourneyView, projection: Projection, x: number, y: number) {
   let best: Trip | null = null;
   let bestPixels = PICK_PIXELS;
-  for (const { from, to } of flows) {
+  for (const { from, to } of drawnFlows(view)) {
     const lines = toLines(curveOf({ from, to }));
     const picked = pickLine(lines, lines.length / 6, projection, x, y, bestPixels);
     // The most frequent pair comes first and lies on top, so it wins between equals.
     if (!picked || (best && picked.pixels === bestPixels)) continue;
-    [best, bestPixels] = [sameTrips(items, { from, to })[0], picked.pixels];
+    [best, bestPixels] = [sameTrips(view.items, { from, to })[0], picked.pixels];
   }
   return best;
 }

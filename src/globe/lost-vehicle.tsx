@@ -66,7 +66,8 @@ export function LostVehicleWatch({
       bottom: size.height - covered.bottom - PANEL_GAP,
     };
     let isOut = false;
-    if (vehicle) {
+    // An arrow must not point to a hidden place.
+    if (vehicle && !vehicle.isHidden) {
       const at = new Vector3(...vehicle.position);
       const isFacing = at.dot(camera.position) > GLOBE_RADIUS * GLOBE_RADIUS;
       const isAhead = at.clone().applyMatrix4(camera.matrixWorldInverse).z < 0;

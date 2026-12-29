@@ -253,7 +253,7 @@ export function Summary({
                   type="button"
                   className="row-button flex items-baseline justify-between gap-3"
                   onClick={() => {
-                    showPlace(place.at);
+                    showPlace(place);
                     selectPlace(place.placeKey);
                   }}
                 >

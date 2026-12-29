@@ -76,11 +76,12 @@ function buildHeat(view: JourneyView) {
   const plane = new PlaneGeometry();
   geometry.index = plane.index;
   geometry.setAttribute('position', plane.attributes.position);
-  geometry.instanceCount = view.places.length;
-  const centers = view.places.flatMap(({ at }) =>
+  const shown = view.places.filter(({ isHidden }) => !isHidden);
+  geometry.instanceCount = shown.length;
+  const centers = shown.flatMap(({ at }) =>
     toUnit(at.lat, at.lng).map((value) => value * GLOBE_RADIUS),
   );
-  const hours = view.places.map(({ milliseconds }) => milliseconds / HOUR_MS);
+  const hours = shown.map(({ milliseconds }) => milliseconds / HOUR_MS);
   geometry.setAttribute('center', new InstancedBufferAttribute(new Float32Array(centers), 3));
   geometry.setAttribute('hours', new InstancedBufferAttribute(new Float32Array(hours), 1));
 

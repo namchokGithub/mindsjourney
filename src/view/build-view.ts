@@ -1,12 +1,14 @@
-import { type Cap, capOf, haversineKm, mergeCaps, toUnit } from '@/domain/geo';
+import { type Cap, EARTH_RADIUS_KM, capOf, haversineKm, mergeCaps, toUnit } from '@/domain/geo';
+import { type PrivatePlace, HIDDEN_KM } from '@/domain/hidden-ground';
 import { inRange, localDay } from '@/domain/time';
 import type { DayRange, LatLng, Leg, Timeline, TransportMode, Visit } from '@/domain/types';
 import { computeStatistics } from '@/statistics/compute-statistics';
 import { type PointTrack, buildLegs } from '@/timeline/build-legs';
 import { buildSchedule } from '@/timeline/build-schedule';
-import { buildExplored } from './build-explored';
+import { buildExplored, findGround, measureKm2 } from './build-explored';
 import { buildFlows } from './build-flows';
 import { buildSegments } from './build-segments';
+import { hiddenCenterAt, hideLegs } from './hide-legs';
 import type { JourneyItem, JourneyView, LegEnd, PlaceSummary } from './types';
 
 /** Large places such as airports have their center far from where a trip starts. */
@@ -23,11 +25,12 @@ export function findExtent({ visits, activities }: Timeline): DayRange | null {
   return fromDay <= toDay ? { fromDay, toDay } : null;
 }
 
-function legCap(leg: Leg): Cap {
+/** Null for a leg that is hidden from start to end. */
+function legCap(leg: Leg): Cap | null {
   const points = leg.stretches.flatMap(({ coords }) =>
     Array.from({ length: coords.length / 2 }, (_, i) => toUnit(coords[i * 2], coords[i * 2 + 1])),
   );
-  return capOf(points)!;
+  return capOf(points);
 }
 
 export function summarizePlaces(visits: Visit[]): PlaceSummary[] {
@@ -54,12 +57,11 @@ export function summarizePlaces(visits: Visit[]): PlaceSummary[] {
   return [...places.values()];
 }
 
-/** Home and work. */
-export function findPrivatePlaces(visits: Visit[]): JourneyView['privatePlaces'] {
+/** Home and work. The oldest comes first, so that a new export does not change the order. */
+export function findPrivatePlaces(visits: Visit[]): PrivatePlace[] {
   const places = new Map<string, LatLng>();
-  for (const { placeKey, kind, at } of visits) {
-    if (kind !== 'other' && !places.has(placeKey)) places.set(placeKey, at);
-  }
+  const own = visits.filter(({ kind }) => kind !== 'other').sort((a, b) => a.start - b.start);
+  for (const { placeKey, at } of own) if (!places.has(placeKey)) places.set(placeKey, at);
   return [...places].map(([placeKey, at]) => ({ placeKey, at }));
 }
 
@@ -78,13 +80,37 @@ export function linkLegEnds(items: JourneyItem[], places: PlaceSummary[]) {
   });
 }
 
-/** Expects a resolved timeline and the track of its path blocks. */
+/** Moves every place and trip end in a hidden circle to its middle. */
+export function hideEnds(items: JourneyItem[], places: PlaceSummary[], centers: LatLng[]) {
+  const hide = (at: LatLng) => hiddenCenterAt(at, centers) ?? at;
+  for (const place of places) {
+    const center = hiddenCenterAt(place.at, centers);
+    if (center) Object.assign(place, { at: center, isHidden: true });
+  }
+  for (const item of items) {
+    if (item.kind !== 'leg') continue;
+    item.from.at = hide(item.from.at);
+    item.to.at = hide(item.to.at);
+  }
+}
+
+/** What may not show on the map. The centers are known also while nothing is hidden. */
+export type Hiding = { isOn: boolean; centers: LatLng[] };
+
+const HIDDEN_RADIUS = HIDDEN_KM / EARTH_RADIUS_KM;
+
+/**
+ * Expects a resolved timeline and the track of its path blocks.
+ *
+ * Hiding changes only what the globe draws. Everything in a hidden circle moves to its middle, and
+ * the routes end at its edge. The items, their names, and the statistics stay the same.
+ */
 export function buildView(
   timeline: Timeline,
   track: PointTrack,
   range: DayRange,
   hiddenModes: TransportMode[],
-  privatePlaces = findPrivatePlaces(timeline.visits),
+  hiding: Hiding = { isOn: false, centers: [] },
 ): JourneyView {
   const visits = timeline.visits.filter(
     (visit) => visit.level === 0 && inRange(range, visit.start, visit.utcOffsetMinutes),
@@ -94,7 +120,13 @@ export function buildView(
       !hiddenModes.includes(activity.mode) &&
       inRange(range, activity.start, activity.utcOffsetMinutes),
   );
-  const legs = buildLegs(activities, track);
+  const hidden = hiding.isOn ? hiding.centers : [];
+  const wholeLegs = buildLegs(activities, track);
+  const legs = hideLegs(wholeLegs, hidden);
+  const hiddenCap = (at: LatLng): Cap => {
+    const { lat, lng } = hiddenCenterAt(at, hidden) ?? at;
+    return { center: toUnit(lat, lng), radius: HIDDEN_RADIUS };
+  };
   const legItems = legs.map((leg, i): JourneyItem => ({
     kind: 'leg',
     mode: leg.mode,
@@ -102,28 +134,37 @@ export function buildView(
     end: leg.end,
     utcOffsetMinutes: leg.utcOffsetMinutes,
     distanceMeters: leg.distanceMeters,
-    cap: legCap(leg),
+    cap: legCap(leg) ?? hiddenCap(activities[i].from),
     from: { at: activities[i].from, placeKey: null },
     to: { at: activities[i].to, placeKey: null },
   }));
   const items = [
     ...legItems,
-    ...visits.map((visit): JourneyItem => ({
-      kind: 'visit',
-      placeKey: visit.placeKey,
-      start: visit.start,
-      end: visit.end,
-      utcOffsetMinutes: visit.utcOffsetMinutes,
-      cap: { center: toUnit(visit.at.lat, visit.at.lng), radius: 0 },
-    })),
+    ...visits.map((visit): JourneyItem => {
+      const center = hiddenCenterAt(visit.at, hidden);
+      const { lat, lng } = center ?? visit.at;
+      return {
+        kind: 'visit',
+        placeKey: visit.placeKey,
+        start: visit.start,
+        end: visit.end,
+        utcOffsetMinutes: visit.utcOffsetMinutes,
+        cap: { center: toUnit(lat, lng), radius: center ? HIDDEN_RADIUS : 0 },
+        isHidden: center !== null,
+      };
+    }),
   ].sort((a, b) => a.start - b.start || a.end - b.end);
   const places = summarizePlaces(visits);
   linkLegEnds(items, places);
   const indexOf = new Map(items.map((item, i) => [item, i]));
-  const { recorded, estimated } = buildSegments(
-    legs,
-    legItems.map((item) => indexOf.get(item)!),
-  );
+  const itemOf = legItems.map((item) => indexOf.get(item)!);
+  const { recorded, estimated } = buildSegments(legs, itemOf);
+  const km2 =
+    hidden.length > 0
+      ? measureKm2(findGround(buildSegments(wholeLegs, itemOf).recorded, items, places).merged)
+      : undefined;
+  // Only now, because the links and the explored area depend on the real positions.
+  hideEnds(items, places, hidden);
 
   return {
     range,
@@ -136,14 +177,18 @@ export function buildView(
     schedule: buildSchedule(items.map((item) => ({ distanceMeters: 0, ...item }))),
     items,
     places,
-    maxPlaceMilliseconds: places.reduce((max, place) => Math.max(max, place.milliseconds), 0),
-    explored: buildExplored(recorded, items, places),
+    maxPlaceMilliseconds: places.reduce(
+      (max, { isHidden, milliseconds }) => (isHidden ? max : Math.max(max, milliseconds)),
+      0,
+    ),
+    explored: buildExplored(recorded, items, places, km2),
     flows: buildFlows(items, places),
     statistics: computeStatistics(timeline, range),
     bounds: items.reduce<Cap | null>(
       (cap, item) => (cap ? mergeCaps(cap, item.cap) : item.cap),
       null,
     ),
-    privatePlaces,
+    isHiding: hiding.isOn,
+    hiddenCenters: hiding.centers,
   };
 }

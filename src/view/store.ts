@@ -6,6 +6,7 @@ import { sendPlayback } from '@/playback/store';
 import { durationOf } from '@/timeline/build-schedule';
 import type { Statistics } from '@/statistics/compute-statistics';
 import type { JourneyDay } from '@/statistics/journey-days';
+import { readHiding, readSalt, saveHiding } from './saved-hiding';
 import { readSavedRange, saveRange } from './saved-range';
 import type { Records } from './find-records';
 import type { Progress } from './measure-progress';
@@ -55,6 +56,8 @@ type ViewState = {
   /** The chosen dates. They are ahead of the view while the worker makes a new one. */
   range: DayRange | null;
   hiddenModes: TransportMode[];
+  /** Home and work do not show on the map. The view follows a moment later. */
+  isHiding: boolean;
   selection: Selection | null;
   /** The totals that arrived last for the comparison. */
   compared: { ranges: DayRange[]; totals: Statistics[] } | null;
@@ -79,6 +82,7 @@ export const useViewStore = create<ViewState>(() => ({
   extent: null,
   range: null,
   hiddenModes: [],
+  isHiding: true,
   selection: null,
   compared: null,
   newGround: null,
@@ -97,12 +101,18 @@ let latestDaysId = 0;
 let latestRecordsId = 0;
 let latestProgressId = 0;
 let latestOverlapsId = 0;
+/** A view of the same journey, so the playback and the selection go on. */
+let sameViewId = -1;
 /** What `openRange` selects when its view arrives. */
 let opening: { id: number; select: (view: JourneyView) => Selection | null } | null = null;
 
 function handleView({ id, view, extent }: ViewResponse) {
   if (id !== latestId) return;
   const { selection, openCount } = useViewStore.getState();
+  if (view && id === sameViewId) {
+    useViewStore.setState({ view, isUpdating: false });
+    return;
+  }
   const isOpening = view !== null && opening?.id === id;
   // Places and trips belong to the old view. The list goes on with the new dates.
   let next: Selection | null = null;
@@ -166,10 +176,12 @@ function post(
   worker.postMessage(message);
 }
 
+const hidingChoice = () => ({ isOn: useViewStore.getState().isHiding, salt: readSalt() });
+
 function request(message: Pick<ViewRequest, 'reload' | 'range'>) {
   const { hiddenModes } = useViewStore.getState();
   useViewStore.setState({ isUpdating: true, range: message.range });
-  post({ kind: 'view', ...message, id: ++latestId, hiddenModes });
+  post({ kind: 'view', ...message, id: ++latestId, hiddenModes, hiding: hidingChoice() });
 }
 
 /** The answer arrives in `compared`. */
@@ -186,7 +198,7 @@ export function requestNewGround(range: DayRange) {
 
 /** The answer arrives in `records`. */
 export function requestRecords() {
-  post({ kind: 'records', id: ++latestRecordsId });
+  post({ kind: 'records', id: ++latestRecordsId, hiding: hidingChoice() });
 }
 
 /** The answer arrives in `progress`. */
@@ -214,7 +226,10 @@ function reload(range: DayRange | null) {
 }
 
 /** Call when the app starts. Shows the same dates as before a reload of the page. */
-export const startView = () => reload(readSavedRange());
+export function startView() {
+  useViewStore.setState({ isHiding: readHiding() });
+  reload(readSavedRange());
+}
 
 /** Call after a file came or went. Selects the last 30 days of data. */
 export function reloadView() {
@@ -269,6 +284,22 @@ export function hideModes(hiddenModes: TransportMode[]) {
   const { view, range } = useViewStore.getState();
   useViewStore.setState({ hiddenModes });
   if (view) request({ reload: false, range });
+}
+
+/** Shows or hides home and work. What the user looks at and the playback stay. */
+export function setHiding(isHiding: boolean) {
+  const { view, range, isUpdating } = useViewStore.getState();
+  saveHiding(isHiding);
+  // The records hold positions too.
+  const { selection } = useViewStore.getState();
+  useViewStore.setState({ isHiding, records: null });
+  if (selection?.kind === 'records') requestRecords();
+  else latestRecordsId++;
+  if (!view) return;
+  // A view that is on its way can be of other dates.
+  const isSame = !isUpdating || latestId === sameViewId;
+  request({ reload: false, range });
+  if (isSame) sameViewId = latestId;
 }
 
 export const selectPlace = (placeKey: string) =>

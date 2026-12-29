@@ -99,20 +99,21 @@ export function Markers({ view }: { view: JourneyView }) {
   const hasHead = useVehicleStyleStore((state) => state.name === 'dot');
   const hasSmallDots = useMapLayerStore((state) => isOverview(state.name));
 
+  const shown = useMemo(() => view.places.filter(({ isHidden }) => !isHidden), [view]);
   const places = useMemo(() => {
-    const points = makePoints(view.places.length, 0.5, false);
+    const points = makePoints(shown.length, 0.5, false);
     points.renderOrder = 4;
     return points;
-  }, [view]);
+  }, [shown]);
 
   const clusters = useMemo(() => {
-    const points = makePoints(view.places.length, 0.9, false);
+    const points = makePoints(shown.length, 0.9, false);
     points.renderOrder = 4.1;
     // The ground in front of the middle would cut off the lower half of a large flat dot.
     points.material.depthTest = false;
     points.material.uniforms.horizon.value = GLOBE_RADIUS;
     return points;
-  }, [view]);
+  }, [shown]);
 
   /** What the buffers hold. Clusters change with the zoom, the playback and the selection. */
   const state = useRef('');
@@ -132,10 +133,10 @@ export function Markers({ view }: { view: JourneyView }) {
     // The flow curves end at places, so those layers show each place.
     const reach = hasSmallDots ? 0 : reachFor(step, windowPixels);
     drawn.windowPixels = windowPixels;
-    drawn.waiting = view.places.slice(reached).map((place) => ({ place, members: [place] }));
+    drawn.waiting = shown.slice(reached).map((place) => ({ place, members: [place] }));
     drawn.clusters = hasSmallDots
-      ? view.places.map((place) => ({ place, members: [place] }))
-      : clusterPlaces(view.places.slice(0, reached), reach, apartKey);
+      ? shown.map((place) => ({ place, members: [place] }))
+      : clusterPlaces(shown.slice(0, reached), reach, apartKey);
     const counts = [0, 0];
     for (const cluster of drawn.clusters) {
       const { place, members } = cluster;
@@ -194,22 +195,23 @@ export function Markers({ view }: { view: JourneyView }) {
     const at = showsAll ? null : locate(view, seconds);
     // These layers cover the whole range, so their places do not wait for the playback.
     const reached =
-      at && !hasSmallDots ? view.places.findIndex((place) => place.firstVisit > at.time) : -1;
+      at && !hasSmallDots ? shown.findIndex((place) => place.firstVisit > at.time) : -1;
     const { selection } = useViewStore.getState();
     arrange(
-      reached < 0 ? view.places.length : reached,
+      reached < 0 ? shown.length : reached,
       spanKm,
       selection?.kind === 'place' ? selection.placeKey : null,
     );
     clusters.material.uniforms.pixelRatio.value = pixelRatio;
     places.material.uniforms.pixelRatio.value = pixelRatio * (hasSmallDots ? SMALL_DOT_SCALE : 1);
     head.material.uniforms.pixelRatio.value = pixelRatio;
-    head.visible = hasHead && at !== null;
+    head.visible = hasHead && at !== null && !at.isHidden;
     const preview = usePreviewStore.getState().seconds;
     // During a drag both are at the same point, and the ring would cover the vehicle.
     const isOnVehicle = !hasHead && at !== null && preview === seconds;
     const pointed = preview === null || isOnVehicle ? null : locate(view, preview);
-    ring.visible = pointed !== null && isInFront(pointed.position, camera.position);
+    ring.visible =
+      pointed !== null && !pointed.isHidden && isInFront(pointed.position, camera.position);
     ring.material.uniforms.pixelRatio.value = pixelRatio;
     if (pointed) {
       ring.geometry.attributes.position.array.set(pointed.position);

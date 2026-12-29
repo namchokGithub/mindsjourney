@@ -107,7 +107,7 @@ function VehicleModel({ view }: { view: JourneyView }) {
     const wasVisible = group.visible;
     group.visible = false;
     covered.pixels = 0;
-    if (!vehicle) return;
+    if (!vehicle || vehicle.isHidden) return;
     const { at, up, toCamera, shownUp, forward, left, lean, goal, basis } = scratch.current;
     at.set(...vehicle.position);
     if (isBehindGlobe(at, camera)) return;
@@ -165,7 +165,7 @@ function BadgePlacer({
     if (!element) return;
     const vehicle = isAtRest() ? null : currentVehicle(view);
     const at = vehicle && new Vector3(...vehicle.position);
-    const isShown = at !== null && !isBehindGlobe(at, camera);
+    const isShown = at !== null && !vehicle?.isHidden && !isBehindGlobe(at, camera);
     element.style.visibility = isShown ? 'visible' : 'hidden';
     if (!isShown || !vehicle) return;
     const toPixels = (point: Vector3) => {

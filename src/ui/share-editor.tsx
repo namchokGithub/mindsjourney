@@ -24,9 +24,8 @@ import { hidePlaces } from '@/share/hide-places';
 import type { SharedCard } from '@/share/link';
 import { type Outlines, loadOutlines } from '@/share/outlines';
 import { computeFigures, findBusiestPlace, selectSubject } from '@/share/route';
-import { readShareSalt } from '@/share/salt';
 import { readCardFiles, toSvg } from '@/share/svg';
-import type { TripRange } from '@/view/store';
+import { type TripRange, useViewStore } from '@/view/store';
 import type { JourneyItem, JourneyView } from '@/view/types';
 import { CardCanvas, type CardHandle } from './card-canvas';
 import { describeCard } from './card-texts';
@@ -44,7 +43,7 @@ import {
   ToolLabel,
   type ToolName,
 } from './share-tools';
-import { Switch } from './switch';
+import { HideSwitch } from './hide-switch';
 
 const MINUTES_PER_DAY = 1440;
 /** The others are always 1 or 0 for a single trip. */
@@ -122,7 +121,7 @@ export default function ShareEditor({
   const change = (changes: Partial<Look>) => setLook({ ...look, ...changes });
   const [ratio, setRatio] = useState<Ratio>('4:5');
   const [isBusiestOnly, setIsBusiestOnly] = useState(false);
-  const [isHiding, setIsHiding] = useState(true);
+  const isHiding = useViewStore((state) => state.isHiding);
   const [hasOutlines, setHasOutlines] = useState(false);
   const [outlines, setOutlines] = useState<Outlines | null>(null);
   const [chosen, setChosen] = useState<FigureName[]>(
@@ -132,12 +131,11 @@ export default function ShareEditor({
   const card = useRef<CardHandle>(null);
   const [outlinesFailed, setOutlinesFailed] = useState(false);
   const [tool, setTool] = useState<ToolName>('style');
-  const [salt] = useState(readShareSalt);
 
   const busiest = useMemo(() => (trip ? null : findBusiestPlace(view.places)), [view, trip]);
   const around = isBusiestOnly && busiest ? busiest.at : null;
   const whole = useMemo(() => selectSubject(view, { trip, around }), [view, trip, around]);
-  const hidden = useMemo(() => hidePlaces(whole, view.privatePlaces, salt), [whole, view, salt]);
+  const hidden = useMemo(() => hidePlaces(whole, view.hiddenCenters), [whole, view]);
   const subject = isHiding ? hidden : whole;
   const isTrip = trip !== null;
   const allFacts = useMemo(() => findFacts(view, whole.items, isTrip), [view, whole, isTrip]);
@@ -230,13 +228,15 @@ export default function ShareEditor({
     );
   };
   const isEmpty = subject.lines.length === 0;
-  const emptyText = whole.lines.length > 0 ? copy.share.allHidden : copy.share.empty;
+  const emptyText = whole.items.some(({ kind }) => kind === 'leg')
+    ? copy.share.allHidden
+    : copy.share.empty;
   const subtitle = trip ? copy.share.trip(texts.title) : copy.share.range(texts.title);
-  const privacy = !isHiding ? 'exposed' : view.privatePlaces.length === 0 ? 'unknown' : 'hidden';
+  const privacy = !isHiding ? 'exposed' : view.hiddenCenters.length === 0 ? 'unknown' : 'hidden';
   const hideHint = {
-    exposed: copy.share.exposed,
-    unknown: copy.share.hide.unknown,
-    hidden: copy.share.hide.hint,
+    exposed: copy.hide.off,
+    unknown: copy.hide.unknown,
+    hidden: copy.hide.on,
   }[privacy];
   const isSafe = privacy === 'hidden';
   const PrivacyIcon = isSafe ? ShieldCheck : ShieldAlert;
@@ -286,11 +286,7 @@ export default function ShareEditor({
           </p>
         )}
         <div className="w-full max-w-md">
-          <Switch
-            text={{ name: copy.share.hide.name, hint: hideHint }}
-            isOn={isHiding}
-            onChange={setIsHiding}
-          />
+          <HideSwitch />
         </div>
       </>
     ),
@@ -350,9 +346,7 @@ export default function ShareEditor({
                     <LinkPanel
                       shared={shared}
                       hint={
-                        view.privatePlaces.length === 0
-                          ? copy.share.hide.unknown
-                          : copy.share.link.hidden
+                        view.hiddenCenters.length === 0 ? copy.hide.unknown : copy.share.link.hidden
                       }
                       // The picture can show home when the user chose so, but not next to a link.
                       makePicture={isHiding ? () => makeFile('png') : null}

@@ -46,6 +46,7 @@ import { TripList, resetTripList } from './trip-list';
 import { TourGuide } from './tour-guide';
 import { startTour, startTourOnFirstJourney, useTourStore } from './tour-store';
 import { TripInspector } from './trip-inspector';
+import { HideNotice } from './hide-notice';
 import { UpdatePrompt } from './update-prompt';
 import { useEndNames } from './use-end-names';
 import { importSample, useFileImport } from './use-file-import';
@@ -142,7 +143,7 @@ export function App() {
     if (view && selection?.kind === 'trip') frameTrip(view, selection.trip);
     const placeKey = selection?.kind === 'place' && selection.placeKey;
     const place = view?.places.find((place) => place.placeKey === placeKey);
-    if (place) showPlace(place.at);
+    if (place) showPlace(place);
   }, [rangeKey, openCount]);
 
   const nameOf = useCallback(
@@ -152,7 +153,9 @@ export function App() {
   const namedPlaces = useMemo(
     () =>
       (view?.places ?? [])
-        .filter((place) => labels.has(place.placeKey) || place.kind !== 'other')
+        .filter(
+          (place) => !place.isHidden && (labels.has(place.placeKey) || place.kind !== 'other'),
+        )
         // Names that the user typed win when two labels collide.
         .sort(
           (a, b) =>
@@ -376,7 +379,7 @@ export function App() {
           <Suspense>
             <Globe
               namedPlaces={namedPlaces}
-              selected={place?.at ?? null}
+              selected={place && !place.isHidden ? place.at : null}
               canSelect={!isFocusMode}
               onError={onGlobeError}
             />
@@ -396,6 +399,7 @@ export function App() {
       <ImportStatus />
       <ImportConflict />
       <UpdatePrompt />
+      {!isFocusMode && !share && <HideNotice />}
 
       {status === 'loading' && (
         <p

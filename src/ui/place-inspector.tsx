@@ -95,6 +95,7 @@ export function PlaceInspector({
           {label ? copy.place.changeName : copy.place.addName}
         </Button>
       )}
+      {place.isHidden && <p className="text-xs text-muted-foreground">{copy.place.hidden}</p>}
       <dl>
         <Figure label={copy.place.first} value={formatDay(first.start, first.utcOffsetMinutes)} />
         <Figure label={copy.place.last} value={formatDay(last.start, last.utcOffsetMinutes)} />

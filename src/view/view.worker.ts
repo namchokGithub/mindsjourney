@@ -1,4 +1,5 @@
 import { DEFAULT_RANGE_DAYS, clipRanges, lastDays } from '@/domain/day-ranges';
+import { type PrivatePlace, findHiddenCenters } from '@/domain/hidden-ground';
 import type { DayRange, Timeline } from '@/domain/types';
 import { type RegionMap, decodeRegionPack } from '@/places/region-lookup';
 import { database } from '@/storage/database';
@@ -13,7 +14,6 @@ import { findRecords } from './find-records';
 import { measureNewGround } from './measure-new-ground';
 import { measureProgress } from './measure-progress';
 import type {
-  JourneyView,
   DaysRequest,
   DaysResponse,
   NewGroundRequest,
@@ -33,7 +33,7 @@ import type {
 let cache: {
   timeline: Timeline;
   track: PointTrack;
-  privatePlaces: JourneyView['privatePlaces'];
+  privatePlaces: PrivatePlace[];
 } | null = null;
 
 async function readTimeline() {
@@ -52,18 +52,15 @@ function fitRange(range: DayRange | null, extent: DayRange): DayRange {
   return (range && clipRanges([range], extent)[0]) ?? lastDays(extent, DEFAULT_RANGE_DAYS);
 }
 
-async function respondWithView({ id, reload, range, hiddenModes }: ViewRequest) {
+async function respondWithView({ id, reload, range, hiddenModes, hiding }: ViewRequest) {
   if (reload || !cache) cache = await readTimeline();
   const extent = findExtent(cache.timeline);
   const view =
     extent &&
-    buildView(
-      cache.timeline,
-      cache.track,
-      fitRange(range, extent),
-      hiddenModes,
-      cache.privatePlaces,
-    );
+    buildView(cache.timeline, cache.track, fitRange(range, extent), hiddenModes, {
+      isOn: hiding.isOn,
+      centers: findHiddenCenters(cache.privatePlaces, hiding.salt),
+    });
   const response: ViewResponse = { kind: 'view', id, extent, view };
   const transfer = view
     ? [view.recorded, view.estimated, view.explored].flatMap((set) =>
@@ -95,9 +92,10 @@ async function respondWithDays({ id }: DaysRequest) {
   self.postMessage({ kind: 'days', id, days: computeDays(cache.timeline) } satisfies DaysResponse);
 }
 
-async function respondWithRecords({ id }: RecordsRequest) {
+async function respondWithRecords({ id, hiding }: RecordsRequest) {
   cache ??= await readTimeline();
-  const records = findRecords(cache.timeline);
+  const centers = findHiddenCenters(cache.privatePlaces, hiding.salt);
+  const records = findRecords(cache.timeline, hiding.isOn ? centers : []);
   self.postMessage({ kind: 'records', id, records } satisfies RecordsResponse);
 }
 

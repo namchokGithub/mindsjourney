@@ -5,7 +5,7 @@ import { localDay } from '@/domain/time';
 import { type LatLng, TRANSPORT_MODES } from '@/domain/types';
 import { HOUR, T0, makeActivity, makeBlock, makeVisit } from '@/test-support';
 import { buildTrack } from '@/timeline/build-legs';
-import { buildView } from '@/view/build-view';
+import { buildView, findPrivatePlaces } from '@/view/build-view';
 import {
   COLORINGS,
   type Card,
@@ -16,7 +16,8 @@ import {
   type StyleName,
   buildCard,
 } from './card';
-import { HIDDEN_KM, hidePlaces } from './hide-places';
+import { HIDDEN_KM, findHiddenCenters } from '@/domain/hidden-ground';
+import { hidePlaces } from './hide-places';
 import { createOutlines } from './outlines';
 import { type RouteLine, computeFigures, findBusiestPlace, selectSubject } from './route';
 import { toSvg } from './svg';
@@ -28,15 +29,17 @@ const MALL: LatLng = { lat: 10.1, lng: 20.1 };
 const FAR: LatLng = { lat: 14, lng: 24 };
 const whole = { trip: null, around: null };
 
+const visits = [
+  // Began the day before, so the range has no visit at home before the first trip.
+  makeVisit({ placeKey: 'home', kind: 'home', at: HOME, start: T0 - 2 * HOUR }),
+  makeVisit({ placeKey: 'mall', at: MALL, start: T0 + 2 * HOUR, countryCode: 'AA' }),
+  makeVisit({ placeKey: 'shop', at: MALL, start: T0 + 3 * HOUR, countryCode: 'AA' }),
+  makeVisit({ placeKey: 'far', at: FAR, start: T0 + 8 * HOUR, countryCode: 'BB' }),
+];
+
 const view = buildView(
   {
-    visits: [
-      // Began the day before, so the range has no visit at home before the first trip.
-      makeVisit({ placeKey: 'home', kind: 'home', at: HOME, start: T0 - 2 * HOUR }),
-      makeVisit({ placeKey: 'mall', at: MALL, start: T0 + 2 * HOUR, countryCode: 'AA' }),
-      makeVisit({ placeKey: 'shop', at: MALL, start: T0 + 3 * HOUR, countryCode: 'AA' }),
-      makeVisit({ placeKey: 'far', at: FAR, start: T0 + 8 * HOUR, countryCode: 'BB' }),
-    ],
+    visits,
     activities: [
       makeActivity({ start: T0 + HOUR, from: HOME, to: MALL, distanceMeters: 15_000 }),
       makeActivity({ start: T0 + 5 * HOUR, from: MALL, to: FAR, distanceMeters: 600_000 }),
@@ -116,16 +119,19 @@ describe('hidePlaces', () => {
     times: points.map((_, i) => T0 + i * HOUR),
   });
   const hide = (lines: RouteLine[], salt = 'a') =>
-    hidePlaces({ items: [], lines, stops: [HOME, MALL], modes: [] }, [home], salt);
+    hidePlaces(
+      { items: [], lines, stops: [HOME, MALL], modes: [] },
+      findHiddenCenters([home], salt),
+    );
 
   it('knows a home that has no visit in the date range', () => {
     expect(view.places.some(({ placeKey }) => placeKey === 'home')).toBe(false);
-    expect(view.privatePlaces).toEqual([home]);
+    expect(findPrivatePlaces(visits)).toEqual([home]);
   });
 
   it('leaves no point near the place, for any salt', () => {
     for (let i = 0; i < 50; i++) {
-      const { lines, stops } = hidePlaces(subject, view.privatePlaces, `salt ${i}`);
+      const { lines, stops } = hidePlaces(subject, findHiddenCenters([home], `salt ${i}`));
       const distances = lines.flatMap(({ points }) => points.map((point) => kmTo(HOME, point)));
       expect(Math.min(...distances)).toBeGreaterThan(HIDDEN_KM - 0.26);
       expect(stops).not.toContain(HOME);
